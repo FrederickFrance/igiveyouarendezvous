@@ -414,6 +414,11 @@ type searcher struct {
 	// The masks hold the parts of a candidate's plan, as bits: a request
 	// outside meetings, or a whole meeting (see Request.Meeting).
 	optionsOf [][]int   // options of each candidate, largest first
+	every     [][]int   // the options of each candidate while optionsOf is frozen (see freeze)
+	prefer    []seat    // where gather sends each candidate; nil when it chose nothing
+	frozen    [][]int   // the options this leaves each candidate (see freeze)
+	thawAfter int       // moves without a better schedule before they have them all back (see thawDue)
+	gathered  bool      // gather was called: once for a search
 	holding   [][][]int // [candidate][part]: the options holding the part
 	longest   [][]int   // [candidate][part]: the longest of them, in slots
 	before    []uint64  // [option]: parts of its candidate to hold before it (ranks, identical meetings)
@@ -1183,6 +1188,10 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 			return
 		}
 
+		if s.thawDue(it, settled, so.Iterations) {
+			s.thaw() // the seats gather chose have given what they could
+		}
+
 		if it-settled > stallMoves { // stuck: shake the schedule, whatever it costs
 			for range kickMoves {
 				s.log = s.log[:0]
@@ -1231,6 +1240,12 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 // requests, the cheapest to complete, each at the first place found (which
 // leaves the rest of the day in one piece). Ties are broken at random.
 func (s *searcher) greedy() {
+	if !s.gathered {
+		s.gathered = true
+		s.gather()
+		s.freeze()
+	}
+
 	var order []int
 
 	for _, c := range s.rnd.Perm(len(s.plans)) {
@@ -2958,14 +2973,15 @@ func countGaps(busy bitset, first, last, from, to int) int {
 }
 
 // gapIncrease is the growth of the runs of free time of unit u if recruiter
-// h is busy in [t, end).
+// h is busy in [t, end): the breaks it adds, and so the times the recruiter
+// comes back (MinRecruiterVisits counts both).
 //
 // It is only a guide: the placement uses it to choose between insertions,
 // while the score of a schedule comes from s.gaps, which refresh keeps from
 // the busy slots themselves. So it may be paid for exactly, by counting the
 // day twice, without the exactness of the total resting on it.
 func (s *searcher) gapIncrease(h, u, t, end int) int {
-	if s.gapAt < 0 {
+	if s.gapAt < 0 && s.visitsAt < 0 {
 		return 0
 	}
 

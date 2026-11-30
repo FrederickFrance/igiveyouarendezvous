@@ -7,6 +7,38 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.21.0] - 2026-11-30 "Matt Trakker" 🚗
+
+### Changed
+
+- **Candidates who choose among places are gathered first.** When
+  `recruiter-places` is among the objectives and candidates may be heard in
+  several places (one of several juries, each in its room), the search
+  first chooses a place and a day for each of them, before any time is set,
+  so that the candidates of one person are heard in the same place: a
+  supervisor with five students goes to one room rather than five. It
+  keeps to these places while it puts the days in order, and is free to
+  move anybody once it stops improving.
+- This choice has no weights: it keeps to the time each recruiter has,
+  then follows the order of the objectives — the places they go to where
+  `recruiter-places` stands, the changes of place within a day where the
+  first of `recruiter-visits`, `recruiter-breaks`, `recruiter-idle` and
+  `recruiter-span` stands, and not at all without them.
+- With a schedule to start from (`-start`), those who are placed stay
+  where they are and count there.
+- The schedules of the other problems do not change, seed for seed, but
+  for the fix below.
+- The READMEs, the contributing guide and the pull request template name
+  the commands the CI runs: `go test ./...` and `go test -race -short ./...`.
+
+### Fixed
+
+- With `recruiter-visits` among the objectives and not `recruiter-breaks`,
+  the search did not see that an interview after a break makes a recruiter
+  come back: it could keep, for good, an interview that cost a visit more,
+  a guest heard at the price of a second trip for instance. It counts them
+  now (since v0.20.0).
+
 ## [0.20.0] - 2026-11-28 "Sorting Hat" 🎩
 
 ### Added

@@ -255,6 +255,28 @@ func bestSchedule(t *testing.T, p *planning.Problem, o planning.Options) ([]int,
 
 	held := make([]bool, len(p.Requests))
 
+	// join returns the recruiters of an interview once request req is held
+	// in it: its recruiter and those it brings along (see Request.With),
+	// each once when requests bring people, since somebody the candidate
+	// also meets on their own account is then there once.
+	brings := slices.ContainsFunc(p.Requests, func(r planning.Request) bool { return len(r.With) > 0 })
+	join := func(recruiters []int, req planning.Request) []int {
+		out := slices.Clone(recruiters)
+		if !brings || !slices.Contains(out, req.Recruiter) {
+			out = append(out, req.Recruiter)
+		}
+
+		for _, h := range req.With {
+			if !slices.Contains(out, h) {
+				out = append(out, h)
+			}
+		}
+
+		slices.Sort(out)
+
+		return out
+	}
+
 	var walk func(r int)
 
 	walk = func(r int) {
@@ -303,15 +325,14 @@ func bestSchedule(t *testing.T, p *planning.Problem, o planning.Options) ([]int,
 
 			saved := interviews[i]
 			interviews[i].Requests = append(slices.Clone(saved.Requests), r)
-			interviews[i].Recruiters = append(slices.Clone(saved.Recruiters), req.Recruiter)
-			slices.Sort(interviews[i].Recruiters)
+			interviews[i].Recruiters = join(saved.Recruiters, req)
 			walk(r + 1)
 			interviews[i] = saved
 		}
 
 		for _, start := range starts { // in an interview of its own
 			interviews = append(interviews, planning.Interview{
-				Candidate: req.Candidate, Recruiters: []int{req.Recruiter}, Requests: []int{r}, Start: start,
+				Candidate: req.Candidate, Recruiters: join(nil, req), Requests: []int{r}, Start: start,
 			})
 			walk(r + 1)
 			interviews = interviews[:len(interviews)-1]
