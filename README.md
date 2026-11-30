@@ -437,10 +437,15 @@ asks for the candidate to have that place instead. Full example:
 [defences before one of three juries](example/defences.yaml).
 
 When candidates choose among several panels and each brings people of their
-own (a supervisor, a referee), put `recruiter-places` before
-`recruiter-visits` and `recruiter-breaks` in the objectives: it gathers
-the candidates of the same person before the same panel, so that this
-person goes to fewer rooms. The other order spreads them.
+own (a supervisor, a referee), have `recruiter-places` among the
+objectives: the search then gathers the candidates of the same person
+before the same panel before it sets any time, so that this person goes to
+fewer rooms. Before or after `recruiter-visits` and `recruiter-breaks`, it
+comes to the same; last of all, it has little left to decide. Put
+`recruiter-idle` after the visits or the breaks: these are counts, which
+many schedules share, and the idle time tells them apart and leads the
+search to fewer of them. For instance:
+`[complete-candidates, recruiter-places, recruiter-visits, recruiter-idle]`.
 
 **Meetings.** `meet` gives one interview per recruiter; `meetings` gives
 meetings with several recruiters at once, held as given, with nobody else,
@@ -1047,8 +1052,9 @@ such as HiGHS, are written in C or C++.
 ## Development
 
 ```sh
-go test -race ./...     # unit tests, examples and an exhaustive comparison on small problems
-golangci-lint run       # strict linter (.golangci.yml), version 2.15 or later for Go 1.27
+go test ./...               # unit tests, examples and an exhaustive comparison on small problems
+go test -race -short ./...  # the race detector, without the exhaustive comparisons
+golangci-lint run           # strict linter (.golangci.yml), version 2.15 or later for Go 1.27
 ```
 
 The tests check the examples and the files the command writes against the

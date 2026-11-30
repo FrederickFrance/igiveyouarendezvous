@@ -457,10 +457,16 @@ au candidat. Exemple complet : [des soutenances devant l'un de trois
 jurys](example/fr/defences.yaml).
 
 Quand les candidats choisissent entre plusieurs jurys et que chacun amène
-ses propres personnes (un directeur, un rapporteur), placez
-`recruiter-places` avant `recruiter-visits` et `recruiter-breaks` dans les
-objectifs : il regroupe devant le même jury les candidats d'une même
-personne, qui va ainsi dans moins de salles. L'autre ordre les disperse.
+ses propres personnes (un directeur, un rapporteur), mettez
+`recruiter-places` parmi les objectifs : la recherche regroupe alors
+devant le même jury les candidats d'une même personne avant de fixer la
+moindre heure, et cette personne va dans moins de salles. Avant ou après
+`recruiter-visits` et `recruiter-breaks`, cela revient au même ; tout à la
+fin, il ne lui reste plus grand-chose à décider. Placez `recruiter-idle`
+après les visites ou les pauses : ce sont des comptes, que beaucoup de
+plannings partagent, et le temps d'attente les départage et mène la
+recherche vers moins de visites et de pauses. Par exemple :
+`[complete-candidates, recruiter-places, recruiter-visits, recruiter-idle]`.
 
 **Rencontres.** `meet` donne un entretien par recruteur ; `meetings` donne
 des rencontres avec plusieurs recruteurs à la fois, telles quelles, sans
@@ -1088,8 +1094,9 @@ optimums, comme HiGHS, sont écrits en C ou en C++.
 ## Développement
 
 ```sh
-go test -race ./...     # tests unitaires, exemples et comparaison exhaustive sur de petits problèmes
-golangci-lint run       # linter strict (.golangci.yml), version 2.15 ou plus pour Go 1.27
+go test ./...               # tests unitaires, exemples et comparaison exhaustive sur de petits problèmes
+go test -race -short ./...  # le détecteur de courses, sans les comparaisons exhaustives
+golangci-lint run           # linter strict (.golangci.yml), version 2.15 ou plus pour Go 1.27
 ```
 
 Les tests vérifient les exemples et les fichiers écrits par la commande face

@@ -26,11 +26,15 @@ You need Go, at the version of `go.mod`, and
 request:
 
 ```sh
-go test -race ./...
+go test ./...
+go test -race -short ./...
 golangci-lint run
 ```
 
-The CI runs them too, with `osv-scanner`, and the tests compiled to
+`-short` leaves out the comparisons with an exhaustive search: they share
+nothing between goroutines, so the race detector has nothing to find there,
+and they take most of the time of the suite. The CI runs them too, with
+`osv-scanner`, and the tests compiled to
 WebAssembly for the online demo (`.github/workflows/ci.yml`). A test that
 draws random problems takes its seeds from `planning.DeepSeeds`: the weekly
 deep run (`scripts/deep.sh`) then plays it on thousands of other problems.
