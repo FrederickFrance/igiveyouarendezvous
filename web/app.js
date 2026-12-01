@@ -7,7 +7,6 @@
 const examples = [
   { file: "problem.yaml", en: "A week of interviews", fr: "Une semaine d'entretiens" },
   { file: "simple.yaml", en: "A day of interviews", fr: "Une journée d'entretiens" },
-  { file: "mentoring.yaml", en: "Student project mentoring", fr: "Mentorat de projets étudiants" },
   { file: "panel.yaml", en: "A selection panel", fr: "Une commission de recrutement" },
   { file: "assessors.yaml", en: "One assessor among three", fr: "Un évaluateur parmi trois" },
   { file: "defences.yaml", en: "Defences before one of three juries", fr: "Des soutenances devant l'un de trois jurys" },
@@ -16,6 +15,7 @@ const examples = [
   { file: "roleplay.yaml", en: "Role-playing games", fr: "Des parties de jeu de rôle" },
   { file: "tour.yaml", en: "A tour of shoots in five cities", fr: "Une tournée de tournages dans cinq villes" },
   { file: "trip.yaml", en: "Two days away, by train", fr: "Deux jours de voyage en train" },
+  { file: "mentoring.yaml", en: "Student project mentoring", fr: "Mentorat de projets étudiants" },
 ];
 
 // The objectives, in the order of AllObjectives in the program: the names
