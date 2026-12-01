@@ -212,7 +212,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-patience 30s` | arrêt après ce temps sans amélioration (`0` : jusqu'au timeout) |
 | `-progress` | affiche chaque amélioration |
 | `-progress-json` | affiche chaque amélioration en un objet JSON par ligne, pour un programme |
-| `-workers N` | recherches lancées en parallèle (par défaut : le nombre de cœurs) |
+| `-workers N` | recherches lancées en parallèle, au moins 1 (par défaut : le nombre de cœurs) |
 | `-seed N` | graine aléatoire |
 | `-iterations N` | nombre maximal de mouvements par travailleur (0 : sans limite) |
 | `-retime S` | pour les mesures : la part des mouvements qui re-horodatent une journée entière, de `0` à `1` ; la recherche choisit quand il est omis |

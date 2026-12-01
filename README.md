@@ -201,7 +201,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-patience 30s` | stop after this long without improvement (`0`: until the timeout) |
 | `-progress` | print every improvement |
 | `-progress-json` | print every improvement as one JSON object per line, for a program to read |
-| `-workers N` | searches run in parallel (default: the number of cores) |
+| `-workers N` | searches run in parallel, at least 1 (default: the number of cores) |
 | `-seed N` | random seed |
 | `-iterations N` | maximum search moves per worker (0: no limit) |
 | `-retime S` | for measurements: the share of the moves that re-time a whole day, from `0` to `1`; the search chooses when it is left out |

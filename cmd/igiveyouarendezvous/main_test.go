@@ -110,6 +110,27 @@ candidates:
 	require.Contains(t, out.String(), "To plan later: A (R1, R2)")
 }
 
+func TestWorkerCount(t *testing.T) {
+	t.Parallel()
+
+	const problem = "recruiters: {R1: {}}\ncandidates:\n  A: {meet: [R1]}\n"
+	for _, workers := range []string{"0", "-2", "1"} {
+		t.Run(workers, func(t *testing.T) {
+			t.Parallel()
+			var out, stderr bytes.Buffer
+			err := run(t.Context(), []string{"-workers", workers, "-iterations", "1"},
+				strings.NewReader(problem), &out, &stderr)
+			if workers == "1" {
+				require.NoError(t, err)
+				require.Contains(t, out.String(), "All meetings are planned.")
+				return
+			}
+			require.ErrorContains(t, err, "-workers must be at least 1")
+			require.Empty(t, out.String())
+		})
+	}
+}
+
 func TestRunErrors(t *testing.T) {
 	t.Parallel()
 
