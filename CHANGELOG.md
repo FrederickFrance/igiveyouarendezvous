@@ -13,6 +13,10 @@ may break the files).
 
 - The command accepts `-iterations N` to bound search moves per worker.
 
+### Fixed
+
+- The command rejects `-workers` values below 1 instead of silently running one search.
+
 ## [0.21.0] - 2026-11-30 "Matt Trakker" 🚗
 
 ### Changed

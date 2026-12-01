@@ -136,6 +136,9 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 		return nil, err
 	}
 
+	if o.workers < 1 {
+		return nil, errors.New("-workers must be at least 1")
+	}
 	if o.iterations < 0 {
 		return nil, errors.New("-iterations must be non-negative")
 	}
