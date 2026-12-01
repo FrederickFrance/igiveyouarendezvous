@@ -90,7 +90,7 @@ type options struct {
 	seed                         uint64
 	retime                       float64
 	exact                        float64
-	workers                      int
+	workers, iterations          int
 	progress, progressJSON       bool
 	list, fixAll, check, version bool
 	problem                      string // the problem file, or "" for stdin
@@ -110,6 +110,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.DurationVar(&o.timeout, "timeout", time.Minute, "maximum computing time")
 	fs.DurationVar(&o.patience, "patience", 30*time.Second, "search: stop after this long without improvement (0: run until the timeout)")
 	fs.Uint64Var(&o.seed, "seed", 1, "search: random seed, to reproduce a result")
+	fs.IntVar(&o.iterations, "iterations", 0, "search: maximum moves per worker (0: no limit)")
 	fs.Float64Var(&o.retime, "retime", -1, "search, for measurements: share of the moves that re-time a whole day, from 0 to 1 (default: the search's own choice)")
 	fs.Float64Var(&o.exact, "exact", 0, "search, experimental: share of the moves that re-time one recruiter's day to the fewest breaks, from 0 to 1")
 	fs.IntVar(&o.workers, "workers", runtime.NumCPU(), "search: number of searches run in parallel")
@@ -133,6 +134,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
+	}
+
+	if o.iterations < 0 {
+		return nil, errors.New("-iterations must be non-negative")
 	}
 
 	var err error
@@ -427,7 +432,7 @@ func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period
 
 // searchOptions returns the options of the local search.
 func searchOptions(o *options, start *planning.Schedule, stderr io.Writer) planning.SearchOptions {
-	so := planning.SearchOptions{Seed: o.seed, Patience: o.patience, Workers: o.workers, Start: start}
+	so := planning.SearchOptions{Seed: o.seed, Iterations: o.iterations, Patience: o.patience, Workers: o.workers, Start: start}
 
 	// A negative share is the flag left alone: the search then chooses, and
 	// a share out of range is the search's to refuse.

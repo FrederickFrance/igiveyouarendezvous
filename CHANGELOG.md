@@ -7,6 +7,12 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [Unreleased]
+
+### Added
+
+- The command accepts `-iterations N` to bound search moves per worker.
+
 ## [0.21.0] - 2026-11-30 "Matt Trakker" 🚗
 
 ### Changed
