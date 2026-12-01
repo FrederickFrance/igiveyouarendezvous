@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../schema/problem.schema.json
+# Huit élèves présentent leur prototype à deux mentors. Chaque rendez-vous dure
+# vingt minutes. Ada doit partir à 10 h et Nico arrive après la pause.
+
+day: 09:00-12:00
+breaks: 10:20-10:40
+duration: 20m
+
+recruiters:
+  Design:
+  Web:
+  Données:
+
+candidates:
+  Ada:
+    meet: [Design, Web]
+    availability: 09:00-10:00
+  Amir:
+    meet: [Web, Données]
+  Bo:
+    meet: [Design, Données]
+  Cleo:
+    meet: [Design, Web]
+  Eli:
+    meet: [Données, Web]
+  Iris:
+    meet: [Design, Données]
+  Lena:
+    meet: [Web, Données]
+  Nico:
+    meet: [Design, Web]
+    availability: 10:40-12:00
