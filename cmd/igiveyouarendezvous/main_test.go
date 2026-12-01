@@ -716,3 +716,18 @@ func TestRunShowsThePlaces(t *testing.T) {
 	require.Regexp(t, `08:00-10:00 +S\d +\w+ +Host`, out.String())
 	require.Regexp(t, `13:00-15:00 +S\d +\w+ +Host`, out.String(), "3 hours between the two")
 }
+
+func TestIterationLimit(t *testing.T) {
+	t.Parallel()
+	args := []string{"-seed", "3", "-iterations", "2000", "-workers", "1", filepath.Join("..", "..", "example", "simple.yaml")}
+	var first, second bytes.Buffer
+	opts, err := parseFlags(args, &first)
+	require.NoError(t, err)
+	require.Equal(t, 2000, searchOptions(opts, nil, &first).Iterations)
+	require.NoError(t, run(t.Context(), args, nil, &first, &bytes.Buffer{}))
+	require.NoError(t, run(t.Context(), args, nil, &second, &bytes.Buffer{}))
+	require.NotEmpty(t, first.String())
+	require.Equal(t, first.String(), second.String())
+	_, err = parseFlags([]string{"-iterations", "-1"}, &first)
+	require.ErrorContains(t, err, "-iterations")
+}

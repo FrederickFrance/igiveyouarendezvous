@@ -203,6 +203,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-progress-json` | print every improvement as one JSON object per line, for a program to read |
 | `-workers N` | searches run in parallel (default: the number of cores) |
 | `-seed N` | random seed |
+| `-iterations N` | maximum search moves per worker (0: no limit) |
 | `-retime S` | for measurements: the share of the moves that re-time a whole day, from `0` to `1`; the search chooses when it is left out |
 | `-exact S` | for measurements, experimental: the share of the moves that re-time one recruiter's day to the fewest breaks there can be, from `0` (default: never) to `1` |
 | `-list-objectives` | list the objectives |
