@@ -11,6 +11,8 @@ may break the files).
 
 ### Added
 
+- The bilingual project mentoring example shows a joint review and time for mentors to write notes.
+
 - The command accepts `-iterations N` to bound search moves per worker.
 
 ### Fixed
