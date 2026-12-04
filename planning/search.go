@@ -160,13 +160,15 @@ type SearchOptions struct {
 	//     Applied Mathematics, 10(1), 196–210.
 	//     https://doi.org/10.1137/0110015
 	Exact float64
-	// CutFrom is the interviews a candidate needs for a move that takes the
-	// beginning or the end of their plan out, one to half of their interviews,
-	// and puts back the best it finds there, the rest kept: a rebuild of a few
-	// interviews where a ruin rebuilds them all, which, for a candidate with
-	// dozens of interviews back to back, is most of the time of the search.
-	// Nil is DefaultCutFrom; nought never cuts. A problem where no candidate
-	// has that many interviews to hold never tries it, and costs nothing more.
+	// CutFrom is the interviews a candidate needs for the moves that take a
+	// piece of their plan out, one to half of their interviews, and put back
+	// the best they find there, the rest kept: its beginning, its end, or the
+	// interviews around one that opens or closes the day of a recruiter. Each
+	// is a rebuild of a few interviews where a ruin rebuilds them all, which,
+	// for a candidate with dozens of interviews back to back, is most of the
+	// time of the search. Nil is DefaultCutFrom; nought never cuts. A problem
+	// where no candidate has that many interviews to hold never tries them,
+	// and costs nothing more.
 	//
 	// It is a setting for whoever measures, and may change before v1.
 	//
@@ -470,7 +472,7 @@ type searcher struct {
 	spans      []span // the windows of the requests left, kept for reachable
 	// anchor holds, while the beginning of a plan is searched again, the
 	// interviews kept at its end, in the order of time, and anchorMask what
-	// they hold (see bestPlacementTo); nil and nought otherwise.
+	// they hold (see bestPlacementBetween); nil and nought otherwise.
 	anchor     []placed
 	anchorMask uint64
 	// halves: the slots of the morning of a day, offsets [0, halves[0]), and
@@ -543,6 +545,7 @@ type searcher struct {
 	// (see cutEnd); zero, no cuts (see cutAt).
 	cutFrom   int
 	startCuts int // the cuts of a beginning kept, among cuts
+	trimmed   int // the trims kept, among cuts
 	// yields holds what each kind of move brought (see yieldDecay), and
 	// charges the kinds drawn for the current move, which credit settles.
 	yields  [moveKinds]yield
@@ -2705,12 +2708,17 @@ func (s *searcher) bestPlacement(c int) []placed {
 	return s.bestPlacementFrom(c, nil)
 }
 
-// bestPlacementTo is bestPlacement for the plans that end with the
-// interviews of to, in the order of time, kept where they are: the
-// exploration places the others before them, ending before the first of
-// them, and joins each beginning that holds what the candidate needs to
-// them (see cutStart). Nil when no beginning joins them.
-func (s *searcher) bestPlacementTo(c int, to []placed) []placed {
+// bestPlacementBetween is bestPlacement for the plans that begin with the
+// interviews of from and end with those of to, both in the order of time and
+// kept where they are (see hole): the exploration places the others after
+// the first ones and before the last ones, ending before the first of
+// those, and joins each placement that holds what the candidate needs to
+// them. Nil when none joins them.
+func (s *searcher) bestPlacementBetween(c int, from, to []placed) []placed {
+	if len(to) == 0 {
+		return s.bestPlacementFrom(c, from)
+	}
+
 	s.anchor, s.anchorMask = to, 0
 	for _, pl := range to {
 		s.anchorMask |= s.optMask[pl.option]
@@ -2718,7 +2726,7 @@ func (s *searcher) bestPlacementTo(c int, to []placed) []placed {
 
 	defer func() { s.anchor, s.anchorMask = nil, 0 }()
 
-	return s.bestPlacementFrom(c, nil)
+	return s.bestPlacementFrom(c, from)
 }
 
 // bestPlacementFrom is bestPlacement for the plans that begin with the
@@ -2769,7 +2777,7 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 		}
 	}
 
-	// With an end kept (see bestPlacementTo), the exploration holds only
+	// With an end kept (see bestPlacementBetween), the exploration holds only
 	// what the end does not, and every interview ends before the first one
 	// kept (see lastStart).
 	held, full := s.anchorMask, s.fullMask[c]&^s.anchorMask
@@ -2891,7 +2899,7 @@ func (s *searcher) extend(n node, o, t int) node {
 }
 
 // withAnchor returns n and cur followed by the end kept (see
-// bestPlacementTo).
+// bestPlacementBetween).
 func (s *searcher) withAnchor(n node, cur []placed) (node, []placed) {
 	for _, pl := range s.anchor {
 		n = s.extend(n, pl.option, pl.start)
@@ -2903,13 +2911,13 @@ func (s *searcher) withAnchor(n node, cur []placed) (node, []placed) {
 
 // opens tells whether option o may be the first interview of a plan: it
 // needs nothing held before it, and holds nothing of the end kept (see
-// bestPlacementTo).
+// bestPlacementBetween).
 func (s *searcher) opens(o int) bool {
 	return s.before[o] == 0 && s.optMask[o]&s.anchorMask == 0
 }
 
 // startsBefore returns the starts of option o, without those that end after
-// the first interview of the end kept (see bestPlacementTo).
+// the first interview of the end kept (see bestPlacementBetween).
 func (s *searcher) startsBefore(o int) []int {
 	starts := s.in.options[o].starts
 	if s.anchor == nil {
@@ -2922,7 +2930,7 @@ func (s *searcher) startsBefore(o int) []int {
 }
 
 // lastStart returns the last start of option o within to that ends before
-// the end kept (see bestPlacementTo): to itself without one.
+// the end kept (see bestPlacementBetween): to itself without one.
 func (s *searcher) lastStart(o, to int) int {
 	if s.anchor == nil {
 		return to
@@ -2932,7 +2940,7 @@ func (s *searcher) lastStart(o, to int) int {
 }
 
 // joins tells whether the interviews of candidate c placed so far, cur,
-// summed up by n, may be followed by the end kept (see bestPlacementTo):
+// summed up by n, may be followed by the end kept (see bestPlacementBetween):
 // they hold what the candidate needs and the end does not, the first
 // interview kept is one the gaps allow after the last one placed, and the
 // interviews kept come in the order of the ranks and keep the gaps of
@@ -2984,7 +2992,7 @@ func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
 	rest := s.needMask[c] &^ (mask | s.anchorMask) // only what the candidate cannot do without
 	day, left := g.day(start), bits.OnesCount64(rest)
 
-	// An end kept (see bestPlacementTo) is one more interview to reach, at
+	// An end kept (see bestPlacementBetween) is one more interview to reach, at
 	// its own place.
 	if s.anchor != nil {
 		left++

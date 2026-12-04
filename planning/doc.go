@@ -100,12 +100,13 @@
 // The search puts together methods of the literature, cited where each is
 // used and listed here, in the style of APA 7: accepting a move not worse
 // than the schedule of a thousand moves ago (Burke & Bykov, 2017); removing
-// some candidates and putting them back (Schrimpf et al., 2000), chosen
-// among related ones, such as those sharing a recruiter or a time window
-// (Shaw, 1998), or the beginning or the end of the plan of a candidate with
-// many interviews, as strings of customers are taken out of routes
-// (Christiaens & Vanden Berghe, 2020); the kinds of moves chosen by what
-// they lately brought (Ropke & Pisinger, 2006); objectives in a strict order
+// some candidates and putting them back (Schrimpf et al., 2000), chosen among
+// related ones, such as those sharing a recruiter or a time window (Shaw,
+// 1998), or a piece of the plan of a candidate with many interviews, its
+// beginning, its end or the interviews around one that opens or closes the
+// day of a recruiter, as strings of customers are taken out of routes
+// (Christiaens & Vanden Berghe, 2020); the kinds of moves chosen by what they
+// lately brought (Ropke & Pisinger, 2006); objectives in a strict order
 // (Ehrgott, 2005); the exact re-timing of one recruiter's day, a dynamic
 // programme over the subsets of its interviews (Held & Karp, 1962); and, to
 // know when no schedule can serve more candidates, a knapsack of each
