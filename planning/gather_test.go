@@ -51,6 +51,15 @@ func gatherer(t *testing.T, p *Problem, o Options, seed uint64) *searcher {
 	return s
 }
 
+// standing returns the schedule of the plans of s as they stand. schedule
+// gives the best one found, which only run keeps: a test driving the moves
+// itself would check an empty schedule again and again.
+func standing(s *searcher) *Schedule {
+	s.best = s.snapshot()
+
+	return s.schedule()
+}
+
 // placesOf returns the places where the students of each supervisor are
 // heard in the plans of the searcher.
 func placesOf(s *searcher) [2]map[int]bool {

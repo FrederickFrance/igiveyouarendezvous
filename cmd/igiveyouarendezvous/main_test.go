@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
 
 // file writes a file of the test.
@@ -751,4 +753,26 @@ func TestIterationLimit(t *testing.T) {
 	require.Equal(t, first.String(), second.String())
 	_, err = parseFlags([]string{"-iterations", "-1"}, &first)
 	require.ErrorContains(t, err, "-iterations")
+}
+
+// TestCutFrom passes the flag to the search, the default when it is left
+// out, and lets the search refuse a value that is no threshold.
+func TestCutFrom(t *testing.T) {
+	t.Parallel()
+
+	var errs bytes.Buffer
+
+	opts, err := parseFlags(nil, &errs)
+	require.NoError(t, err)
+	require.Equal(t, planning.DefaultCutFrom, *searchOptions(opts, nil, &errs).CutFrom)
+
+	opts, err = parseFlags([]string{"-cut-from", "0"}, &errs)
+	require.NoError(t, err)
+	require.Zero(t, *searchOptions(opts, nil, &errs).CutFrom)
+
+	simple := filepath.Join("..", "..", "example", "simple.yaml")
+	require.NoError(t, run(t.Context(), []string{"-iterations", "50", "-workers", "1", "-cut-from", "2", simple}, nil, &bytes.Buffer{}, &bytes.Buffer{}))
+
+	err = run(t.Context(), []string{"-iterations", "50", "-cut-from", "1", simple}, nil, &bytes.Buffer{}, &bytes.Buffer{})
+	require.ErrorContains(t, err, "for a cut")
 }

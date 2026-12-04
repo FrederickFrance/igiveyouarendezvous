@@ -68,12 +68,13 @@ const (
 )
 
 // The kinds of moves whose yields the search keeps: at the first level a
-// retiming or a rebuild, and a rebuild is a wave or a ruin.
+// retiming or a rebuild, and a rebuild is a wave, a cut or a ruin.
 const (
 	moveRetime = iota
 	moveRebuild
 	moveWave
 	moveRuin
+	moveCut
 	moveKinds
 )
 
@@ -159,6 +160,22 @@ type SearchOptions struct {
 	//     Applied Mathematics, 10(1), 196–210.
 	//     https://doi.org/10.1137/0110015
 	Exact float64
+	// CutFrom is the interviews a candidate needs for a move that takes the
+	// beginning or the end of their plan out, one to half of their interviews,
+	// and puts back the best it finds there, the rest kept: a rebuild of a few
+	// interviews where a ruin rebuilds them all, which, for a candidate with
+	// dozens of interviews back to back, is most of the time of the search.
+	// Nil is DefaultCutFrom; nought never cuts. A problem where no candidate
+	// has that many interviews to hold never tries it, and costs nothing more.
+	//
+	// It is a setting for whoever measures, and may change before v1.
+	//
+	// References:
+	//
+	//   - Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by
+	//     string removals for vehicle routing problems. Transportation
+	//     Science, 54(2), 417–433. https://doi.org/10.1287/trsc.2019.0914
+	CutFrom *int
 }
 
 // Progress describes the best schedule found so far by Search.
@@ -228,6 +245,13 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 		return nil, errExact
 	}
 
+	cutFrom := DefaultCutFrom
+	if so.CutFrom != nil {
+		if cutFrom = *so.CutFrom; cutFrom < 0 || cutFrom == 1 {
+			return nil, errCutFrom
+		}
+	}
+
 	in, err := newInstance(p, o)
 	if err != nil {
 		return nil, err
@@ -249,6 +273,7 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 		}
 
 		searchers[i].exact = so.Exact
+		searchers[i].cutAt(cutFrom)
 
 		searchers[i].apply(prep)
 	}
@@ -443,6 +468,11 @@ type searcher struct {
 	// sessionEnd[t]: the slot after the end of the session holding slot t.
 	sessionEnd []int
 	spans      []span // the windows of the requests left, kept for reachable
+	// anchor holds, while the beginning of a plan is searched again, the
+	// interviews kept at its end, in the order of time, and anchorMask what
+	// they hold (see bestPlacementTo); nil and nought otherwise.
+	anchor     []placed
+	anchorMask uint64
 	// halves: the slots of the morning of a day, offsets [0, halves[0]), and
 	// of the afternoon, offsets [halves[1], perDay).
 	halves       [2]int
@@ -508,6 +538,11 @@ type searcher struct {
 	// retimed, waved and ruined count the moves of each kind that were
 	// made: what a measurement reads.
 	retimed, waved, ruined int
+	cuts                   int // the cuts kept (see cutEnd)
+	// cutFrom: the interviews a candidate needs for a cut to take its end
+	// (see cutEnd); zero, no cuts (see cutAt).
+	cutFrom   int
+	startCuts int // the cuts of a beginning kept, among cuts
 	// yields holds what each kind of move brought (see yieldDecay), and
 	// charges the kinds drawn for the current move, which credit settles.
 	yields  [moveKinds]yield
@@ -724,6 +759,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 
 	s.shortest = in.shortest()
 	s.resetYields()
+	s.cutAt(DefaultCutFrom)
 
 	return s, nil
 }
@@ -1968,6 +2004,14 @@ func (s *searcher) move() {
 		return
 	}
 
+	// Nothing is drawn unless some candidate has enough interviews for a
+	// cut, so that the moves of the other problems stay what they were.
+	if s.cuttable() && s.draw(moveCut, moveRuin) == moveCut && s.cutEither() {
+		s.cuts++
+
+		return
+	}
+
 	s.ruined++
 
 	// How many of the needed ones are in before the move: the guard below
@@ -2658,6 +2702,29 @@ func (s *searcher) then(n node, o, t int) node {
 // interviews. Every order and grouping of the requests is tried, within
 // maxNodes placements.
 func (s *searcher) bestPlacement(c int) []placed {
+	return s.bestPlacementFrom(c, nil)
+}
+
+// bestPlacementTo is bestPlacement for the plans that end with the
+// interviews of to, in the order of time, kept where they are: the
+// exploration places the others before them, ending before the first of
+// them, and joins each beginning that holds what the candidate needs to
+// them (see cutStart). Nil when no beginning joins them.
+func (s *searcher) bestPlacementTo(c int, to []placed) []placed {
+	s.anchor, s.anchorMask = to, 0
+	for _, pl := range to {
+		s.anchorMask |= s.optMask[pl.option]
+	}
+
+	defer func() { s.anchor, s.anchorMask = nil, 0 }()
+
+	return s.bestPlacementFrom(c, nil)
+}
+
+// bestPlacementFrom is bestPlacement for the plans that begin with the
+// interviews of from, in the order of time: the exploration starts after
+// them rather than from nothing (see cutEnd).
+func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 	// A candidate who needs nothing (their requests are all optional) is
 	// inserted like any other, for the meetings it holds: every placement
 	// of theirs is a plan, and it is kept when it beats inserting nothing.
@@ -2702,29 +2769,40 @@ func (s *searcher) bestPlacement(c int) []placed {
 		}
 	}
 
-	add := func(n node, o, t int) node {
-		opt := &s.in.options[o]
-		offset := t - s.in.day[t]*s.perDay
+	// With an end kept (see bestPlacementTo), the exploration holds only
+	// what the end does not, and every interview ends before the first one
+	// kept (see lastStart).
+	held, full := s.anchorMask, s.fullMask[c]&^s.anchorMask
 
-		n.endDelta += s.endIncrease(n, t, opt.length)
-		n.wholeDelta += s.wholeIncrease(t, opt.length)
-		n.rangeDelta += s.spreadIncrease(opt, t)
+	// land considers the plan of n, joined to the end kept when there is
+	// one (see joins).
+	land := func(n node) {
+		if s.anchor == nil {
+			consider(n)
 
-		for _, h := range opt.recruiters {
-			s.recruiterDeltas(&n, opt, h, t, offset)
+			return
 		}
 
-		return s.then(n, o, t)
+		if !s.joins(c, n, cur) {
+			return
+		}
+
+		k := len(cur)
+		n, cur = s.withAnchor(n, cur)
+
+		consider(n)
+
+		cur = cur[:k]
 	}
 
 	var grow func(n node)
 
 	grow = func(n node) {
-		consider(n)
+		land(n)
 
 		// A complete plan keeps growing while an optional request is left to
 		// hold: that is how a guest gets invited along.
-		if n.mask == s.fullMask[c] || !s.reachable(c, n.mask, n.start, n.end) {
+		if n.mask == full || !s.reachable(c, n.mask, n.start, n.end) {
 			return
 		}
 
@@ -2733,7 +2811,7 @@ func (s *searcher) bestPlacement(c int) []placed {
 		for _, o := range s.optionsOf[c] {
 			// Each interview comes after those already placed: one of a
 			// lower rank than what is held would come too late.
-			if s.optMask[o]&n.mask != 0 || s.before[o]&^n.mask != 0 || s.higher[o]&n.mask != 0 {
+			if s.optMask[o]&(n.mask|held) != 0 || s.before[o]&^n.mask != 0 || s.higher[o]&n.mask != 0 {
 				continue
 			}
 
@@ -2742,25 +2820,42 @@ func (s *searcher) bestPlacement(c int) []placed {
 					return
 				}
 
-				t, ok := s.nextFree(o, w.from, w.to, cur)
+				t, ok := s.nextFree(o, w.from, s.lastStart(o, w.to), cur)
 				if !ok {
 					continue
 				}
 
 				nodes++
 				cur = append(cur, placed{o, t})
-				grow(add(n, o, t))
+				grow(s.extend(n, o, t))
 				cur = cur[:len(cur)-1]
 			}
 		}
 	}
 
+	if len(from) > 0 {
+		var n node
+
+		for _, pl := range from {
+			cur = append(cur, pl)
+			n = s.extend(n, pl.option, pl.start)
+		}
+
+		grow(n)
+
+		return pick(randomPlan, bestPlan)
+	}
+
+	if s.anchor != nil {
+		land(node{}) // the end alone, when what was cut was only optional
+	}
+
 	for _, o := range s.optionsOf[c] {
-		if s.before[o] != 0 {
+		if !s.opens(o) {
 			continue
 		}
 
-		for _, t := range s.in.options[o].starts {
+		for _, t := range s.startsBefore(o) {
 			if nodes >= maxNodes {
 				return pick(randomPlan, bestPlan)
 			}
@@ -2771,11 +2866,101 @@ func (s *searcher) bestPlacement(c int) []placed {
 
 			nodes++
 			cur = append(cur[:0], placed{o, t})
-			grow(add(node{}, o, t))
+			grow(s.extend(node{}, o, t))
 		}
 	}
 
 	return pick(randomPlan, bestPlan)
+}
+
+// extend returns n followed by option o at slot t, with what it adds to the
+// objectives.
+func (s *searcher) extend(n node, o, t int) node {
+	opt := &s.in.options[o]
+	offset := t - s.in.day[t]*s.perDay
+
+	n.endDelta += s.endIncrease(n, t, opt.length)
+	n.wholeDelta += s.wholeIncrease(t, opt.length)
+	n.rangeDelta += s.spreadIncrease(opt, t)
+
+	for _, h := range opt.recruiters {
+		s.recruiterDeltas(&n, opt, h, t, offset)
+	}
+
+	return s.then(n, o, t)
+}
+
+// withAnchor returns n and cur followed by the end kept (see
+// bestPlacementTo).
+func (s *searcher) withAnchor(n node, cur []placed) (node, []placed) {
+	for _, pl := range s.anchor {
+		n = s.extend(n, pl.option, pl.start)
+		cur = append(cur, pl)
+	}
+
+	return n, cur
+}
+
+// opens tells whether option o may be the first interview of a plan: it
+// needs nothing held before it, and holds nothing of the end kept (see
+// bestPlacementTo).
+func (s *searcher) opens(o int) bool {
+	return s.before[o] == 0 && s.optMask[o]&s.anchorMask == 0
+}
+
+// startsBefore returns the starts of option o, without those that end after
+// the first interview of the end kept (see bestPlacementTo).
+func (s *searcher) startsBefore(o int) []int {
+	starts := s.in.options[o].starts
+	if s.anchor == nil {
+		return starts
+	}
+
+	last := s.anchor[0].start - s.in.options[o].length
+
+	return starts[:sort.SearchInts(starts, last+1)]
+}
+
+// lastStart returns the last start of option o within to that ends before
+// the end kept (see bestPlacementTo): to itself without one.
+func (s *searcher) lastStart(o, to int) int {
+	if s.anchor == nil {
+		return to
+	}
+
+	return min(to, s.anchor[0].start-s.in.options[o].length)
+}
+
+// joins tells whether the interviews of candidate c placed so far, cur,
+// summed up by n, may be followed by the end kept (see bestPlacementTo):
+// they hold what the candidate needs and the end does not, the first
+// interview kept is one the gaps allow after the last one placed, and the
+// interviews kept come in the order of the ranks and keep the gaps of
+// their recruiters with those placed.
+func (s *searcher) joins(c int, n node, cur []placed) bool {
+	need := s.needMask[c] &^ s.anchorMask
+	if n.mask&need != need {
+		return false
+	}
+
+	first := s.anchor[0].start
+	if n.blocks > 0 && !slices.ContainsFunc(s.windows(make([]window, 0, 4), n.start, n.end), func(w window) bool {
+		return w.from <= first && first <= w.to
+	}) {
+		return false
+	}
+
+	mask := n.mask
+
+	for _, pl := range s.anchor {
+		if s.before[pl.option]&^mask != 0 || s.higher[pl.option]&mask != 0 || !s.clearOfChain(pl.option, pl.start, cur) {
+			return false
+		}
+
+		mask |= s.optMask[pl.option]
+	}
+
+	return true
 }
 
 // reachable tells whether the interviews of candidate c placed so far (the
@@ -2796,8 +2981,14 @@ func (s *searcher) bestPlacement(c int) []placed {
 // is never placed.
 func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
 	g, o := s.in.g, s.in.o
-	rest := s.needMask[c] &^ mask // only what the candidate cannot do without
+	rest := s.needMask[c] &^ (mask | s.anchorMask) // only what the candidate cannot do without
 	day, left := g.day(start), bits.OnesCount64(rest)
+
+	// An end kept (see bestPlacementTo) is one more interview to reach, at
+	// its own place.
+	if s.anchor != nil {
+		left++
+	}
 
 	from := end
 	if o.MinGap.Days > 0 {
@@ -2817,6 +3008,10 @@ func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
 			limit += time.Duration(s.longest[c][bits.TrailingZeros64(m)]) * g.step
 		}
 
+		if s.anchor != nil {
+			limit += time.Duration(s.in.options[s.anchor[0].option].length) * g.step
+		}
+
 		if dayOf(limit-1) == day { // all on this day, so in this session
 			limit = min(limit, g.end(s.sessionEnd[start]-1, 1))
 		}
@@ -2825,6 +3020,17 @@ func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
 	latest := int(limit / time.Minute)
 	perSlot := int64(g.step / time.Minute)
 	spans := s.spans[:0]
+
+	// The end kept must still be reached, and what is left must be held
+	// before it begins.
+	if s.anchor != nil {
+		a := s.anchor[0]
+		if a.start < from || s.endMinutes(a.start, s.in.options[a.option].length) > latest {
+			return false
+		}
+
+		latest = min(latest, s.in.minute[a.start])
+	}
 
 	for m := rest; m != 0; m &= m - 1 {
 		var sp span
@@ -3848,6 +4054,10 @@ var errRetime = errors.New("planning: the share of the moves that re-time a day 
 
 // errExact is returned for a share of exact re-timings that is not a share.
 var errExact = errors.New("planning: the share of the moves that re-time a recruiter's day exactly is between 0 and 1")
+
+// errCutFrom is returned for a number of interviews to cut from that is
+// neither nought nor two or more: a cut keeps one interview at least.
+var errCutFrom = errors.New("planning: the interviews a candidate needs for a cut are 0, for no cuts, or at least 2")
 
 // errNoStop is returned when nothing would stop the search.
 var errNoStop = errors.New("planning: the search needs a deadline, a number of iterations or a patience")

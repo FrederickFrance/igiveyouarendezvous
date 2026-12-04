@@ -206,6 +206,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-iterations N` | maximum moves of each search (0: no limit) |
 | `-retime S` | for measurements: the share of the moves that re-time a whole day, from `0` to `1`; the search chooses when it is left out |
 | `-exact S` | for measurements, experimental: the share of the moves that re-time one recruiter's day to the fewest breaks there can be, from `0` (default: never) to `1` |
+| `-cut-from N` | for measurements: the interviews a candidate needs for a move that cuts the beginning or the end of their plan and rebuilds it (default `8`; `0`: never) |
 | `-list-objectives` | list the objectives |
 
 Files named `.json` are written in JSON, the others in YAML; both formats are
@@ -1124,21 +1125,26 @@ names the mistakes a model makes on this format.
 
 ## References
 
-The search puts together methods of the literature, listed here in the
-style of APA 7 and cited in the documentation of the code where each is
-used: accepting a move not worse than the schedule of a thousand moves ago
-(Burke & Bykov, 2017); removing some candidates and putting them back
-(Schrimpf et al., 2000), chosen among related ones, such as those sharing a
-recruiter or a time window (Shaw, 1998); the kinds of moves chosen by what
-they lately brought (Ropke & Pisinger, 2006); objectives in a strict order
-(Ehrgott, 2005); the exact re-timing of one recruiter's day (`-exact`), a
-dynamic programme over the subsets of its interviews (Held & Karp, 1962);
-and, to know when no schedule can serve more candidates, a knapsack of each
-recruiter's hours (Kellerer et al., 2004).
+The search puts together methods of the literature, listed here in the style
+of APA 7 and cited in the documentation of the code where each is used:
+accepting a move not worse than the schedule of a thousand moves ago (Burke
+& Bykov, 2017); removing some candidates and putting them back (Schrimpf et
+al., 2000), chosen among related ones, such as those sharing a recruiter or
+a time window (Shaw, 1998), or the beginning or the end of the plan of a
+candidate with many interviews (`-cut-from`), as strings of customers are
+taken out of routes (Christiaens & Vanden Berghe, 2020); the kinds of moves
+chosen by what they lately brought (Ropke & Pisinger, 2006); objectives in a
+strict order (Ehrgott, 2005); the exact re-timing of one recruiter's day
+(`-exact`), a dynamic programme over the subsets of its interviews (Held &
+Karp, 1962); and, to know when no schedule can serve more candidates, a
+knapsack of each recruiter's hours (Kellerer et al., 2004).
 
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012
+- Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by string
+  removals for vehicle routing problems. *Transportation Science, 54*(2),
+  417–433. https://doi.org/10.1287/trsc.2019.0914
 - Ehrgott, M. (2005). *Multicriteria optimization* (2nd ed.). Springer.
   https://doi.org/10.1007/3-540-27659-9
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
