@@ -7,17 +7,33 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
-## [Unreleased]
-
-### Added
-
-- The bilingual project mentoring example shows a joint review and time for mentors to write notes.
-
-- The command accepts `-iterations N` to bound search moves per worker.
+## [0.22.0] - 2026-12-04 "Naruto" 🍥
 
 ### Fixed
 
-- The command rejects `-workers` values below 1 instead of silently running one search.
+- **Candidates with many meetings in a row are placed.** A candidate who
+  meets a dozen recruiters or more back to back, some of them there in the
+  morning and the others in the afternoon, could be left out of the
+  schedule altogether, whatever the time given: the search spent all its
+  effort on starts where each meeting left could still be held on its own,
+  though not all of them together. It now counts the time the meetings
+  left need all together, and passes those starts at once.
+- Most schedules stay the same, seed for seed; a few change, as the search
+  spends its effort differently.
+- The scripts of `scripts/` can be run as their headers say: they are
+  executable now (#44, thanks to dipesh-singh07).
+- The command refuses `-workers` below 1, which used to run one search
+  without a word (#47, thanks to cloudgpuapp).
+
+### Added
+
+- The command accepts `-iterations N`, the number of moves of each search
+  at most, for a run that gives the same schedule on any machine (#45,
+  thanks to dipesh-singh07).
+- An example of a morning of project mentoring, in English and in French:
+  each student meets two of three mentors, one of them both at once, and
+  the mentors have five minutes between reviews for their notes (#48,
+  thanks to dipesh-singh07).
 
 ## [0.21.0] - 2026-11-30 "Matt Trakker" 🚗
 
