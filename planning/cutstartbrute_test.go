@@ -14,8 +14,8 @@ import (
 
 // TestCutStartsAgainstBruteForce searches the small problems of the
 // exhaustive comparisons with cuts from two interviews, of the beginnings
-// of the plans as well as of their ends: the schedules hold, and are the
-// best there is.
+// of the plans as well as of their ends, and trims: the schedules
+// hold, and are the best there is.
 func TestCutStartsAgainstBruteForce(t *testing.T) {
 	t.Parallel()
 
@@ -31,8 +31,8 @@ func TestCutStartsAgainstBruteForce(t *testing.T) {
 		draw   func(*rand.Rand) (*planning.Problem, planning.Options)
 		n      int
 	}{
-		{"random", 7, randomProblem, 30},
-		{"deep", 31, randomDeep, 30},
+		{"random", 7, randomProblem, 60},
+		{"deep", 31, randomDeep, 60},
 	} {
 		for seed := range planning.DeepSeeds(t, family.n) {
 			t.Run(fmt.Sprint(family.name, " seed ", seed), func(t *testing.T) {

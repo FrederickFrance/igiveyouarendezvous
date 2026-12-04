@@ -52,14 +52,14 @@ func TestABeginningIsFoundBeforeTheEnd(t *testing.T) {
 
 	s.set(0, nil)
 
-	plan := s.bestPlacementTo(0, old[4:])
+	plan := s.bestPlacementBetween(0, nil, old[4:])
 	require.Len(t, plan, 10)
 	require.Equal(t, old[4:], plan[4:])
 	require.Nil(t, s.anchor, "the end kept is forgotten after the search")
 
 	early := old[9]
 	early.start = s.in.options[early.option].starts[0]
-	require.Nil(t, s.bestPlacementTo(0, []placed{early}), "the first start of the morning leaves no time")
+	require.Nil(t, s.bestPlacementBetween(0, nil, []placed{early}), "the first start of the morning leaves no time")
 }
 
 // TestABeginningJoinsTheEndBackToBack keeps the end of a plan whose
@@ -86,7 +86,7 @@ func TestABeginningJoinsTheEndBackToBack(t *testing.T) {
 
 		s.set(0, nil)
 
-		plan := s.bestPlacementTo(0, late)
+		plan := s.bestPlacementBetween(0, nil, late)
 		require.NotNil(t, plan, "seed %d", seed)
 		require.Equal(t, late, plan[6:], "seed %d", seed)
 
@@ -135,7 +135,7 @@ func TestACutAtStartGivesValidSchedules(t *testing.T) {
 }
 
 // TestBothEndsAreCut runs the moves on heroes: some of the cuts kept are of
-// beginnings, and others of ends.
+// beginnings, and others of ends, besides the trims.
 func TestBothEndsAreCut(t *testing.T) {
 	t.Parallel()
 
@@ -150,7 +150,7 @@ func TestBothEndsAreCut(t *testing.T) {
 	}
 
 	require.Positive(t, s.startCuts, "beginnings are cut")
-	require.Less(t, s.startCuts, s.cuts, "and ends")
+	require.Less(t, s.startCuts+s.trimmed, s.cuts, "and ends")
 }
 
 // minuteSlot returns the slot that starts at minute m of the period.
@@ -258,7 +258,7 @@ func TestAnEndWithNoTimeBeforeItCostsNothing(t *testing.T) {
 	early.start = s.in.options[early.option].starts[0]
 
 	work := s.work
-	require.Nil(t, s.bestPlacementTo(0, []placed{early}))
+	require.Nil(t, s.bestPlacementBetween(0, nil, []placed{early}))
 	require.Equal(t, work, s.work, "no placement tested")
 }
 

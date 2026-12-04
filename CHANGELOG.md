@@ -7,6 +7,18 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.24.0] - 2026-12-04 "Edward Scissorhands" ✂️
+
+### Changed
+
+- **The days of the recruiters are trimmed.** For a candidate with eight
+  interviews or more, a third of the cuts now take out the interviews
+  around one that opens or closes the day of one of its recruiters, one to
+  half of the plan, and put back the best they find there, the rest of the
+  plan kept; the day of the recruiter may then begin later or end sooner.
+  Problems where nobody has eight interviews or more keep their schedules,
+  seed for seed.
+
 ## [0.23.0] - 2026-12-04 "Ash Williams" 🪚
 
 ### Changed
