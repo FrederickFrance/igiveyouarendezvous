@@ -7,6 +7,25 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.23.0] - 2026-12-04 "Ash Williams" 🪚
+
+### Changed
+
+- **The plans of candidates with many interviews are reworked a piece at a
+  time.** For a candidate with eight interviews or more, the search also
+  cuts the beginning or the end of their plan, one to half of their
+  interviews, and puts back the best it finds there, the rest of the plan
+  kept, where it used to rebuild the whole plan each time; the room freed
+  goes to the candidates left out. Problems where nobody has eight
+  interviews or more keep their schedules, seed for seed: the search sees
+  at the start that no plan can be that long, and never looks for a cut.
+
+### Added
+
+- The command accepts `-cut-from N`, and the library
+  `SearchOptions.CutFrom`, for measurements: the interviews a candidate
+  needs for that move (default 8; `0` turns it off).
+
 ## [0.22.0] - 2026-12-04 "Naruto" 🍥
 
 ### Fixed

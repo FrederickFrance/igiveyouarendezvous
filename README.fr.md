@@ -217,6 +217,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-iterations N` | nombre maximal de mouvements de chaque recherche (0 : sans limite) |
 | `-retime S` | pour les mesures : la part des mouvements qui re-horodatent une journée entière, de `0` à `1` ; la recherche choisit quand il est omis |
 | `-exact S` | pour les mesures, expérimental : la part des mouvements qui re-horodatent la journée d'un recruteur au moins de trous possible, de `0` (par défaut : jamais) à `1` |
+| `-cut-from N` | pour les mesures : le nombre d'entretiens qu'il faut à un candidat pour un mouvement qui coupe le début ou la fin de son planning et le reconstruit (par défaut `8` ; `0` : jamais) |
 | `-list-objectives` | liste les objectifs |
 
 Les fichiers nommés `.json` sont écrits en JSON, les autres en YAML ; les deux
@@ -1173,20 +1174,25 @@ et ça nomme les erreurs qu'un modèle commet sur ce format.
 La recherche assemble des méthodes de la littérature, listées ici selon la
 norme APA 7 et citées dans la documentation du code là où chacune sert :
 accepter un mouvement qui n'est pas pire que le planning d'il y a mille
-mouvements (Burke & Bykov, 2017) ; retirer quelques candidats et les remettre
-(Schrimpf et al., 2000), choisis parmi des candidats liés, comme ceux qui
-partagent un recruteur ou une plage horaire (Shaw, 1998) ; les sortes de
-mouvements choisies d'après ce qu'elles ont récemment apporté (Ropke &
-Pisinger, 2006) ; des objectifs dans
-un ordre strict (Ehrgott, 2005) ; le re-horodatage exact de la journée d'un
-recruteur (`-exact`), une programmation dynamique sur les sous-ensembles de
-ses entretiens (Held & Karp, 1962) ; et, pour savoir quand aucun planning ne
-peut recevoir plus de candidats, un sac à dos des heures de chaque recruteur
-(Kellerer et al., 2004).
+mouvements (Burke & Bykov, 2017) ; retirer quelques candidats et les
+remettre (Schrimpf et al., 2000), choisis parmi des candidats liés, comme
+ceux qui partagent un recruteur ou une plage horaire (Shaw, 1998), ou le
+début ou la fin du planning d'un candidat qui a beaucoup d'entretiens
+(`-cut-from`), comme on retire des suites de clients d'une tournée
+(Christiaens & Vanden Berghe, 2020) ; les sortes de mouvements choisies
+d'après ce qu'elles ont récemment apporté (Ropke & Pisinger, 2006) ; des
+objectifs dans un ordre strict (Ehrgott, 2005) ; le re-horodatage exact de
+la journée d'un recruteur (`-exact`), une programmation dynamique sur les
+sous-ensembles de ses entretiens (Held & Karp, 1962) ; et, pour savoir quand
+aucun planning ne peut recevoir plus de candidats, un sac à dos des heures
+de chaque recruteur (Kellerer et al., 2004).
 
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012
+- Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by string
+  removals for vehicle routing problems. *Transportation Science, 54*(2),
+  417–433. https://doi.org/10.1287/trsc.2019.0914
 - Ehrgott, M. (2005). *Multicriteria optimization* (2nd ed.). Springer.
   https://doi.org/10.1007/3-540-27659-9
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing

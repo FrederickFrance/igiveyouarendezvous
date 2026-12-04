@@ -102,16 +102,21 @@
 // than the schedule of a thousand moves ago (Burke & Bykov, 2017); removing
 // some candidates and putting them back (Schrimpf et al., 2000), chosen
 // among related ones, such as those sharing a recruiter or a time window
-// (Shaw, 1998); the kinds of moves chosen by what they lately brought (Ropke
-// & Pisinger, 2006); objectives in a strict order (Ehrgott, 2005); the exact
-// re-timing of one recruiter's day, a dynamic programme over the subsets of
-// its interviews (Held & Karp, 1962); and, to know when no schedule can
-// serve more candidates, a knapsack of each recruiter's hours (Kellerer et
-// al., 2004).
+// (Shaw, 1998), or the beginning or the end of the plan of a candidate with
+// many interviews, as strings of customers are taken out of routes
+// (Christiaens & Vanden Berghe, 2020); the kinds of moves chosen by what
+// they lately brought (Ropke & Pisinger, 2006); objectives in a strict order
+// (Ehrgott, 2005); the exact re-timing of one recruiter's day, a dynamic
+// programme over the subsets of its interviews (Held & Karp, 1962); and, to
+// know when no schedule can serve more candidates, a knapsack of each
+// recruiter's hours (Kellerer et al., 2004).
 //
 //   - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
 //     heuristic. European Journal of Operational Research, 258(1), 70–78.
 //     https://doi.org/10.1016/j.ejor.2016.07.012
+//   - Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by
+//     string removals for vehicle routing problems. Transportation
+//     Science, 54(2), 417–433. https://doi.org/10.1287/trsc.2019.0914
 //   - Ehrgott, M. (2005). Multicriteria optimization (2nd ed.). Springer.
 //     https://doi.org/10.1007/3-540-27659-9
 //   - Held, M., & Karp, R. M. (1962). A dynamic programming approach to

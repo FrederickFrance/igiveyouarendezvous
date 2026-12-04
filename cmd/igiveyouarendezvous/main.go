@@ -90,6 +90,7 @@ type options struct {
 	seed                         uint64
 	retime                       float64
 	exact                        float64
+	cutFrom                      int
 	workers, iterations          int
 	progress, progressJSON       bool
 	list, fixAll, check, version bool
@@ -113,6 +114,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.IntVar(&o.iterations, "iterations", 0, "search: maximum moves per worker (0: no limit)")
 	fs.Float64Var(&o.retime, "retime", -1, "search, for measurements: share of the moves that re-time a whole day, from 0 to 1 (default: the search's own choice)")
 	fs.Float64Var(&o.exact, "exact", 0, "search, experimental: share of the moves that re-time one recruiter's day to the fewest breaks, from 0 to 1")
+	fs.IntVar(&o.cutFrom, "cut-from", planning.DefaultCutFrom, "search, for measurements: interviews a candidate needs for a move that cuts the beginning or the end of their plan (0: never)")
 	fs.IntVar(&o.workers, "workers", runtime.NumCPU(), "search: number of searches run in parallel")
 	fs.BoolVar(&o.progress, "progress", false, "search: print every improvement")
 	fs.BoolVar(&o.progressJSON, "progress-json", false, "search: print every improvement as one JSON object per line, for a program to read")
@@ -440,6 +442,7 @@ func searchOptions(o *options, start *planning.Schedule, stderr io.Writer) plann
 	// A negative share is the flag left alone: the search then chooses, and
 	// a share out of range is the search's to refuse.
 	so.Exact = o.exact
+	so.CutFrom = &o.cutFrom
 
 	if o.retime >= 0 {
 		so.Retime = &o.retime
