@@ -442,6 +442,7 @@ type searcher struct {
 	bound    []int    // obvious bound of each objective, in score units
 	// sessionEnd[t]: the slot after the end of the session holding slot t.
 	sessionEnd []int
+	spans      []span // the windows of the requests left, kept for reachable
 	// halves: the slots of the morning of a day, offsets [0, halves[0]), and
 	// of the afternoon, offsets [halves[1], perDay).
 	halves       [2]int
@@ -2781,10 +2782,18 @@ func (s *searcher) bestPlacement(c int) []placed {
 // requests of mask, the last one from slot start to slot end) may still lead
 // to a complete placement: every request left needs an option that can
 // start after the earliest next start and end before the latest end the
-// gaps allow. It ignores the other candidates, so as to stay cheap: it only
-// cuts the dead ends due to the availabilities, such as an order that passes
-// the only free time of a recruiter, which would otherwise use up the
-// budget of the exploration (maxNodes).
+// gaps allow, and the requests left must fit in that time all together, one
+// after the other (see fitsInTime). It ignores the other candidates, so as
+// to stay cheap: it only cuts the dead ends due to the availabilities, such
+// as an order that passes the only free time of a recruiter, which would
+// otherwise use up the budget of the exploration (maxNodes).
+//
+// Each request alone is not enough: a candidate with sixteen short
+// meetings, eight with recruiters there in the morning and eight in the
+// afternoon, finds a start where each of them, alone, could still be held
+// in time and all of them together cannot; the exploration then tries
+// their orders one by one and spends its budget there, and the candidate
+// is never placed.
 func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
 	g, o := s.in.g, s.in.o
 	rest := s.needMask[c] &^ mask // only what the candidate cannot do without
@@ -2814,14 +2823,106 @@ func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
 	}
 
 	latest := int(limit / time.Minute)
+	perSlot := int64(g.step / time.Minute)
+	spans := s.spans[:0]
 
 	for m := rest; m != 0; m &= m - 1 {
-		if !slices.ContainsFunc(s.holding[c][bits.TrailingZeros64(m)], func(op int) bool {
-			opt := &s.in.options[op]
-			k := sort.SearchInts(opt.starts, from)
+		var sp span
 
-			return s.optMask[op]&mask == 0 && k < len(opt.starts) && s.endMinutes(opt.starts[k], opt.length) <= latest
-		}) {
+		found := false
+
+		for _, op := range s.holding[c][bits.TrailingZeros64(m)] {
+			opt := &s.in.options[op]
+			if s.optMask[op]&mask != 0 {
+				continue
+			}
+
+			k := sort.SearchInts(opt.starts, from)
+			if k == len(opt.starts) || s.endMinutes(opt.starts[k], opt.length) > latest {
+				continue
+			}
+
+			// the last start that still ends in time
+			e := k + sort.Search(len(opt.starts)-k, func(i int) bool {
+				return s.endMinutes(opt.starts[k+i], opt.length) > latest
+			}) - 1
+
+			first, last := s.in.minute[opt.starts[k]], s.endMinutes(opt.starts[e], opt.length)
+			share := int64(opt.length) * perSlot * shareScale / int64(bits.OnesCount64(s.optMask[op]))
+
+			if !found {
+				sp, found = span{first, last, share}, true
+
+				continue
+			}
+
+			sp = span{min(sp.first, first), max(sp.last, last), min(sp.share, share)}
+		}
+
+		if !found {
+			return false
+		}
+
+		spans = append(spans, sp)
+	}
+
+	s.spans = spans
+
+	return fitsInTime(spans)
+}
+
+// span is the window of a request left to place (see reachable): the
+// earliest start and the latest end of the options that may hold it, in
+// minutes, and the least time it takes, in minutes times shareScale. An
+// option that holds several requests at once shares its length among them,
+// so that the least times of the requests never add up to more than the
+// time their interviews take, whichever options hold them.
+type span struct {
+	first, last int
+	share       int64
+}
+
+// shareScale keeps the shares of the options whole numbers: a share is
+// rounded down, so that it never counts more time than an option takes.
+const shareScale = 1 << 16
+
+// fitsInTime tells whether one person may take the requests of spans one
+// after the other, each within its window, as far as two conditions that any
+// order must meet can tell: the requests that must end by a time take no
+// more time than there is from the earliest start up to then, and those that
+// may start no earlier than a time take no more than there is from then to
+// the latest end. When either fails, no order fits; when both hold, one may
+// still not. It reorders spans.
+//
+// These are the bounds of one machine with release dates and deadlines
+// (the jobs that must run between two times fit in between), on two
+// families of intervals only, so as to stay cheap: n log n.
+func fitsInTime(spans []span) bool {
+	if len(spans) < 2 {
+		return true // an option of the one request left fits in its window
+	}
+
+	lo, hi := spans[0].first, spans[0].last
+	for _, sp := range spans[1:] {
+		lo, hi = min(lo, sp.first), max(hi, sp.last)
+	}
+
+	slices.SortFunc(spans, func(a, b span) int { return a.last - b.last })
+
+	sum := int64(0)
+	for _, sp := range spans {
+		sum += sp.share
+		if sum > int64(sp.last-lo)*shareScale {
+			return false
+		}
+	}
+
+	slices.SortFunc(spans, func(a, b span) int { return b.first - a.first })
+
+	sum = 0
+	for _, sp := range spans {
+		sum += sp.share
+		if sum > int64(hi-sp.first)*shareScale {
 			return false
 		}
 	}
@@ -2973,8 +3074,7 @@ func countGaps(busy bitset, first, last, from, to int) int {
 }
 
 // gapIncrease is the growth of the runs of free time of unit u if recruiter
-// h is busy in [t, end): the breaks it adds, and so the times the recruiter
-// comes back (MinRecruiterVisits counts both).
+// h is busy in [t, end).
 //
 // It is only a guide: the placement uses it to choose between insertions,
 // while the score of a schedule comes from s.gaps, which refresh keeps from

@@ -214,7 +214,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-progress-json` | affiche chaque amélioration en un objet JSON par ligne, pour un programme |
 | `-workers N` | recherches lancées en parallèle, au moins 1 (par défaut : le nombre de cœurs) |
 | `-seed N` | graine aléatoire |
-| `-iterations N` | nombre maximal de mouvements par travailleur (0 : sans limite) |
+| `-iterations N` | nombre maximal de mouvements de chaque recherche (0 : sans limite) |
 | `-retime S` | pour les mesures : la part des mouvements qui re-horodatent une journée entière, de `0` à `1` ; la recherche choisit quand il est omis |
 | `-exact S` | pour les mesures, expérimental : la part des mouvements qui re-horodatent la journée d'un recruteur au moins de trous possible, de `0` (par défaut : jamais) à `1` |
 | `-list-objectives` | liste les objectifs |
