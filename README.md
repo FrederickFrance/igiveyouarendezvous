@@ -147,7 +147,11 @@ random), each at the first
 place found. Then it repeats "ruin and recreate" moves: it removes a few
 candidates (at random, those sharing a recruiter, those of a time window,
 those who could do better…) and puts them back in the best place, trying the
-possible groupings and orders of their interviews. A move is accepted when
+possible groupings and orders of their interviews. Now and then it first
+forces in a candidate left out and takes out those in the way, to put them
+back after: the candidate goes where they last were, when that still fits
+the rooms and the order between candidates, else to the best place as if
+the recruiters were free. A move is accepted when
 the new schedule is not worse than the current one, or than the one of 1,000
 moves ago (*late acceptance hill climbing*): accepting a slightly worse
 schedule now and then gets the search out of dead ends.
@@ -1133,7 +1137,9 @@ al., 2000), chosen among related ones, such as those sharing a recruiter or
 a time window (Shaw, 1998), or a piece of the plan of a candidate with many
 interviews, its beginning, its end or the interviews around one that opens
 or closes the day of a recruiter (`-cut-from`), as strings of customers are
-taken out of routes (Christiaens & Vanden Berghe, 2020); the kinds of moves
+taken out of routes (Christiaens & Vanden Berghe, 2020); forcing a candidate
+left out into the schedule and taking out those in the way, as customers
+wait in a pool to be inserted again (Lim & Zhang, 2007); the kinds of moves
 chosen by what they lately brought (Ropke & Pisinger, 2006); objectives in a
 strict order (Ehrgott, 2005); the exact re-timing of one recruiter's day
 (`-exact`), a dynamic programme over the subsets of its interviews (Held &
@@ -1153,6 +1159,10 @@ knapsack of each recruiter's hours (Kellerer et al., 2004).
   10*(1), 196–210. https://doi.org/10.1137/0110015
 - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). *Knapsack problems*.
   Springer. https://doi.org/10.1007/978-3-540-24777-7
+- Lim, A., & Zhang, X. (2007). A two-stage heuristic with ejection pools
+  and generalized ejection chains for the vehicle routing problem with time
+  windows. *INFORMS Journal on Computing, 19*(3), 443–457.
+  https://doi.org/10.1287/ijoc.1060.0186
 - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood search
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.

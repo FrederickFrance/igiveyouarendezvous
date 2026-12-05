@@ -71,7 +71,11 @@
 // away from it and puts it back where the schedule is best, even when the
 // candidate then waits: a recruiter is sometimes better off for it. A ruin
 // removes some candidates and puts them back, with others who had no
-// interview. The search chooses between them by itself, giving more moves
+// interview; now and then it first forces one of those in and takes out
+// the candidates in the way, putting them back after: where that candidate
+// last was, when that still fits the rooms and the order between
+// candidates, else at the best place as if the recruiters were free. The
+// search chooses between them by itself, giving more moves
 // to the kind that has lately improved the schedule most for the work it
 // took; the work is counted, never timed, so that a seed gives the same
 // schedule on every machine ([SearchOptions.Retime] sets the share of the
@@ -105,8 +109,10 @@
 // 1998), or a piece of the plan of a candidate with many interviews, its
 // beginning, its end or the interviews around one that opens or closes the
 // day of a recruiter, as strings of customers are taken out of routes
-// (Christiaens & Vanden Berghe, 2020); the kinds of moves chosen by what they
-// lately brought (Ropke & Pisinger, 2006); objectives in a strict order
+// (Christiaens & Vanden Berghe, 2020); forcing a candidate left out into the
+// schedule and taking out those in the way, as customers wait in a pool to
+// be inserted again (Lim & Zhang, 2007); the kinds of moves chosen by what
+// they lately brought (Ropke & Pisinger, 2006); objectives in a strict order
 // (Ehrgott, 2005); the exact re-timing of one recruiter's day, a dynamic
 // programme over the subsets of its interviews (Held & Karp, 1962); and, to
 // know when no schedule can serve more candidates, a knapsack of each
@@ -125,6 +131,10 @@
 //     Mathematics, 10(1), 196–210. https://doi.org/10.1137/0110015
 //   - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). Knapsack problems.
 //     Springer. https://doi.org/10.1007/978-3-540-24777-7
+//   - Lim, A., & Zhang, X. (2007). A two-stage heuristic with ejection pools
+//     and generalized ejection chains for the vehicle routing problem with
+//     time windows. INFORMS Journal on Computing, 19(3), 443–457.
+//     https://doi.org/10.1287/ijoc.1060.0186
 //   - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood
 //     search heuristic for the pickup and delivery problem with time
 //     windows. Transportation Science, 40(4), 455–472.
