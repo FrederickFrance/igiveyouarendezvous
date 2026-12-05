@@ -493,3 +493,84 @@ func TestAFixedSittingMayBeJoined(t *testing.T) {
 		require.ElementsMatch(t, []int{4, 5}, who, "seed %d: e as announced, f with Solo", seed)
 	}
 }
+
+// TestSittingsAgainstBruteForce compares the search with every schedule
+// there is, on small mornings with sittings and whichever objectives are
+// drawn: the candidates heard, as TestTheSittingsHoldAsManyAsCanBe, and
+// everything the objectives rank after them, which a sitting counts in its
+// own way — one interview of the recruiter, one room, one wait.
+func TestSittingsAgainstBruteForce(t *testing.T) {
+	t.Parallel()
+
+	if testing.Short() {
+		t.Skip("exhaustive search")
+	}
+
+	for seed := range planning.DeepSeeds(t, 30) {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+
+			p, o := randomSitting(rand.New(rand.NewPCG(seed, 43)))
+			require.NoError(t, p.Validate(o), "seed %d", seed)
+
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // generous: the race detector is slow
+			s, err := search(ctx, p, o)
+
+			cancel()
+
+			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
+			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
+
+			best, _ := bestSchedule(t, p, o)
+			requireBest(t, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
+
+			// A bound is a value no schedule beats: not even the best of all.
+			for i, sc := range s.Scores {
+				if sc.Bound != 0 {
+					require.LessOrEqual(t, best[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
+				}
+			}
+		})
+	}
+}
+
+// randomSitting draws a morning of half hours where Koro receives two or
+// three candidates at once and Solo one at a time: three or four candidates
+// of two tracks, who all meet Koro and, one time in two, Solo as well, in
+// one, two or as many rooms as it takes. The meetings come first among the
+// objectives, then any order.
+func randomSitting(rnd *rand.Rand) (*planning.Problem, planning.Options) {
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{
+			{Name: "Koro", Duration: 30 * time.Minute, Capacity: 2 + rnd.IntN(2)},
+			{Name: "Solo", Duration: 30 * time.Minute},
+		},
+	}
+
+	for c := range 3 + rnd.IntN(2) {
+		p.Candidates = append(p.Candidates, planning.Candidate{Name: string(rune('a' + c)), Track: []string{"", "other"}[rnd.IntN(2)]})
+		p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 0})
+
+		if rnd.IntN(2) == 0 && len(p.Requests) < 6 { // six requests keep the exhaustive search short
+			p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 1})
+		}
+	}
+
+	all := planning.AllObjectives()
+	rnd.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
+
+	for i, obj := range all {
+		if obj == planning.MaxMeetings {
+			all[0], all[i] = all[i], all[0]
+
+			break
+		}
+	}
+
+	return p, planning.Options{
+		Day:        []planning.Interval{{Start: clock(9, 0), End: clock(10+rnd.IntN(2), 30)}},
+		MaxGap:     planning.Gap{Duration: []time.Duration{0, 30 * time.Minute, planning.NoLimit}[rnd.IntN(3)]},
+		Rooms:      rnd.IntN(3),
+		Objectives: all[:2+rnd.IntN(5)],
+	}
+}

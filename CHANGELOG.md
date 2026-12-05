@@ -7,6 +7,31 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.28.1] - 2026-12-05 "Keitarō Urashima" ♨️
+
+This is the version that 0.28.0 was meant to be. The tag `v0.28.0` was put
+by mistake on the code of 0.27.0, and a version cannot be published twice:
+0.28.0 is retracted in `go.mod`, and is 0.27.0 under another number.
+
+### Added
+
+- **The objective `recruiter-idle-max`**: the longest free time inside a
+  recruiter's day, for whoever waits the most. It is the fair share of the
+  waiting that cannot be had by making others wait: a longer wait for
+  anybody never makes it better, where `recruiter-idle-spread`, which
+  compares the most with the least, is as pleased when the one who waited
+  least waits more. It sees only the worst day, so `recruiter-idle` goes
+  after it: `[meetings, recruiter-idle-max, recruiter-idle]`. The search
+  keeps the count of the days by their free time, so neither the score nor
+  the choice of a place walks the days. Without it, the schedules are the
+  same, seed for seed.
+- **"An order for your case"**, in the README: what the order of the
+  objectives decides, on `example/panel.yaml`. The default order holds the
+  24 meetings with 8 days of recruiters and ten and a half hours of
+  waiting; with the waiting before the days, one more day of a recruiter
+  leaves nobody waiting. Neither is the better one, and the page says how
+  to choose, and which of the two fair shares of the waiting to take.
+
 ## [0.27.0] - 2026-12-05 "The Living Tribunal" ⚖️
 
 ### Fixed

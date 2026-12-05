@@ -130,6 +130,17 @@ const (
 	// teacher who comes once for three defences in a row rather than three
 	// times.
 	MinRecruiterVisits
+	// MinRecruiterIdleMax minimises the longest free time inside a
+	// recruiter's day: the time between the start of their first interview
+	// of a day and the end of their last, less the interviews themselves,
+	// for whoever waits the most. Nobody is left hanging for long.
+	//
+	// It is the fair share of the waiting that cannot be had by making
+	// others wait: a longer wait for anybody never makes it better, where
+	// MinRecruiterIdleSpread, which compares the most with the least, is
+	// as pleased when the least waits more. It only sees the worst day,
+	// though, so put MinRecruiterIdle after it for the days below.
+	MinRecruiterIdleMax
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -142,6 +153,7 @@ var objectiveNames = map[Objective][2]string{
 	MinRecruiterBreaks:     {"recruiter-breaks", "minimise the breaks in the recruiters' days, however long each one is"},
 	MinRecruiterIdle:       {"recruiter-idle", "minimise the free time inside the recruiters' days, day by day"},
 	MinRecruiterIdleSpread: {"recruiter-idle-spread", "minimise the difference between the recruiter with the most free time inside their day and the one with the least"},
+	MinRecruiterIdleMax:    {"recruiter-idle-max", "minimise the longest free time inside a recruiter's day"},
 	MinEndTimes:            {"earliest", "hold the interviews as early as possible"},
 	MinRecruiters:          {"recruiters", "minimise the recruiters who have an interview, day by day"},
 	MaxPriorities:          {"priorities", "maximise the complete candidates, priority level by priority level, the highest first"},
@@ -160,7 +172,7 @@ func AllObjectives() []Objective {
 	return []Objective{
 		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
-		MinRecruiterIdleSpread, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
+		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
 		MinEndTimes, MinDayEnds, MinSpan,
 	}
 }

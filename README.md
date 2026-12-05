@@ -797,6 +797,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `recruiter-breaks` | minimise the times a recruiter is left waiting between two interviews of a day, counting each wait once however long it lasts |
 | `recruiter-idle` | minimise the free time inside the recruiters' days: from their first interview to the end of their last, less the interviews themselves |
 | `recruiter-idle-spread` | minimise the difference between the recruiter with the most free time inside their day and the one with the least, among those with at least two interviews that day |
+| `recruiter-idle-max` | minimise the longest free time inside a recruiter's day: the day where somebody waits the most |
 | `panel-spread` | minimise the difference between the jury that holds the most interviews and the one that holds the least, among the juries by name (`panels`): days of the same length; a jury nobody meets holds none |
 | `candidate-wait` | minimise the time candidates wait between two interviews of a day (useful when `max-gap` is not `0`) |
 | `candidate-breaks` | minimise the times a candidate is left waiting between two interviews of a day, counting each wait once however long it lasts |
@@ -850,6 +851,19 @@ shared out as evenly the search keeps the one with the least waiting in all.
 objectives: [meetings, recruiter-idle-spread, recruiter-idle]
 ```
 
+`recruiter-idle-max` is the other way of being fair, and the one to reach
+for when nobody should be left hanging for long: it looks at the day where
+a recruiter waits the most, and shortens that wait. A longer wait for
+anybody never makes it better, where the spread is as pleased when the one
+who waited least waits more: on a day where one recruiter cannot help
+waiting two hours, the smallest spread makes the others wait two hours as
+well, and the shortest longest wait leaves them alone. It sees only the
+worst day, so `recruiter-idle` goes after it here too.
+
+```yaml
+objectives: [meetings, recruiter-idle-max, recruiter-idle]
+```
+
 `recruiter-idle` itself is `recruiter-span` less the interviews, which are
 the same wherever they are put: the two rank schedules alike as long as the
 same interviews take place, and part company only when a candidate goes
@@ -863,6 +877,31 @@ only before lunch counts one half-day, with interviews on both sides two.
 The order changes the result. Since all of a candidate's meetings take place
 in the period, `meetings` first favours the candidates who need many
 recruiters, `complete-candidates` first those who need few.
+
+### An order for your case
+
+The default order suits a recruiting day: as many candidates as possible,
+then as few recruiters brought in as possible, then compact days. It is a
+choice, and not always yours. On the selection panel of
+[example/panel.yaml](example/panel.yaml), it holds the 24 meetings with 8
+days of recruiters, who then spend ten and a half hours waiting between
+two interviews. Ask for the waiting before the days,
+
+```yaml
+objectives: [priorities, urgency, meetings, recruiter-idle, recruiters, recruiter-half-days, interviews, recruiter-span]
+```
+
+and one more day of a recruiter buys days where nobody waits at all: 9
+days, no free time between two interviews, and 19 h 30 of presence instead
+of 30 h. Neither schedule is the better one. Whether a recruiter's day or
+everybody's waiting costs more is yours to say, and the order is how you
+say it.
+
+When the waiting is to be shared fairly, there are two ways of meaning it:
+`recruiter-idle-max` shortens the longest wait and never makes anybody
+wait more, `recruiter-idle-spread` evens the waits out and makes those who
+wait little wait more when that is what evens them. Unless equal waits are
+the point, take the first.
 
 ## Following, stopping and resuming
 

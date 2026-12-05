@@ -9,3 +9,6 @@ require (
 )
 
 require golang.org/x/text v0.43.0 // indirect
+
+// Tagged by mistake on the code of v0.27.0.
+retract v0.28.0

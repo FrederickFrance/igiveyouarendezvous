@@ -141,7 +141,9 @@ tous leurs recruteurs, les prioritaires d'abord, puis les plus urgents ; puis
 le plus de rencontres ; puis le moins de journées et de demi-journées de
 présence pour les recruteurs, et des journées compactes. Pour un autre ordre
 (finir tôt, attendre le moins possible…), voyez les
-[objectifs](README.fr.md#objectifs).
+[objectifs](README.fr.md#objectifs), et
+[un ordre pour votre cas](README.fr.md#un-ordre-pour-votre-cas) pour ce que
+l'ordre décide sur un exemple.
 
 ## 4. Envoyer les rendez-vous
 

@@ -1142,7 +1142,7 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 	case MinInterviews:
 		return len(s.Interviews)
 	case MinRecruiterSpan, MinCandidateWait, MinRecruiterBreaks, MinCandidateBreaks,
-		MinRecruiterIdle, MinRecruiterIdleSpread:
+		MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax:
 		return waitScore(p, s, obj)
 	case MinEndTimes:
 		total := time.Duration(0)
@@ -1259,6 +1259,18 @@ func waitScore(p *Problem, s *Schedule, obj Objective) int {
 		}
 
 		return int((slices.Max(idle) - slices.Min(idle)) / time.Minute)
+	case MinRecruiterIdleMax:
+		// The day where somebody waits the most. A day with one
+		// interview has no waiting, so it needs no leaving out.
+		longest := time.Duration(0)
+
+		for h := range p.Recruiters {
+			for _, ivs := range recruiterDays(s, h) {
+				longest = max(longest, dayIdle(ivs))
+			}
+		}
+
+		return int(longest / time.Minute)
 	default: // not about waiting: evaluate never asks
 		return 0
 	}
