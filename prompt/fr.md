@@ -77,6 +77,14 @@ a des valeurs par défaut) :
   un jury : les membres qu'un candidat doit voir, il les voit en un seul
   entretien. Un recruteur appartient à un jury au plus, et alors à aucun
   groupe commun.
+- `recruiters.<nom>.capacity` : le nombre de candidats que ce recruteur
+  reçoit à la fois, en une même séance, comme un exercice collectif ou une
+  présentation (`capacity: 4`). Ceux d'une séance arrivent et repartent
+  ensemble et partagent `candidates.<nom>.track`, ce pour quoi ils viennent,
+  comme le poste : donne un track quand les groupes ne doivent pas être
+  mélangés. Un tel recruteur n'est dans aucun groupe commun, aucun jury ni
+  aucune réunion `together`, et une rencontre avec lui n'est jamais
+  optionnelle ni l'alternative d'un choix.
 - `rooms` : le nombre maximal d'entretiens en même temps, quels qu'en soient
   les participants : les salles, les tables ou les stands dont on dispose.
   Rien d'autre ne le borne, donc donne-le pour un hall ou un salon

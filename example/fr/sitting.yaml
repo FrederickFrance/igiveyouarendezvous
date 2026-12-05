@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../schema/problem.schema.json
+#
+# Une matinée de recrutement avec un exercice collectif. Farah anime
+# l'exercice pour quatre candidats au plus à la fois (capacity) : ceux d'une
+# même séance arrivent et repartent ensemble, et viennent tous pour le même
+# poste (track). Chaque candidat voit ensuite un manager en tête à tête. Le
+# programme choisit le nombre de séances, leurs horaires et qui va dans
+# laquelle.
+
+from: 2026-12-08
+to: 2026-12-08
+day: 09:00-13:00
+duration: 30m
+max-gap: 1h
+
+recruiters:
+  Farah (exercice collectif):
+    duration: 1h
+    capacity: 4                  # jusqu'à quatre candidats par séance
+  Gaspard (manager):
+  Hortense (manager):
+
+candidates:                      # 1 : l'exercice d'abord, 2 : puis un manager
+  Anselme:
+    track: développeur
+    meet: {Farah (exercice collectif): 1, Gaspard (manager): 2}
+  Bertille:
+    track: développeur
+    meet: {Farah (exercice collectif): 1, Gaspard (manager): 2}
+  Clovis:
+    track: développeur
+    meet: {Farah (exercice collectif): 1, Gaspard (manager): 2}
+  Domitille:
+    track: designer
+    meet: {Farah (exercice collectif): 1, Hortense (manager): 2}
+  Eudes:
+    track: designer
+    meet: {Farah (exercice collectif): 1, Hortense (manager): 2}
+  Flavie:
+    track: designer
+    meet: {Farah (exercice collectif): 1, Hortense (manager): 2}

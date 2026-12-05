@@ -162,7 +162,7 @@ func Check(p *Problem, opts Options, s *Schedule) error {
 		return err
 	}
 
-	if err := checkRooms(o, s); err != nil {
+	if err := checkRooms(p, o, s); err != nil {
 		return err
 	}
 
@@ -309,7 +309,7 @@ func checkSpread(p *Problem, o Options, s *Schedule) error {
 	lo, hi, loAt, hiAt := -1, 0, "", ""
 
 	for h := range p.Recruiters {
-		if interviewsWith(s, h) < 2 {
+		if interviewsWith(p, s, h) < 2 {
 			continue
 		}
 
@@ -331,27 +331,53 @@ func checkSpread(p *Problem, o Options, s *Schedule) error {
 		hiAt, plural(hi, "time"), loAt, plural(lo, "time"), hi-lo, *o.BreakSpread)
 }
 
-// interviewsWith counts the interviews recruiter h sits in.
-func interviewsWith(s *Schedule, h int) int {
-	n := 0
+// interviewsWith counts the interviews recruiter h sits in, a sitting as one
+// (see sittings).
+func interviewsWith(p *Problem, s *Schedule, h int) int {
+	var mine []Interview
 
 	for _, iv := range s.Interviews {
 		if slices.Contains(iv.Recruiters, h) {
-			n++
+			mine = append(mine, iv)
 		}
 	}
 
-	return n
+	return p.sittings(h, mine)
+}
+
+// sittings counts the interviews ivs of recruiter h as the recruiter lives
+// them: one by one, or, for a recruiter who receives several candidates at
+// once (see Recruiter.Capacity), one per sitting. Whoever receives three
+// candidates together came once, and is no more to be compared with those
+// who wait between two interviews than somebody who met one candidate.
+func (p *Problem) sittings(h int, ivs []Interview) int {
+	if !p.sits(h) {
+		return len(ivs)
+	}
+
+	starts := map[time.Duration]bool{}
+	for _, iv := range ivs {
+		starts[iv.Start] = true
+	}
+
+	return len(starts)
 }
 
 // checkRooms tells whether the schedule ever holds more interviews at once
 // than there are rooms. It sweeps the starts and the ends in time order,
 // counting what is open: an interview ending where another begins does not
 // need two rooms, so the ends are taken before the starts at an equal time.
-func checkRooms(o Options, s *Schedule) error {
+func checkRooms(p *Problem, o Options, s *Schedule) error {
 	if o.Rooms <= 0 {
 		return nil
 	}
+
+	type sitting struct {
+		recruiter  int
+		start, end time.Duration
+	}
+
+	seen := map[sitting]bool{} // a sitting takes one room, however many candidates are in
 
 	type event struct {
 		at    time.Duration
@@ -359,7 +385,17 @@ func checkRooms(o Options, s *Schedule) error {
 	}
 
 	events := make([]event, 0, 2*len(s.Interviews))
+
 	for _, iv := range s.Interviews {
+		if len(iv.Recruiters) == 1 && p.sits(iv.Recruiters[0]) {
+			key := sitting{iv.Recruiters[0], iv.Start, iv.End}
+			if seen[key] {
+				continue
+			}
+
+			seen[key] = true
+		}
+
 		events = append(events, event{iv.Start, 1}, event{iv.End, -1})
 	}
 
@@ -472,6 +508,10 @@ func checkOverlaps(p *Problem, s *Schedule) error {
 		byPerson["c"+name] = append(byPerson["c"+name], busy{name, span})
 
 		for _, h := range iv.Recruiters {
+			if p.sits(h) {
+				continue // see checkSittings
+			}
+
 			name := p.Recruiters[h].Name
 			byPerson["r"+name] = append(byPerson["r"+name], busy{name, span})
 		}
@@ -487,7 +527,62 @@ func checkOverlaps(p *Problem, s *Schedule) error {
 		}
 	}
 
+	if err := checkSittings(p, s); err != nil {
+		return err
+	}
+
 	return checkRecruiterGaps(p, s)
+}
+
+// checkSittings verifies the interviews of the recruiters who receive
+// several candidates at once (see Recruiter.Capacity): those that overlap
+// are one sitting, with the same start and the same end, at the same place,
+// of candidates of one track, as many as the capacity at most.
+func checkSittings(p *Problem, s *Schedule) error {
+	j := p.journeys()
+
+	for h, r := range p.Recruiters {
+		if !p.sits(h) {
+			continue
+		}
+
+		var list []Interview
+
+		for _, iv := range s.Interviews {
+			if slices.Contains(iv.Recruiters, h) {
+				list = append(list, iv)
+			}
+		}
+
+		for i, a := range list {
+			seated := 1
+
+			for k, b := range list {
+				if k == i || a.Start >= b.End || b.Start >= a.End {
+					continue
+				}
+
+				ca, cb := p.Candidates[a.Candidate], p.Candidates[b.Candidate]
+
+				switch {
+				case a.Start != b.Start || a.End != b.End:
+					return fmt.Errorf("%s has two sittings at once (%s and %s)", r.Name, Interval{b.Start, b.End}, Interval{a.Start, a.End})
+				case ca.Track != cb.Track:
+					return fmt.Errorf("%s receives %s and %s together, who are not of the same track", r.Name, ca.Name, cb.Name)
+				case j.placeOfInterview(p, a) != j.placeOfInterview(p, b):
+					return fmt.Errorf("%s receives %s and %s together, who are not at the same place", r.Name, ca.Name, cb.Name)
+				}
+
+				seated++
+			}
+
+			if seated > r.Capacity {
+				return fmt.Errorf("%s receives %d candidates at %s, and has room for %d", r.Name, seated, Clock(a.Start), r.Capacity)
+			}
+		}
+	}
+
+	return nil
 }
 
 // checkRecruiterGaps verifies the time between any two interviews of each
@@ -522,6 +617,10 @@ func checkRecruiterGaps(p *Problem, s *Schedule) error {
 			for _, b := range list[i+1:] {
 				if b.iv.Start >= a.iv.End+r.MinGap+j.longest[a.candidate] {
 					break // and so are the next ones
+				}
+
+				if r.Capacity > 1 && a.iv == b.iv {
+					continue // one sitting
 				}
 
 				journey := j.apart(a.place, b.place)
@@ -1143,12 +1242,13 @@ func waitScore(p *Problem, s *Schedule, obj Objective) int {
 	case MinRecruiterIdleSpread:
 		// Only the recruiters with two interviews in a day are compared,
 		// and a recruiter is compared day by day like the span: whoever
-		// has no such day is not in it at all.
+		// has no such day is not in it at all. A sitting is one interview,
+		// however many candidates it holds.
 		var idle []time.Duration
 
 		for h := range p.Recruiters {
 			for _, ivs := range recruiterDays(s, h) {
-				if len(ivs) >= 2 {
+				if p.sittings(h, ivs) >= 2 {
 					idle = append(idle, dayIdle(ivs))
 				}
 			}

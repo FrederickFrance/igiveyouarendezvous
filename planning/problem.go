@@ -74,7 +74,8 @@ func Length(d time.Duration) string {
 	}
 }
 
-// Recruiter is a person who meets one candidate at a time.
+// Recruiter is a person who meets one candidate at a time, or several in
+// one sitting (see Capacity).
 type Recruiter struct {
 	Name string
 	// Duration of an interview with this recruiter; zero means
@@ -98,6 +99,21 @@ type Recruiter struct {
 	// others. They may still come late or leave early. Without it the search
 	// only avoids it, between schedules equally good on every objective.
 	Continuous bool
+	// Capacity is how many candidates the recruiter receives at once, in
+	// one sitting, such as a group exercise or a presentation: they come
+	// and leave together, at the same place, and are of the same Track (see
+	// Candidate). It holds for every interview of the recruiter; a sitting
+	// may hold one candidate only, and how many sittings there are is left
+	// to the search. Zero or one: one candidate at a time. With more, the
+	// recruiter sits alone: none of their meetings is joint, optional, an
+	// alternative or part of a Meeting.
+	//
+	// A sitting is one interview of the recruiter wherever theirs are
+	// counted (Options.BreakSpread, MinRecruiterIdleSpread) and takes one
+	// room (Options.Rooms). Fixed in a schedule to start from
+	// (SearchOptions.Start), it keeps its free seats: the candidates
+	// planned later may join it.
+	Capacity int
 }
 
 // Candidate is a person who must meet some recruiters (see Request).
@@ -129,6 +145,11 @@ type Candidate struct {
 	// journey (see Problem.Travel) comes on top of the recruiter's MinGap.
 	// Empty means no journey to or from the candidate, such as a call.
 	Place string
+	// Track names what the candidate comes for, such as the job: a
+	// recruiter who receives several candidates at once (see
+	// Recruiter.Capacity) only sits candidates of the same Track together.
+	// Empty is a track like another, that of those who name none.
+	Track string
 	// Required makes the candidate a constraint and no longer an objective:
 	// a schedule without them is no answer at all, so Search refuses to
 	// return one and names them instead. It is for what a day is built
@@ -533,8 +554,62 @@ func (p *Problem) checkRecruiters(o Options) error {
 			return fmt.Errorf("planning: recruiter %s: negative gap", r.Name)
 		}
 
+		if r.Capacity < 0 {
+			return fmt.Errorf("planning: recruiter %s: negative capacity", r.Name)
+		}
+
 		if _, err := normalize(r.Availability, o.days()); err != nil {
 			return fmt.Errorf("planning: recruiter %s: %w", r.Name, err)
+		}
+	}
+
+	return p.checkSittings()
+}
+
+// sits tells whether recruiter h receives several candidates at once.
+func (p *Problem) sits(h int) bool {
+	return h >= 0 && h < len(p.Recruiters) && p.Recruiters[h].Capacity > 1
+}
+
+// checkSittings verifies that the recruiters who receive several candidates
+// at once (see Recruiter.Capacity) sit alone: they are of no joint group
+// and of no panel, and none of their meetings is optional, an alternative,
+// part of a Meeting, with others, or that of a candidate who meets
+// everybody Together.
+func (p *Problem) checkSittings() error {
+	for _, groups := range [][][]int{p.JointGroups, p.Panels} {
+		for _, group := range groups {
+			for _, h := range group {
+				if p.sits(h) {
+					return fmt.Errorf("planning: recruiter %s receives several candidates at once: they cannot be of a joint group or of a panel",
+						p.Recruiters[h].Name)
+				}
+			}
+		}
+	}
+
+	for _, r := range p.Requests {
+		for _, h := range r.With {
+			if p.sits(h) {
+				return fmt.Errorf("planning: recruiter %s receives several candidates at once: they cannot come along with another",
+					p.Recruiters[h].Name)
+			}
+		}
+
+		if !p.sits(r.Recruiter) {
+			continue
+		}
+
+		name := p.Recruiters[r.Recruiter].Name
+
+		if r.Meeting != 0 || r.Optional || r.Choice != 0 || len(r.With) > 0 {
+			return fmt.Errorf("planning: recruiter %s receives several candidates at once: a meeting with them cannot be "+
+				"optional, an alternative, part of a meeting or with others", name)
+		}
+
+		if c := r.Candidate; c >= 0 && c < len(p.Candidates) && p.Candidates[c].Together {
+			return fmt.Errorf("planning: recruiter %s receives several candidates at once: %s, who meets everybody together, cannot ask for them",
+				name, p.Candidates[c].Name)
 		}
 	}
 

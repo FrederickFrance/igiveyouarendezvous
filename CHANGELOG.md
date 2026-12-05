@@ -7,6 +7,29 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.26.0] - 2026-12-05 "Koro-sensei" 😁
+
+### Added
+
+- **A recruiter may receive several candidates at once.** `capacity: 4` on
+  a recruiter (`Recruiter.Capacity`) lets them hold sittings of up to four
+  candidates, such as a group exercise or a presentation: those of a sitting
+  come and leave together, at the same place, and share their `track`
+  (`Candidate.Track`), what they come for, such as the job. The capacity
+  holds for every interview of that recruiter; a sitting may hold one
+  candidate only, and the search chooses how many sittings there are, when,
+  and who is in which. For the candidate it is a meeting like another, next
+  to their interviews one to one; for the recruiter and for the rooms, a
+  sitting counts once, and so it does where the recruiters' breaks or free
+  time are compared: whoever holds one sitting came once. A sitting already
+  announced, in a schedule to resume from (`-start`), keeps its free seats
+  for the candidates planned later. Such a recruiter sits alone for now: no
+  joint interview, no panel, not a guest, not one of a choice, and the
+  program says so when a file asks for it. `Check` knows the rules, and the
+  bound on the candidates heard counts every seat. In a problem with
+  sittings, the days are not re-timed as a whole. Without a capacity, the
+  schedules are the same, seed for seed. See `example/sitting.yaml`.
+
 ## [0.25.0] - 2026-12-05 "Herbert West" 💉
 
 ### Changed

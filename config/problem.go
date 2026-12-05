@@ -129,6 +129,9 @@ type Recruiter struct {
 	// Continuous, for a guest, forbids that they leave the visits of a day
 	// and come back to a later one (see planning.Recruiter.Continuous).
 	Continuous bool `yaml:"continuous"`
+	// Capacity is how many candidates they receive at once, in one sitting
+	// (see planning.Recruiter.Capacity); nought or one, one at a time.
+	Capacity int `yaml:"capacity"`
 }
 
 // Candidate is a candidate of the problem file.
@@ -152,6 +155,10 @@ type Candidate struct {
 	// Place is where the candidate is met, such as the city of a shoot
 	// (see Travel); normalised (see NormalizeName).
 	Place string
+	// Track names what the candidate comes for, such as the job: only
+	// candidates of the same track sit together with a recruiter who
+	// receives several at once (see planning.Candidate.Track).
+	Track string
 	// Required makes the candidate a constraint: the program refuses to
 	// return a schedule without them, and names them instead.
 	Required bool
@@ -167,6 +174,7 @@ func (c *Candidate) UnmarshalYAML(n *yaml.Node) error {
 		Duration     Duration     `yaml:"duration"`
 		Together     bool         `yaml:"together"`
 		Place        string       `yaml:"place"`
+		Track        string       `yaml:"track"`
 		Required     bool         `yaml:"required"`
 	}
 
@@ -193,7 +201,7 @@ func (c *Candidate) UnmarshalYAML(n *yaml.Node) error {
 
 	*c = Candidate{
 		Meet: *raw.Meet, Meetings: raw.Meetings, Availability: raw.Availability, Duration: raw.Duration,
-		Together: raw.Together, Place: NormalizeName(raw.Place), Required: raw.Required,
+		Together: raw.Together, Place: NormalizeName(raw.Place), Track: NormalizeName(raw.Track), Required: raw.Required,
 	}
 	if raw.Priority != nil {
 		c.Priority = *raw.Priority
@@ -257,8 +265,8 @@ var problemKeys = shape{
 	"day": nil, "breaks": nil, "duration": nil, "step": nil, "min-gap": nil, "max-gap": nil,
 	"recruiter-min-gap": nil, "joint-groups": nil, "panels": nil, "max-joint-size": nil, "objectives": nil,
 	"rooms": nil, "break-spread": nil, "precedences": nil,
-	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil}},
-	"candidates": {"*": {"meet": nil, "meetings": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "required": nil}},
+	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil, "capacity": nil}},
+	"candidates": {"*": {"meet": nil, "meetings": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
 }
 
@@ -495,7 +503,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 		r := planning.Recruiter{
 			Name: e.Name, Duration: time.Duration(e.Value.Duration), MinGap: time.Duration(f.RecruiterMinGap),
-			Continuous: e.Value.Continuous,
+			Continuous: e.Value.Continuous, Capacity: e.Value.Capacity,
 		}
 		if e.Value.MinGap != nil {
 			r.MinGap = time.Duration(*e.Value.MinGap)
@@ -522,7 +530,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 		cand := planning.Candidate{
 			Name: e.Name, Priority: e.Value.Priority, Duration: time.Duration(e.Value.Duration),
-			Together: e.Value.Together, Place: e.Value.Place, Required: e.Value.Required,
+			Together: e.Value.Together, Place: e.Value.Place, Track: e.Value.Track, Required: e.Value.Required,
 		}
 		if first != "" {
 			cand.DaysLeft = f.daysLeft(e.Value, first)

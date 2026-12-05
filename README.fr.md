@@ -22,7 +22,8 @@ Une commande et une bibliothèque Go, libres (0BSD ou WTFPL).
 
 Chaque candidat doit rencontrer certains recruteurs. Les règles :
 
-- un recruteur reçoit un candidat à la fois ; un candidat peut rencontrer
+- un recruteur reçoit un candidat à la fois, ou plusieurs en une même
+  **séance** quand il a une `capacity` ; un candidat peut rencontrer
   plusieurs recruteurs en un seul entretien commun quand ils font partie d'un
   même **groupe commun** ;
 - un candidat rencontre **tous ses recruteurs dans la période** planifiée
@@ -298,6 +299,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.availability` | `day` | plages du recruteur (`none` : absent), chaque jour ou par date (voir plus bas) |
 | `recruiters.<nom>.min-gap` | `recruiter-min-gap` | le temps minimal entre deux entretiens de ce recruteur, de la fin de l'un au début du suivant, nuits comprises : pour mettre ses notes au propre (`30m`), pour se reposer (`12h`) ; les trajets s'y ajoutent (voir `travel`) ; `0` : aucun |
 | `recruiters.<nom>.continuous` | `false` | pour un invité : une fois parti des visites d'un jour, il ne revient pas ce jour-là (voir les invités, plus bas) |
+| `recruiters.<nom>.capacity` | `1` | combien de candidats il reçoit à la fois, en une même séance, comme un exercice collectif (voir [Recrutement](#recrutement)) |
 | `recruiter-min-gap` | `0` | le `min-gap` de chaque recruteur qui n'a pas le sien, comme `10m` de battement pour tout le monde |
 | `candidates.<nom>.meet` | obligatoire sans `meetings` | les recruteurs à rencontrer, un entretien chacun, dans n'importe quel ordre, ou avec leurs rangs et les durées des rencontres (voir plus bas) |
 | `candidates.<nom>.meetings` | aucune | des rencontres avec plusieurs recruteurs à la fois, chacune telle quelle ; un recruteur peut revenir dans plusieurs (voir plus bas) |
@@ -307,6 +309,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `candidates.<nom>.duration` | celle des recruteurs | durée des entretiens de ce candidat, à la place de celles des recruteurs (la durée d'une rencontre dans `meet` l'emporte) |
 | `candidates.<nom>.together` | `false` | `true` : une réunion, tous les recruteurs à la fois en un seul entretien, ou rien (voir [Par usage](#par-usage)) |
 | `candidates.<nom>.place` | aucun | où l'on rencontre le candidat, comme la ville d'un tournage ; aucun : pas de trajet vers lui ni depuis lui, comme un appel (voir plus bas) |
+| `candidates.<nom>.track` | aucun | ce pour quoi il vient, comme le poste : chez un recruteur qui a une `capacity`, seuls les candidats du même track partagent une séance |
 | `travel` | aucun | les trajets entre les lieux : `default`, et `journeys`, comme `[Paris, Lyon, 2h]` (voir plus bas) |
 
 Une clé inconnue (une faute de frappe), un recruteur inconnu ou un nom donné
@@ -631,6 +634,24 @@ peut être n'importe lequel, ou personne. Un choix n'est jamais vu deux fois
 dans une même rencontre, même conjointe, et ses alternatives ne sont pas
 membres d'un panel, qui se voit entier. Voir
 [example/fr/assessors.yaml](example/fr/assessors.yaml).
+
+**Plusieurs candidats à la fois**, pour un exercice collectif ou une
+présentation, s'écrit avec une `capacity` sur le recruteur : `Farah:
+{capacity: 4}` reçoit jusqu'à quatre candidats en une même séance. Ceux
+d'une séance arrivent et repartent ensemble, au même endroit, et partagent
+leur `track`, ce pour quoi ils viennent, comme le poste : `Anselme: {track:
+développeur, meet: [Farah, Gaspard]}`. La capacité vaut pour tous les
+entretiens de ce recruteur, une séance peut ne compter qu'un candidat, et le
+programme choisit le nombre de séances, leurs horaires et qui va dans
+laquelle. Pour le candidat, c'est une rencontre comme une autre, qui
+s'enchaîne avec ses entretiens en tête à tête chez les autres recruteurs ;
+pour le recruteur et pour les salles, une séance compte une fois. À la
+reprise d'un planning (`-start`), une séance déjà annoncée garde ses places
+libres : les candidats planifiés ensuite peuvent encore la rejoindre. Un
+tel recruteur siège seul : pas d'entretien commun, pas de jury, ni invité
+ni alternative d'un choix. Les journées d'un problème à séances ne sont pas
+re-horodatées d'un bloc : celles des recruteurs peuvent en sortir un peu
+moins rangées. Voir [example/fr/sitting.yaml](example/fr/sitting.yaml).
 
 ### Réunions, enregistrements et tournages
 

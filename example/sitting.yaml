@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../schema/problem.schema.json
+#
+# A recruiting morning with a group exercise. Farah runs the exercise for
+# up to four candidates at once (capacity): those of one sitting come and
+# leave together, and are all there for the same job (track). Each
+# candidate then meets a manager alone. The program chooses how many
+# sittings there are, when, and who is in which.
+
+from: 2026-12-08
+to: 2026-12-08
+day: 09:00-13:00
+duration: 30m
+max-gap: 1h
+
+recruiters:
+  Farah (group exercise):
+    duration: 1h
+    capacity: 4                  # up to four candidates in one sitting
+  Gaspard (manager):
+  Hortense (manager):
+
+candidates:                      # 1: the exercise first, 2: then a manager
+  Anselme:
+    track: developer
+    meet: {Farah (group exercise): 1, Gaspard (manager): 2}
+  Bertille:
+    track: developer
+    meet: {Farah (group exercise): 1, Gaspard (manager): 2}
+  Clovis:
+    track: developer
+    meet: {Farah (group exercise): 1, Gaspard (manager): 2}
+  Domitille:
+    track: designer
+    meet: {Farah (group exercise): 1, Hortense (manager): 2}
+  Eudes:
+    track: designer
+    meet: {Farah (group exercise): 1, Hortense (manager): 2}
+  Flavie:
+    track: designer
+    meet: {Farah (group exercise): 1, Hortense (manager): 2}

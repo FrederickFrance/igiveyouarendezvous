@@ -49,6 +49,12 @@ type retiming struct {
 // they are. It reports whether it changed the schedule; when some interview
 // finds no place, nothing changes.
 func (s *searcher) resequence() bool {
+	// Re-timing a day moves interviews one by one: with sittings, where
+	// several candidates share one time, it is left to the other moves.
+	if s.sit != nil {
+		return false
+	}
+
 	day, ok := s.busyDay()
 	if !ok {
 		return false

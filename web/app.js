@@ -9,6 +9,7 @@ const examples = [
   { file: "simple.yaml", en: "A day of interviews", fr: "Une journée d'entretiens" },
   { file: "panel.yaml", en: "A selection panel", fr: "Une commission de recrutement" },
   { file: "assessors.yaml", en: "One assessor among three", fr: "Un évaluateur parmi trois" },
+  { file: "sitting.yaml", en: "A group exercise, then interviews", fr: "Un exercice collectif, puis des entretiens" },
   { file: "defences.yaml", en: "Defences before one of three juries", fr: "Des soutenances devant l'un de trois jurys" },
   { file: "show.yaml", en: "Recordings of a show", fr: "Les enregistrements d'une émission" },
   { file: "colloquium.yaml", en: "A colloquium", fr: "Un colloque" },
