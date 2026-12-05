@@ -161,11 +161,15 @@ possibles de leurs entretiens. De temps en temps, elle fait d'abord entrer
 de force un candidat laissé de côté et sort ceux qui gênent, pour les
 replacer ensuite : le candidat va là où il était la dernière fois, si les
 salles et l'ordre entre candidats le permettent encore, sinon à la
-meilleure place comme si les recruteurs étaient libres. Un mouvement est
-accepté quand le nouveau
+meilleure place comme si les recruteurs étaient libres. Quand les candidats
+replacés enfreignent une règle qui porte sur plusieurs candidats
+(`break-spread`, un invité `continuous`), les derniers replacés sont
+ressortis jusqu'à ce qu'elle tienne, au lieu de jeter tout le mouvement. Un
+mouvement est accepté quand le nouveau
 planning n'est pas pire que le courant, ou que celui d'il y a 1 000
 mouvements (*late acceptance hill climbing*) : accepter de temps en temps un
-planning un peu moins bon sort la recherche des impasses.
+planning un peu moins bon sort la recherche des impasses. Un mouvement qui a
+dû ressortir des candidats n'est accepté qu'au premier titre.
 
 Il y a deux autres sortes de mouvements. Un re-horodatage prend une journée
 entière, garde qui rencontre qui et resserre les entretiens autant que

@@ -77,7 +77,11 @@
 // interview; now and then it first forces one of those in and takes out
 // the candidates in the way, putting them back after: where that candidate
 // last was, when that still fits the rooms and the order between
-// candidates, else at the best place as if the recruiters were free. The
+// candidates, else at the best place as if the recruiters were free. When
+// the candidates put back break a rule over several of them
+// ([Options.BreakSpread], a [Recruiter.Continuous] guest), the last ones
+// put back are taken out again until it holds, and such a move is kept
+// only when the schedule is no worse than before. The
 // search chooses between them by itself, giving more moves
 // to the kind that has lately improved the schedule most for the work it
 // took; the work is counted, never timed, so that a seed gives the same
