@@ -665,6 +665,38 @@ func TestRunSittings(t *testing.T) {
 	}
 }
 
+// The order of the objectives is a choice (README, "An order for your
+// case"): on the selection panel, the default order holds the meetings with
+// 8 days of recruiters, who wait ten and a half hours between interviews;
+// with the waiting before the days, 9 days and nobody waits.
+func TestTheOrderOfTheObjectivesIsAChoice(t *testing.T) {
+	t.Parallel()
+
+	first, then := "priorities,urgency,meetings", "recruiters,recruiter-half-days,interviews,recruiter-span"
+
+	for _, tc := range []struct {
+		objectives string
+		want       []string
+	}{
+		{first + "," + then + ",recruiter-idle", []string{"meetings 24/24", "recruiters 8/15", "recruiter-span 30h00", "recruiter-idle 630"}},
+		{first + ",recruiter-idle," + then, []string{"meetings 24/24", "recruiter-idle 0", "recruiters 9/15", "recruiter-span 19h30"}},
+	} {
+		for _, name := range []string{"panel.yaml", filepath.Join("fr", "panel.yaml")} {
+			var out bytes.Buffer
+
+			require.NoError(t, run(t.Context(), []string{
+				"-iterations", "20000", "-patience", "0", "-workers", "1",
+				"-objectives", tc.objectives, filepath.Join("..", "..", "example", name),
+			}, nil, &out, &out))
+
+			text := strings.Join(strings.Fields(out.String()), " ")
+			for _, want := range tc.want {
+				require.Contains(t, text, want, "%s, %s", name, tc.objectives)
+			}
+		}
+	}
+}
+
 // Somebody available on no day of the period: one line names them, rather
 // than a meeting with each of their candidates.
 func TestRunNamesThePeopleAbsentAllThePeriod(t *testing.T) {

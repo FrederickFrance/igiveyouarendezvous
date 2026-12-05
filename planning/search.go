@@ -408,9 +408,17 @@ type searcher struct {
 	// counts.
 	idleAt       int
 	idleSpreadAt int
-	returnsAt    int     // index of the guests' returns in crit, or -1
-	brokenAt     int     // index of the continuous guests' returns in crit, or -1
-	invited      [][]int // [recruiter]: for a guest somewhere, the candidates who meet them
+	// idleMaxAt is the index of MinRecruiterIdleMax in crit, or -1. The
+	// longest free time is read from idleCount, which counts the
+	// recruiters' days by their free slots, and idleTop, the most free
+	// slots a day has: refresh keeps both, so neither the score nor the
+	// guide of a placement walks the days (see idleMaxIncrease).
+	idleMaxAt int
+	idleCount []int
+	idleTop   int
+	returnsAt int     // index of the guests' returns in crit, or -1
+	brokenAt  int     // index of the continuous guests' returns in crit, or -1
+	invited   [][]int // [recruiter]: for a guest somewhere, the candidates who meet them
 	// fixedVisits[recruiter]: for a guest, the fixed interviews of the
 	// candidates who meet them, which no plan holds (see guestReturns). Nil
 	// without a fixed interview.
@@ -617,6 +625,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 		gapAt:         indexOf(in.crit, MinRecruiterBreaks),
 		idleAt:        indexOf(in.crit, MinRecruiterIdle),
 		idleSpreadAt:  indexOf(in.crit, MinRecruiterIdleSpread),
+		idleMaxAt:     indexOf(in.crit, MinRecruiterIdleMax),
 		returnsAt:     slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.returns }),
 		brokenAt:      slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.broken }),
 		invited:       make([][]int, nR),
@@ -659,9 +668,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 		total:         make([]int, len(in.crit)),
 	}
 
-	if s.idleAt >= 0 || s.idleSpreadAt >= 0 {
-		s.idle = make([]int, nU)
-	}
+	s.indexIdle(nU)
 
 	s.indexPrecedences()
 
@@ -2736,6 +2743,7 @@ type node struct {
 	gapDelta   int // increase of the runs of free time in their days
 	heldDelta  int // slots the recruiters spend in the interviews placed
 	rangeDelta int // increase of the spread of the free time inside the days
+	topDelta   int // increase of the longest free time inside a day
 	endDelta   int // increase of the ends of the days, in minutes
 	wholeDelta int // increase of the span of the whole period, in minutes
 	usedDelta  int // recruiters' days that had no interview
@@ -3027,6 +3035,7 @@ func (s *searcher) extend(n node, o, t int) node {
 	}
 
 	n.rangeDelta += s.spreadIncrease(opt, t)
+	n.topDelta += s.idleMaxIncrease(opt, t)
 
 	for _, h := range opt.recruiters {
 		s.recruiterDeltas(&n, opt, h, t, offset)
@@ -3346,6 +3355,8 @@ func (s *searcher) vector(dst []int, c int, n node) {
 			dst[i] = n.spanDelta - n.heldDelta
 		case MinRecruiterIdleSpread:
 			dst[i] = n.rangeDelta
+		case MinRecruiterIdleMax:
+			dst[i] = n.topDelta
 		case MinEndTimes:
 			dst[i] = n.endSum
 		case MinRecruiters:
@@ -3444,6 +3455,78 @@ func (s *searcher) gapIncrease(h, u, t, end int) int {
 	}
 
 	return countGaps(s.busy[h], first, last, t, end) - s.gaps[u]
+}
+
+// indexIdle sets the tables of the free time inside the recruiters' days,
+// units of them, when an objective reads them: the free slots of each day
+// and, for the longest wait, the count of the days by their free slots.
+func (s *searcher) indexIdle(units int) {
+	if s.idleAt >= 0 || s.idleSpreadAt >= 0 || s.idleMaxAt >= 0 {
+		s.idle = make([]int, units)
+	}
+
+	if s.idleMaxAt >= 0 {
+		s.idleCount = make([]int, s.perDay+1) // a day has no more free slots than slots
+		s.idleCount[0] = units
+	}
+}
+
+// recount moves one recruiter's day from was free slots to now in
+// idleCount, and idleTop with it: up at once, and down past the counts the
+// move has emptied. Days seldom change by more than an interview, so the
+// way down is short.
+func (s *searcher) recount(was, now int) {
+	if was == now {
+		return
+	}
+
+	s.idleCount[was]--
+	s.idleCount[now]++
+	s.idleTop = max(s.idleTop, now)
+
+	for s.idleTop > 0 && s.idleCount[s.idleTop] == 0 {
+		s.idleTop--
+	}
+}
+
+// idleMaxIncrease returns how much the longest free time inside a
+// recruiter's day grows if an interview of opt is held from slot t: the
+// longest after, less the longest before. It is negative when the interview
+// fills the longest wait there is and no other day waits as long.
+//
+// The days the interview touches are those of its recruiters; every other
+// day stays as it is, and idleCount tells the longest among them without
+// walking them: the top, unless the days touched are all that hold it, and
+// then the first count below that some other day holds.
+func (s *searcher) idleMaxIncrease(opt *option, t int) int {
+	if s.idleMaxAt < 0 {
+		return 0
+	}
+
+	after := 0 // the longest among the days touched, once the interview is held
+
+	for _, h := range opt.recruiters {
+		u := s.unit(h, t)
+		after = max(after, s.idle[u]+s.spanIncrease(u, t, t+opt.length)-opt.length)
+	}
+
+	rest := s.idleTop // the longest among the days it does not touch
+
+	for ; rest > 0; rest-- {
+		others := s.idleCount[rest]
+
+		for _, h := range opt.recruiters {
+			if s.idle[s.unit(h, t)] == rest {
+				others--
+			}
+		}
+
+		if others > 0 {
+			break
+		}
+	}
+
+	return max(after, rest) - s.idleTop
 }
 
 // spanIncrease is the growth of the presence of unit u if busy in [t, end).
@@ -3720,12 +3803,17 @@ func (s *searcher) refresh(u int) {
 	}
 
 	if s.idle != nil {
+		was := s.idle[u]
 		s.idle[u] = 0
 
 		for t := s.first[u]; s.first[u] >= 0 && t <= s.last[u]; t++ {
 			if !s.busy[h].has(t) {
 				s.idle[u]++
 			}
+		}
+
+		if s.idleCount != nil {
+			s.recount(was, s.idle[u])
 		}
 	}
 
@@ -4019,7 +4107,7 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 
 	s.vector(dst, c, n)
 
-	for _, i := range []int{s.spanAt, s.gapAt, s.idleAt, s.idleSpreadAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.visitsAt, s.endAt, s.wholeAt} {
+	for _, i := range []int{s.spanAt, s.gapAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.visitsAt, s.endAt, s.wholeAt} {
 		if i >= 0 {
 			dst[i] = 0 // counted per recruiter or per day, by score
 		}
@@ -4086,6 +4174,10 @@ func (s *searcher) score() []int {
 		if lo >= 0 {
 			score[s.idleSpreadAt] += hi - lo
 		}
+	}
+
+	if s.idleMaxAt >= 0 {
+		score[s.idleMaxAt] += s.idleTop
 	}
 
 	if s.panelSpreadAt >= 0 {

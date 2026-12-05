@@ -220,6 +220,7 @@
           "recruiter-breaks",
           "recruiter-idle",
           "recruiter-idle-spread",
+          "recruiter-idle-max",
           "panel-spread",
           "candidate-wait",
           "candidate-breaks",

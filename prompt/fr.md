@@ -115,6 +115,11 @@ a des valeurs par défaut) :
   recruteurs » est `recruiter-idle-spread`, et il va avec `recruiter-idle`
   juste après lui, puisqu'un partage égal ne dit rien de la quantité
   d'attente : `[meetings, recruiter-idle-spread, recruiter-idle]`.
+  « Personne ne doit attendre longtemps » est `recruiter-idle-max`, la plus
+  longue attente de la journée d'un recruteur, avec `recruiter-idle` après
+  lui aussi : `[meetings, recruiter-idle-max, recruiter-idle]`. Sauf si les
+  attentes doivent être égales, préfère-le à l'écart, qui fait attendre
+  plus ceux qui attendent peu.
 
 Certaines clés ne servent qu'à un usage : laisse-les de côté sauf si mes
 règles les demandent.
