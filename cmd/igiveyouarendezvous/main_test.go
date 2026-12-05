@@ -636,6 +636,35 @@ candidates:
 	require.Contains(t, out.String(), "Impossible, never free together long enough: episode (host, guest, other guest)\n")
 }
 
+// The example of a group exercise (README): Farah holds two sittings, one
+// for each job, and everybody then meets a manager alone.
+func TestRunSittings(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"sitting.yaml", filepath.Join("fr", "sitting.yaml")} {
+		var out bytes.Buffer
+
+		require.NoError(t, run(t.Context(),
+			[]string{"-iterations", "20000", "-patience", "0", filepath.Join("..", "..", "example", name)}, nil, &out, &out))
+		require.Contains(t, out.String(), "All meetings are planned.", name)
+
+		sittings := map[string][]string{} // by time, who sits with Farah
+
+		for line := range strings.SplitSeq(out.String(), "\n") {
+			if f := strings.Fields(line); len(f) > 2 && strings.Contains(f[0], ":") && f[2] == "Farah" {
+				sittings[f[0]] = append(sittings[f[0]], f[1])
+			}
+		}
+
+		var groups [][]string
+		for _, who := range sittings {
+			groups = append(groups, who)
+		}
+
+		require.ElementsMatch(t, [][]string{{"Anselme", "Bertille", "Clovis"}, {"Domitille", "Eudes", "Flavie"}}, groups, name)
+	}
+}
+
 // Somebody available on no day of the period: one line names them, rather
 // than a meeting with each of their candidates.
 func TestRunNamesThePeopleAbsentAllThePeriod(t *testing.T) {

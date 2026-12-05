@@ -1,10 +1,13 @@
 // Package planning schedules interviews between candidates and recruiters.
 //
 // Each candidate must meet some recruiters: the requests of a [Problem]. A
-// recruiter meets one candidate at a time; a candidate may meet several
-// recruiters of a same joint group ([Problem.JointGroups]) in one joint
-// interview, and always meets the members of a panel ([Problem.Panels]),
-// such as a jury, at once. Interviews have a duration per recruiter, and
+// recruiter meets one candidate at a time, or several in one sitting when
+// they have a capacity ([Recruiter.Capacity]): the candidates of a sitting
+// come and leave together and share their track ([Candidate.Track]). A
+// candidate may meet several recruiters of a same joint group
+// ([Problem.JointGroups]) in one joint interview, and always meets the
+// members of a panel ([Problem.Panels]), such as a jury, at once.
+// Interviews have a duration per recruiter, and
 // everybody has availabilities over the period to plan (package config reads
 // them by date).
 //

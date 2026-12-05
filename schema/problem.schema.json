@@ -256,6 +256,11 @@
           "continuous": {
             "description": "For a guest (optional: true somewhere): once away from a visit of the day, away for the rest of it, rather than coming back to a later one. Without it, coming back is only avoided, between schedules as good on every objective.",
             "type": "boolean"
+          },
+          "capacity": {
+            "description": "How many candidates the recruiter receives at once, in one sitting, such as a group exercise or a presentation: they come and leave together and are of the same track (see track, on a candidate). It holds for every interview of the recruiter, who then sits alone: no joint interview, no panel, no guest. One at a time by default.",
+            "type": "integer",
+            "minimum": 1
           }
         }
       }
@@ -434,6 +439,11 @@
             "type": "string",
             "minLength": 1,
             "description": "Where the candidate is met, such as the city of a shoot: a recruiter needs the journey (see travel) between two interviews at different places. None by default: no journey to or from them, such as a call."
+          },
+          "track": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the candidate comes for, such as the job: a recruiter who receives several candidates at once (see capacity, on a recruiter) only sits candidates of the same track together. None by default: the track of those who name none."
           },
           "required": {
             "type": "boolean",

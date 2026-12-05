@@ -1,0 +1,495 @@
+package planning_test
+
+import (
+	"context"
+	"fmt"
+	"math/rand/v2"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/FrederickFrance/igiveyouarendezvous/planning"
+)
+
+// sitting returns a morning where Koro receives up to three candidates at
+// once and Solo one at a time: a, b, c and d come for the same job, e for
+// another, and everyone meets Koro; a meets Solo as well.
+func sitting(t *testing.T) (*planning.Problem, planning.Options) {
+	t.Helper()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Koro", Capacity: 3}, {Name: "Solo"}},
+		Candidates: []planning.Candidate{
+			{Name: "a", Track: "dev"}, {Name: "b", Track: "dev"}, {Name: "c", Track: "dev"}, {Name: "d", Track: "dev"}, {Name: "e", Track: "ops"},
+		},
+	}
+
+	for c := range p.Candidates {
+		p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 0})
+	}
+
+	p.Requests = append(p.Requests, planning.Request{Candidate: 0, Recruiter: 1})
+
+	o := planning.Options{
+		Day:      []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}},
+		Duration: 30 * time.Minute,
+		Step:     15 * time.Minute,
+		MaxGap:   planning.Gap{Duration: planning.NoLimit},
+	}
+	require.NoError(t, p.Validate(o))
+
+	return p, o
+}
+
+// with returns the interview of candidate c with Koro from start, half an
+// hour long.
+func with(c int, start time.Duration) planning.Interview {
+	return planning.Interview{Candidate: c, Recruiters: []int{0}, Requests: []int{c}, Start: start, End: start + 30*time.Minute}
+}
+
+// TestASittingHoldsSeveralCandidates sits a, b and c with Koro at nine, d
+// after them and e, of another track, later: the schedule holds, and Solo
+// meets a meanwhile.
+func TestASittingHoldsSeveralCandidates(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	s := &planning.Schedule{Interviews: []planning.Interview{
+		with(0, clock(9, 0)), with(1, clock(9, 0)), with(2, clock(9, 0)), with(3, clock(9, 30)), with(4, clock(10, 0)),
+		{Candidate: 0, Recruiters: []int{1}, Requests: []int{5}, Start: clock(9, 30), End: clock(10, 0)},
+	}}
+
+	require.NoError(t, planning.Check(p, o, s))
+}
+
+// TestASittingIsNoLargerThanTheCapacity sits four candidates with Koro, who
+// has room for three.
+func TestASittingIsNoLargerThanTheCapacity(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	s := &planning.Schedule{
+		Interviews:  []planning.Interview{with(0, clock(9, 0)), with(1, clock(9, 0)), with(2, clock(9, 0)), with(3, clock(9, 0))},
+		Unscheduled: []int{4, 5},
+	}
+
+	require.ErrorContains(t, planning.Check(p, o, s), "Koro receives 4 candidates at 09:00, and has room for 3")
+
+	s.Interviews = s.Interviews[1:] // a also meets Solo: without it, they would be partly served
+	s.Unscheduled = []int{0, 4, 5}
+	require.NoError(t, planning.Check(p, o, s), "three is fine")
+}
+
+// TestTheCandidatesOfASittingComeAndLeaveTogether starts b a quarter of an
+// hour after a: Koro would hold two sittings at once.
+func TestTheCandidatesOfASittingComeAndLeaveTogether(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	s := &planning.Schedule{
+		Interviews:  []planning.Interview{with(0, clock(9, 0)), with(1, clock(9, 15))},
+		Unscheduled: []int{2, 3, 4, 5},
+	}
+
+	require.ErrorContains(t, planning.Check(p, o, s), "Koro has two sittings at once")
+}
+
+// TestASittingIsOfOneTrack sits a, who comes for one job, with e, who comes
+// for another.
+func TestASittingIsOfOneTrack(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	s := &planning.Schedule{
+		Interviews:  []planning.Interview{with(0, clock(9, 0)), with(4, clock(9, 0))},
+		Unscheduled: []int{1, 2, 3, 5},
+	}
+
+	require.ErrorContains(t, planning.Check(p, o, s), "Koro receives a and e together, who are not of the same track")
+}
+
+// TestWithoutACapacityARecruiterStillMeetsOneCandidateAtATime gives Solo two
+// candidates at once: only Koro has a capacity.
+func TestWithoutACapacityARecruiterStillMeetsOneCandidateAtATime(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	p.Requests = append(p.Requests, planning.Request{Candidate: 1, Recruiter: 1})
+	require.NoError(t, p.Validate(o))
+
+	s := &planning.Schedule{
+		Interviews: []planning.Interview{
+			{Candidate: 0, Recruiters: []int{1}, Requests: []int{5}, Start: clock(9, 0), End: clock(9, 30)},
+			{Candidate: 1, Recruiters: []int{1}, Requests: []int{6}, Start: clock(9, 0), End: clock(9, 30)},
+		},
+		Unscheduled: []int{0, 1, 2, 3, 4},
+	}
+
+	require.ErrorContains(t, planning.Check(p, o, s), "Solo has two interviews at once")
+}
+
+// TestASittingTakesOneRoom has one room: three candidates sit with Koro in
+// it, but Solo cannot meet anybody meanwhile.
+func TestASittingTakesOneRoom(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	o.Rooms = 1
+
+	s := &planning.Schedule{
+		Interviews:  []planning.Interview{with(1, clock(9, 0)), with(2, clock(9, 0)), with(3, clock(9, 0))},
+		Unscheduled: []int{0, 4, 5},
+	}
+	require.NoError(t, planning.Check(p, o, s), "one sitting, one room")
+
+	s.Interviews = append(s.Interviews, with(0, clock(9, 30)),
+		planning.Interview{Candidate: 0, Recruiters: []int{1}, Requests: []int{5}, Start: clock(9, 0), End: clock(9, 30)})
+	s.Unscheduled = []int{4}
+	require.ErrorContains(t, planning.Check(p, o, s), "2 interviews at 09:00, with 1 room")
+}
+
+// TestTheGapOfARecruiterIsBetweenSittings gives Koro a quarter of an hour
+// between interviews: those of one sitting are not apart, the next sitting
+// is.
+func TestTheGapOfARecruiterIsBetweenSittings(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	p.Recruiters[0].MinGap = 15 * time.Minute
+
+	s := &planning.Schedule{
+		Interviews:  []planning.Interview{with(1, clock(9, 0)), with(2, clock(9, 0)), with(3, clock(9, 45))},
+		Unscheduled: []int{0, 4, 5},
+	}
+	require.NoError(t, planning.Check(p, o, s))
+
+	s.Interviews[2] = with(3, clock(9, 30))
+	require.Error(t, planning.Check(p, o, s), "the next sitting comes too soon")
+}
+
+// TestARecruiterWithACapacitySitsAlone refuses the problems where a
+// recruiter who receives several candidates at once would also sit in a
+// joint interview, come as a guest, or have a capacity below nought.
+func TestARecruiterWithACapacitySitsAlone(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	p.JointGroups = [][]int{{0, 1}}
+	require.ErrorContains(t, p.Validate(o), "Koro receives several candidates at once: they cannot be of a joint group or of a panel")
+
+	p, o = sitting(t)
+	p.Requests[0].Optional = true
+	require.ErrorContains(t, p.Validate(o), "Koro receives several candidates at once: a meeting with them cannot be")
+
+	p, o = sitting(t)
+	p.Candidates[1].Together = true
+	require.ErrorContains(t, p.Validate(o), "b, who meets everybody together, cannot ask for them")
+
+	p, o = sitting(t)
+	p.Recruiters[1].Capacity = -1
+	require.ErrorContains(t, p.Validate(o), "recruiter Solo: negative capacity")
+
+	p, o = sitting(t)
+	p.Recruiters[0].Capacity = 1
+	p.JointGroups = [][]int{{0, 1}}
+	require.NoError(t, p.Validate(o), "a capacity of one is no capacity")
+}
+
+// sitters returns a morning of slots half hours where Koro alone receives up
+// to capacity candidates at once: sizes[k] candidates of track k, who each
+// meet Koro once.
+func sitters(t *testing.T, capacity, slots int, sizes ...int) (*planning.Problem, planning.Options) {
+	t.Helper()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "Koro", Capacity: capacity}}}
+
+	for k, size := range sizes {
+		for range size {
+			c := len(p.Candidates)
+			p.Candidates = append(p.Candidates, planning.Candidate{Name: fmt.Sprint("c", c+1), Track: fmt.Sprint("track ", k)})
+			p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 0})
+		}
+	}
+
+	o := planning.Options{
+		Day:      []planning.Interval{{Start: clock(9, 0), End: clock(9, 0) + time.Duration(slots)*30*time.Minute}},
+		Duration: 30 * time.Minute,
+		Step:     15 * time.Minute,
+	}
+	require.NoError(t, p.Validate(o))
+
+	return p, o
+}
+
+// searched returns the schedule the search finds, checked.
+func searched(t *testing.T, p *planning.Problem, o planning.Options, seed uint64) *planning.Schedule {
+	t.Helper()
+
+	s, err := planning.Search(context.Background(), p, o, planning.SearchOptions{Seed: seed, Iterations: 3000, Workers: 1})
+	require.NoError(t, err)
+	require.NoError(t, planning.Check(p, o, s))
+
+	return s
+}
+
+// TestTheSearchFillsTheSittings gives Koro an hour, two sittings of three:
+// six candidates are heard, where one at a time only two would be. A bound
+// on the candidates that counted the hour once would stop the search at two.
+func TestTheSearchFillsTheSittings(t *testing.T) {
+	t.Parallel()
+
+	for seed := range uint64(5) {
+		p, o := sitters(t, 3, 2, 6)
+
+		s := searched(t, p, o, seed)
+		require.Len(t, s.Interviews, 6, "seed %d", seed)
+		require.Empty(t, s.Unscheduled)
+
+		starts := map[time.Duration]int{}
+		for _, iv := range s.Interviews {
+			starts[iv.Start]++
+		}
+
+		require.Equal(t, map[time.Duration]int{clock(9, 0): 3, clock(9, 30): 3}, starts)
+
+		p.Recruiters[0].Capacity = 0
+		require.Len(t, searched(t, p, o, seed).Interviews, 2, "one at a time")
+	}
+}
+
+// most returns the most candidates Koro can hear in slots sittings of
+// capacity candidates of one track each: every way of sharing the sittings
+// between the tracks is tried.
+func most(capacity, slots int, sizes []int) int {
+	if len(sizes) == 0 {
+		return 0
+	}
+
+	best := 0
+
+	for given := 0; given <= slots; given++ {
+		best = max(best, min(sizes[0], given*capacity)+most(capacity, slots-given, sizes[1:]))
+	}
+
+	return best
+}
+
+// TestTheSittingsHoldAsManyAsCanBe compares the search with the most that
+// can be heard, worked out by trying every share of the sittings between
+// the tracks, on small crowds drawn at random.
+func TestTheSittingsHoldAsManyAsCanBe(t *testing.T) {
+	t.Parallel()
+
+	rnd := rand.New(rand.NewPCG(27, 0))
+	full := 0
+
+	for i := range 60 {
+		capacity, slots := 2+rnd.IntN(3), 1+rnd.IntN(4)
+		sizes := make([]int, 1+rnd.IntN(3))
+
+		for k := range sizes {
+			sizes[k] = 1 + rnd.IntN(6)
+		}
+
+		p, o := sitters(t, capacity, slots, sizes...)
+		s := searched(t, p, o, uint64(i))
+		want := most(capacity, slots, sizes)
+
+		require.Len(t, s.Interviews, want, "case %d: capacity %d, %d sittings, tracks of %v", i, capacity, slots, sizes)
+
+		if want < len(p.Candidates) {
+			full++
+		}
+	}
+
+	require.Greater(t, full, 10, "cases where not everybody can be heard")
+}
+
+// TestASittingAndInterviewsOneByOne has three candidates sit together with
+// Koro and meet Solo one by one, in two hours: everybody is heard.
+func TestASittingAndInterviewsOneByOne(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "Koro", Capacity: 3}, {Name: "Solo"}}}
+
+	for c := range 3 {
+		p.Candidates = append(p.Candidates, planning.Candidate{Name: fmt.Sprint("c", c+1)})
+		p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 0}, planning.Request{Candidate: c, Recruiter: 1})
+	}
+
+	o := planning.Options{
+		Day:      []planning.Interval{{Start: clock(9, 0), End: clock(11, 0)}},
+		Duration: 30 * time.Minute,
+		MaxGap:   planning.Gap{Duration: planning.NoLimit},
+		Rooms:    2,
+	}
+	require.NoError(t, p.Validate(o))
+
+	for seed := range uint64(5) {
+		s := searched(t, p, o, seed)
+		require.Len(t, s.Interviews, 6, "seed %d", seed)
+	}
+
+	// With one room, Solo cannot work while Koro's sitting is on: the
+	// sitting and three interviews fill the two hours exactly.
+	o.Rooms = 1
+
+	for seed := range uint64(5) {
+		s := searched(t, p, o, seed)
+		require.Len(t, s.Interviews, 6, "seed %d, one room", seed)
+	}
+}
+
+// TestTheCandidatesOfASittingStayAsLong gives Koro an hour, a candidate who
+// stays the hour and two who stay half of it: the long one cannot sit with
+// the others, who leave before, so two candidates are heard and not three.
+func TestTheCandidatesOfASittingStayAsLong(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitters(t, 3, 2, 3)
+	p.Candidates[0].Duration = time.Hour
+	require.NoError(t, p.Validate(o))
+
+	for seed := range uint64(5) {
+		s := searched(t, p, o, seed)
+		require.Len(t, s.Interviews, 2, "seed %d", seed)
+	}
+}
+
+// comers returns a morning where Koro receives a, b and c in one sitting at
+// nine, while Solo meets x at nine and y at ten: one sitting for Koro, and
+// two interviews with a break between them for Solo.
+func comers(t *testing.T) (*planning.Problem, planning.Options, *planning.Schedule) {
+	t.Helper()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Koro", Capacity: 3}, {Name: "Solo"}},
+		Candidates: []planning.Candidate{{Name: "a"}, {Name: "b"}, {Name: "c"}, {Name: "x"}, {Name: "y"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0}, {Candidate: 1, Recruiter: 0}, {Candidate: 2, Recruiter: 0},
+			{Candidate: 3, Recruiter: 1}, {Candidate: 4, Recruiter: 1},
+		},
+	}
+	o := planning.Options{
+		Day:      []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}},
+		Duration: 30 * time.Minute,
+		MaxGap:   planning.Gap{Duration: planning.NoLimit},
+	}
+	require.NoError(t, p.Validate(o))
+
+	return p, o, &planning.Schedule{Interviews: []planning.Interview{
+		with(0, clock(9, 0)), with(1, clock(9, 0)), with(2, clock(9, 0)),
+		{Candidate: 3, Recruiters: []int{1}, Requests: []int{3}, Start: clock(9, 0), End: clock(9, 30)},
+		{Candidate: 4, Recruiters: []int{1}, Requests: []int{4}, Start: clock(10, 0), End: clock(10, 30)},
+	}}
+}
+
+// TestARecruiterWithOneSittingComesOnce asks for the same number of breaks
+// for everybody. Koro, who holds one sitting, comes once however many
+// candidates they receive, and is left out like anybody who comes once;
+// with a second sitting right after the first, they wait less than Solo.
+func TestARecruiterWithOneSittingComesOnce(t *testing.T) {
+	t.Parallel()
+
+	p, o, s := comers(t)
+	spread := 0
+	o.BreakSpread = &spread
+
+	require.NoError(t, planning.Check(p, o, s), "one sitting is one interview of the recruiter")
+
+	p.Candidates = append(p.Candidates, planning.Candidate{Name: "d"})
+	p.Requests = append(p.Requests, planning.Request{Candidate: 5, Recruiter: 0})
+	s.Interviews = append(s.Interviews, planning.Interview{
+		Candidate: 5, Recruiters: []int{0}, Requests: []int{5}, Start: clock(9, 30), End: clock(10, 0),
+	})
+
+	require.ErrorContains(t, planning.Check(p, o, s), "which is 1 apart for a break spread of 0", "two sittings are two")
+}
+
+// TestTheSpreadOfTheFreeTimeLeavesOutOneSitting compares the free time of
+// the recruiters who come twice in a day: Koro, with one sitting of three,
+// is not one of them, and Solo is compared with nobody.
+func TestTheSpreadOfTheFreeTimeLeavesOutOneSitting(t *testing.T) {
+	t.Parallel()
+
+	p, o, s := comers(t)
+	o.Objectives = []planning.Objective{planning.MinRecruiterIdleSpread}
+
+	scores, err := planning.Evaluate(p, o, s)
+	require.NoError(t, err)
+	require.Zero(t, scores[0].Value)
+}
+
+// TestASearchResumesFromItsSittings starts a search again from the schedule
+// of another: every interview of the sittings is kept where it was.
+func TestASearchResumesFromItsSittings(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitters(t, 3, 3, 4, 3)
+	first := searched(t, p, o, 1)
+	require.Len(t, first.Interviews, 7)
+
+	cleaned, err := planning.Clean(p, o, first)
+	require.NoError(t, err)
+	require.Empty(t, cleaned.Dropped)
+	require.Empty(t, cleaned.Rejected)
+	require.ElementsMatch(t, first.Interviews, cleaned.Schedule.Interviews)
+
+	again, err := planning.Search(context.Background(), p, o, planning.SearchOptions{Seed: 2, Iterations: 200, Workers: 1, Start: first})
+	require.NoError(t, err)
+	require.NoError(t, planning.Check(p, o, again))
+	require.Len(t, again.Interviews, 7)
+}
+
+// TestAFixedSittingMayBeJoined resumes from a sitting announced to b and c,
+// in the only half hour of Koro, who has room for three: d joins them,
+// which is the only way to hear d. The sitting takes one of the two rooms,
+// as before, and f meets Solo in the other meanwhile.
+func TestAFixedSittingMayBeJoined(t *testing.T) {
+	t.Parallel()
+
+	p, o := sitting(t)
+	p.Candidates = append(p.Candidates, planning.Candidate{Name: "f"})
+	p.Requests = append(p.Requests, planning.Request{Candidate: 5, Recruiter: 1})
+	o.Day = []planning.Interval{{Start: clock(9, 0), End: clock(9, 30)}}
+	o.Rooms = 2
+
+	fixed := func(iv planning.Interview) planning.Interview {
+		iv.Fixed = true
+
+		return iv
+	}
+	start := &planning.Schedule{Interviews: []planning.Interview{fixed(with(1, clock(9, 0))), fixed(with(2, clock(9, 0)))}}
+
+	for seed := range uint64(5) {
+		s, err := planning.Search(context.Background(), p, o, planning.SearchOptions{Seed: seed, Iterations: 500, Workers: 1, Start: start})
+		require.NoError(t, err)
+		require.NoError(t, planning.Check(p, o, s))
+
+		var who []int
+		for _, iv := range s.Interviews {
+			who = append(who, iv.Candidate)
+			require.Equal(t, clock(9, 0), iv.Start)
+		}
+
+		require.ElementsMatch(t, []int{1, 2, 3, 5}, who, "seed %d: b and c as announced, d with them, f with Solo", seed)
+	}
+
+	// Announced to e, who comes for another job, the sitting stays theirs:
+	// two seats are left, and nobody of the other track takes them.
+	start = &planning.Schedule{Interviews: []planning.Interview{fixed(with(4, clock(9, 0)))}}
+
+	for seed := range uint64(5) {
+		s, err := planning.Search(context.Background(), p, o, planning.SearchOptions{Seed: seed, Iterations: 500, Workers: 1, Start: start})
+		require.NoError(t, err)
+		require.NoError(t, planning.Check(p, o, s))
+
+		var who []int
+		for _, iv := range s.Interviews {
+			who = append(who, iv.Candidate)
+		}
+
+		require.ElementsMatch(t, []int{4, 5}, who, "seed %d: e as announced, f with Solo", seed)
+	}
+}

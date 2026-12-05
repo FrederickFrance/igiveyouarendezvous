@@ -483,7 +483,12 @@ type searcher struct {
 
 	// The presence of the recruiters is kept by unit: a recruiter on a day,
 	// unit h*days + d (see unit).
-	busy   []bitset  // [recruiter]: busy slots
+	busy []bitset // [recruiter]: busy slots
+	// sit holds, for each recruiter who receives several candidates at once
+	// (see Recruiter.Capacity), the sitting that starts at each slot; nil
+	// for the others, and nil altogether when there is no such recruiter.
+	sit    [][]sitting
+	track  []int32   // [candidate]: their track, as a number (see Candidate.Track)
 	owner  [][]int32 // [recruiter][slot]: the place of a busy slot, with journeys or MinRecruiterPlaces only
 	places [][]int32 // [unit]: the places of the day, with MinRecruiterPlaces only
 	jury   []int     // [request]: its jury (see Problem.juries), with MinPanelSpread only
@@ -711,6 +716,8 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 	for h := range s.busy {
 		s.busy[h] = newBitset(in.g.slots)
 	}
+
+	s.seatRecruiters()
 
 	if s.rooms = in.o.Rooms; s.rooms > 0 {
 		s.atSlot = make([]int, in.g.slots)
@@ -982,6 +989,10 @@ func (s *searcher) capacity() int {
 				free[h] += minutes
 			}
 		}
+
+		// A recruiter who receives several candidates at once holds as
+		// many in every minute: their time counts that many times.
+		free[h] *= max(1, s.in.p.Recruiters[h].Capacity)
 
 		total += free[h]
 	}
@@ -1706,6 +1717,8 @@ func (s *searcher) apply(pr *prepared) {
 		}
 	}
 
+	seen := map[fixedSitting]bool{}
+
 	for _, iv := range pr.fixed {
 		// The slots the interview overlaps, even when it is off the grid.
 		d := dayOf(iv.Start)
@@ -1728,7 +1741,17 @@ func (s *searcher) apply(pr *prepared) {
 			}
 		}
 
+		shared := false
+
 		for _, h := range iv.Recruiters {
+			// The other candidates of a sitting change nothing for the
+			// recruiter, fixed like the rest (see mark).
+			if s.sits(h) && !s.seatFixed(seen, h, from, to, iv) {
+				shared = true
+
+				continue
+			}
+
 			s.fixedBusy[h].set(from, to, true)
 			s.busy[h].set(from, to, true)
 			s.meets[h]++
@@ -1741,8 +1764,9 @@ func (s *searcher) apply(pr *prepared) {
 		// third place that takes slots after mark and hold: a counter left
 		// out here is a cap the search plans against without seeing what
 		// is already taken. One interview takes one room however many
-		// recruiters sit in it, which is why this is outside the loop.
-		if s.atSlot != nil {
+		// recruiters sit in it, which is why this is outside the loop, and
+		// so does a sitting, however many candidates sit in it.
+		if s.atSlot != nil && !shared {
 			s.occupy(from, to, true)
 		}
 
@@ -2495,7 +2519,7 @@ func (s *searcher) conflict(a, b []placed) bool {
 
 		for _, pb := range b {
 			ob := &s.in.options[pb.option]
-			if !shareAny(oa.recruiters, ob.recruiters) {
+			if !shareAny(oa.recruiters, ob.recruiters) || s.sameSitting(pa, oa, pb, ob) {
 				continue
 			}
 
@@ -2928,6 +2952,15 @@ func (s *searcher) extend(n node, o, t int) node {
 
 	n.endDelta += s.endIncrease(n, t, opt.length)
 	n.wholeDelta += s.wholeIncrease(t, opt.length)
+
+	// Joining a sitting costs its recruiter nothing: their time, their days
+	// and their places are those of the sitting, which is there already.
+	// Counted like an interview of its own, it would look like free time
+	// taken back, and the more so the fuller the sitting.
+	if joined, _ := s.seatAt(opt, t); joined {
+		return s.then(n, o, t)
+	}
+
 	n.rangeDelta += s.spreadIncrease(opt, t)
 
 	for _, h := range opt.recruiters {
@@ -3434,7 +3467,14 @@ func (r valueRange) width() int {
 func (s *searcher) amongOthers(o, t int) bool {
 	opt := &s.in.options[o]
 
-	if s.atSlot != nil {
+	// A sitting that the candidate cannot join stays in the way whoever is
+	// dropped, and one they join has its room already.
+	joined, barred := s.seatAt(opt, t)
+	if barred {
+		return false
+	}
+
+	if s.atSlot != nil && !joined {
 		for u := t; u < t+opt.length; u++ {
 			if s.atSlot[u] >= s.rooms {
 				return false
@@ -3455,6 +3495,11 @@ func (s *searcher) free(o, t int) bool {
 	// ignoreBusy, which skips everything below (see amongOthers).
 	if !s.amongOthers(o, t) {
 		return false
+	}
+
+	// A sitting to join is there already, gaps and journeys included.
+	if joined, _ := s.seatAt(opt, t); joined {
+		return true
 	}
 
 	busy := s.busy
@@ -3677,7 +3722,18 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 		opt := &s.in.options[pl.option]
 		s.work += int64(opt.length)
 
+		shared := false
+
 		for _, h := range opt.recruiters {
+			// In a sitting that others hold too, nothing changes for the
+			// recruiter: their time, their interviews and the room are
+			// those of the sitting.
+			if s.sits(h) && !s.seat(h, pl.start, opt, busy) {
+				shared = true
+
+				continue
+			}
+
 			s.busy[h].set(pl.start, pl.start+opt.length, busy)
 			touched = append(touched, s.unit(h, pl.start))
 
@@ -3704,12 +3760,155 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 
 		// One interview takes one room however many recruiters sit in it,
 		// which is why this is counted here and not in the loop above.
-		if s.atSlot != nil {
+		if s.atSlot != nil && !shared {
 			s.occupy(pl.start, pl.start+opt.length, busy)
 		}
 	}
 
 	return touched
+}
+
+// sitting is the interviews that a recruiter who receives several
+// candidates at once holds from one slot: how many candidates, for how many
+// slots, of which track and where.
+type sitting struct {
+	n, length    int
+	track, place int32
+}
+
+// seatRecruiters prepares the sittings of the recruiters who receive several
+// candidates at once, when there are some.
+func (s *searcher) seatRecruiters() {
+	p := s.in.p
+
+	for h, r := range p.Recruiters {
+		if r.Capacity <= 1 {
+			continue
+		}
+
+		if s.sit == nil {
+			s.sit = make([][]sitting, len(p.Recruiters))
+		}
+
+		s.sit[h] = make([]sitting, s.in.g.slots)
+	}
+
+	if s.sit == nil {
+		return
+	}
+
+	numbers := map[string]int32{}
+	s.track = make([]int32, len(p.Candidates))
+
+	for c, cand := range p.Candidates {
+		if _, ok := numbers[cand.Track]; !ok {
+			numbers[cand.Track] = int32(len(numbers)) //nolint:gosec // as many tracks as candidates at most
+		}
+
+		s.track[c] = numbers[cand.Track]
+	}
+}
+
+// sits tells whether recruiter h receives several candidates at once.
+func (s *searcher) sits(h int) bool {
+	return len(s.sit) > 0 && s.sit[h] != nil
+}
+
+// seat takes the candidate of opt into the sitting of recruiter h that
+// starts at slot t, or out of it, and tells whether the recruiter's time
+// changes: with the first candidate in, and the last one out.
+func (s *searcher) seat(h, t int, opt *option, in bool) bool {
+	st := &s.sit[h][t]
+
+	if !in {
+		st.n--
+
+		return st.n == 0
+	}
+
+	st.n++
+	if st.n > 1 {
+		return false
+	}
+
+	st.length, st.track, st.place = opt.length, s.track[opt.candidate], int32(opt.place) //nolint:gosec // an index of place
+
+	return true
+}
+
+// fixedSitting is a sitting of the fixed interviews: a recruiter, from a
+// time to another.
+type fixedSitting struct {
+	recruiter  int
+	start, end time.Duration
+}
+
+// seatFixed counts the candidate of the fixed interview iv, which covers the
+// slots [from, to), in the sitting of recruiter h they are in, and tells
+// whether they are the first there: the others change nothing for the
+// recruiter. seen holds the sittings met so far.
+//
+// A fixed sitting on the grid is one the candidates still to plan may join,
+// as they would any other: that it was announced to some is no reason to
+// leave its other seats empty. Off the grid, nobody starts when it does.
+func (s *searcher) seatFixed(seen map[fixedSitting]bool, h, from, to int, iv Interview) bool {
+	if g := s.in.g; g.time(from) == iv.Start && g.end(from, to-from) == iv.End {
+		st := &s.sit[h][from]
+		st.n++
+		st.length, st.track = to-from, s.track[iv.Candidate]
+		st.place = int32(s.in.trips.placeOfInterview(s.in.p, iv)) //nolint:gosec // an index of place
+	}
+
+	key := fixedSitting{h, iv.Start, iv.End}
+	first := !seen[key]
+	seen[key] = true
+
+	return first
+}
+
+// seatAt tells how the recruiters of opt who receive several candidates at
+// once would take its candidate from slot t: joined, in a sitting that
+// starts there, as long, of their track, at their place and with room
+// left; barred, when a sitting starts there that they cannot join. Neither
+// when no sitting starts there: the recruiter is then free or not as any
+// other (see roomFor).
+func (s *searcher) seatAt(opt *option, t int) (bool, bool) {
+	if s.sit == nil {
+		return false, false
+	}
+
+	joined := false
+
+	for _, h := range opt.recruiters {
+		if s.sit[h] == nil {
+			continue
+		}
+
+		st := &s.sit[h][t]
+
+		switch {
+		case st.n == 0:
+		case st.length != opt.length, st.track != s.track[opt.candidate], int(st.place) != opt.place,
+			st.n >= s.in.p.Recruiters[h].Capacity:
+			return false, true
+		default:
+			joined = true
+		}
+	}
+
+	return joined, false
+}
+
+// sameSitting tells whether interviews pa and pb, of options oa and ob,
+// may be one sitting of a recruiter who receives several candidates at
+// once: they are then not in each other's way.
+func (s *searcher) sameSitting(pa placed, oa *option, pb placed, ob *option) bool {
+	if s.sit == nil || pa.start != pb.start || oa.length != ob.length || oa.place != ob.place ||
+		len(oa.recruiters) != 1 || len(ob.recruiters) != 1 || oa.recruiters[0] != ob.recruiters[0] {
+		return false
+	}
+
+	return s.sit[oa.recruiters[0]] != nil && s.track[oa.candidate] == s.track[ob.candidate]
 }
 
 // occupy counts an interview in, or out of, the slots [from, to).

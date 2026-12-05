@@ -22,9 +22,9 @@ A command and a Go library, free (0BSD or WTFPL).
 
 Each candidate must meet some recruiters. The rules:
 
-- a recruiter meets one candidate at a time; a candidate may meet several
-  recruiters in one joint interview when they belong to a same **joint
-  group**;
+- a recruiter meets one candidate at a time, or several in one **sitting**
+  when they have a `capacity`; a candidate may meet several recruiters in
+  one joint interview when they belong to a same **joint group**;
 - a candidate meets **all their recruiters in the period** planned (a day, a
   week…), or none of them;
 - between two interviews of a candidate, a **minimum and a maximum gap**:
@@ -284,6 +284,7 @@ candidates:
 | `recruiters.<name>.availability` | `day` | time spans of the recruiter (`none`: absent), every day or by date (see below) |
 | `recruiters.<name>.min-gap` | `recruiter-min-gap` | the shortest time between two interviews of this recruiter, from the end of one to the start of the next, nights included: to write notes (`30m`), to rest (`12h`); the journeys come on top (see `travel`); `0`: none |
 | `recruiters.<name>.continuous` | `false` | for a guest: once away from the visits of a day, they stay away that day (see the guests, below) |
+| `recruiters.<name>.capacity` | `1` | how many candidates they receive at once, in one sitting, such as a group exercise (see [Recruiting](#recruiting)) |
 | `recruiter-min-gap` | `0` | the `min-gap` of every recruiter without one of their own, such as `10m` of break for everybody |
 | `candidates.<name>.meet` | mandatory without `meetings` | the recruiters to meet, one interview each, in any order, or with their ranks and the lengths of the meetings (see below) |
 | `candidates.<name>.meetings` | none | meetings with several recruiters at once, each held as given; a recruiter may come back in several (see below) |
@@ -293,6 +294,7 @@ candidates:
 | `candidates.<name>.duration` | the recruiters' | length of the interviews of this candidate, in place of the recruiters' ones (the length of a meeting in `meet` still wins) |
 | `candidates.<name>.together` | `false` | `true`: a meeting, all the recruiters at once in one interview, or not at all (see [By use](#by-use)) |
 | `candidates.<name>.place` | none | where the candidate is met, such as the city of a shoot; none: no journey to or from them, such as a call (see below) |
+| `candidates.<name>.track` | none | what they come for, such as the job: with a recruiter who has a `capacity`, only candidates of the same track sit together |
 | `travel` | none | the journeys between the places: `default`, and `journeys`, such as `[Paris, Lyon, 2h]` (see below) |
 
 An unknown key (a typo), an unknown recruiter or a name given twice is an
@@ -598,6 +600,23 @@ needed. With `optional: true` on all of them, the choice is a guest who may
 be any of them, or nobody. A choice is never met twice in one interview,
 even jointly, and its alternatives are not members of a panel, which is met
 whole. See [example/assessors.yaml](example/assessors.yaml).
+
+**Several candidates at once**, for a group exercise or a presentation, is a
+`capacity` on the recruiter: `Farah: {capacity: 4}` receives up to four
+candidates in one sitting. Those of a sitting come and leave together, at
+the same place, and share their `track`, what they come for, such as the
+job: `Anselme: {track: developer, meet: [Farah, Gaspard]}`. The capacity
+holds for every interview of that recruiter, a sitting may hold one
+candidate only, and the program chooses how many sittings there are, when,
+and who is in which. For the candidate it is a meeting like another, which
+goes along with their interviews one to one with the other recruiters; for
+the recruiter and for the rooms, a sitting counts once. When a schedule is
+resumed (`-start`), a sitting already announced keeps its free seats, and
+the candidates planned later may still join it. Such a recruiter sits
+alone: no joint interview, no panel, not a guest, not one of a choice. The
+days of a problem with sittings are not re-timed as a whole, so the
+recruiters' days may come out a little less tidy. See
+[example/sitting.yaml](example/sitting.yaml).
 
 ### Meetings, recordings and shoots
 

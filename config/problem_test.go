@@ -255,7 +255,7 @@ func TestProblemFileErrors(t *testing.T) {
 		"recruiters:\n  '': {}\ncandidates: {}":                                 "line 2: an empty name",
 		"recruiters:\n  R: {duration: soon}\ncandidates: {}":                    "R: line 2: invalid duration",
 		"recruiters: {}\ncandidates: {}\nday: 25h-26h":                          "invalid time",
-		"recruiters:\n  R: {availability: 9h-12h, 14h-16h}\ncandidates: {}":     `unknown key "14h-16h" in recruiters > R (known: availability, continuous, duration, min-gap); between braces, write the time spans between quotes`,
+		"recruiters:\n  R: {availability: 9h-12h, 14h-16h}\ncandidates: {}":     `unknown key "14h-16h" in recruiters > R (known: availability, capacity, continuous, duration, min-gap); between braces, write the time spans between quotes`,
 		"{\"recruiters\": {}, \"candidates\": {}, \"x\": 1}":                    `unknown key "x"`,
 	} {
 		_, err := Parse([]byte(text))

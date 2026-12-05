@@ -36,7 +36,9 @@ const maxExact = 12
 //     sequencing problems. Journal of the Society for Industrial and Applied
 //     Mathematics, 10(1), 196–210. https://doi.org/10.1137/0110015
 func (s *searcher) exactDay() bool {
-	if s.gapAt < 0 || s.in.travel {
+	// The sittings of a recruiter who receives several candidates at once
+	// are not interviews one after the other: no exact day with them.
+	if s.gapAt < 0 || s.in.travel || s.sit != nil {
 		return false
 	}
 

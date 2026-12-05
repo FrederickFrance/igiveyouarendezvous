@@ -74,6 +74,13 @@ has defaults):
 - `panels`: lists of recruiters who ALWAYS interview together, such as a
   jury: the members a candidate must meet, they meet in one interview. A
   recruiter belongs to one panel at most, and then to no joint group.
+- `recruiters.<name>.capacity`: how many candidates this recruiter receives
+  at once, in one sitting, such as a group exercise or a presentation
+  (`capacity: 4`). Those of a sitting come and leave together and share
+  `candidates.<name>.track`, what they come for, such as the job: give a
+  track when the groups must not be mixed. Such a recruiter is in no joint
+  group, no panel and no `together` meeting, and a meeting with them is
+  never optional nor one of a choice.
 - `rooms`: the most interviews at the same time, whoever attends them: the
   rooms, tables or booths there are. Nothing else bounds it, so give it for
   a hall or a fair ("four tables", `rooms: 4`) and leave it out when
