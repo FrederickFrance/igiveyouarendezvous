@@ -7,6 +7,19 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.25.0] - 2026-12-05 "Herbert West" 💉
+
+### Changed
+
+- **Candidates pushed out come back where they were.** Now and then, a ruin
+  forces a candidate left without interviews into the schedule and takes
+  out those in the way. That candidate now goes first where they last were,
+  wherever the others are now, and to the best place as if the recruiters
+  were free only when they were never in the schedule, or when the rooms or
+  the order between candidates no longer let them back there. The schedules
+  found may differ, seed for seed, wherever the search leaves candidates out
+  on the way.
+
 ## [0.24.0] - 2026-12-04 "Edward Scissorhands" ✂️
 
 ### Changed

@@ -156,7 +156,12 @@ la première place trouvée. Puis elle enchaîne des mouvements « détruire et
 reconstruire » : elle retire quelques candidats (au hasard, ceux qui
 partagent un recruteur, ceux d'une plage horaire, ceux qui pourraient mieux
 faire…) et les replace au mieux, en essayant les regroupements et les ordres
-possibles de leurs entretiens. Un mouvement est accepté quand le nouveau
+possibles de leurs entretiens. De temps en temps, elle fait d'abord entrer
+de force un candidat laissé de côté et sort ceux qui gênent, pour les
+replacer ensuite : le candidat va là où il était la dernière fois, si les
+salles et l'ordre entre candidats le permettent encore, sinon à la
+meilleure place comme si les recruteurs étaient libres. Un mouvement est
+accepté quand le nouveau
 planning n'est pas pire que le courant, ou que celui d'il y a 1 000
 mouvements (*late acceptance hill climbing*) : accepter de temps en temps un
 planning un peu moins bon sort la recherche des impasses.
@@ -1180,8 +1185,11 @@ ceux qui partagent un recruteur ou une plage horaire (Shaw, 1998), ou un
 morceau du planning d'un candidat qui a beaucoup d'entretiens, son début, sa
 fin ou les entretiens autour de celui qui ouvre ou ferme la journée d'un
 recruteur (`-cut-from`), comme on retire des suites de clients d'une tournée
-(Christiaens & Vanden Berghe, 2020) ; les sortes de mouvements choisies
-d'après ce qu'elles ont récemment apporté (Ropke & Pisinger, 2006) ; des
+(Christiaens & Vanden Berghe, 2020) ; faire entrer de force un candidat
+laissé de côté et sortir ceux qui gênent, comme des clients attendent dans
+une réserve d'être réinsérés (Lim & Zhang, 2007) ; les sortes de mouvements
+choisies d'après ce qu'elles ont récemment apporté (Ropke & Pisinger,
+2006) ; des
 objectifs dans un ordre strict (Ehrgott, 2005) ; le re-horodatage exact de
 la journée d'un recruteur (`-exact`), une programmation dynamique sur les
 sous-ensembles de ses entretiens (Held & Karp, 1962) ; et, pour savoir quand
@@ -1201,6 +1209,10 @@ de chaque recruteur (Kellerer et al., 2004).
   10*(1), 196–210. https://doi.org/10.1137/0110015
 - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). *Knapsack problems*.
   Springer. https://doi.org/10.1007/978-3-540-24777-7
+- Lim, A., & Zhang, X. (2007). A two-stage heuristic with ejection pools
+  and generalized ejection chains for the vehicle routing problem with time
+  windows. *INFORMS Journal on Computing, 19*(3), 443–457.
+  https://doi.org/10.1287/ijoc.1060.0186
 - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood search
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.

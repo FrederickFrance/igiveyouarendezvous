@@ -575,6 +575,12 @@ type searcher struct {
 	plans   [][]placed
 	contrib [][]int // score contribution of each candidate
 	total   []int   // sum of the contributions
+	// lastHeld is, for each candidate, the interviews they held when their
+	// plan was last emptied, undone moves included: where eject puts them
+	// back first. Each is a buffer of its own, never a plan, so that writing
+	// over it leaves the plans and the log alone.
+	lastHeld [][]placed
+	heldBack int // the candidates eject put back where they last were
 
 	log        []change // changes of the current move, to undo it
 	ignoreBusy bool     // placements ignore the other candidates (see eject)
@@ -638,6 +644,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 		dayEnd:        make([]int, in.o.days()),
 		wholeLo:       -1,
 		plans:         make([][]placed, nC),
+		lastHeld:      make([][]placed, nC),
 		contrib:       make([][]int, nC),
 		total:         make([]int, len(in.crit)),
 	}
@@ -2405,9 +2412,16 @@ func (s *searcher) minInterviews(c int, mask uint64) int {
 	return int(s.fewest[c][mask])
 }
 
-// eject forces a candidate without interviews into the schedule, at the
-// best place as if the recruiters were free, and removes the candidates in
-// the way. It returns them, to be inserted back elsewhere.
+// eject forces a candidate without interviews into the schedule, where they
+// last were when they have been somewhere, else at the best place as if the
+// recruiters were free, and removes the candidates in the way. It returns
+// them, to be inserted back elsewhere, as customers wait in a pool to be
+// inserted again:
+//
+//   - Lim, A., & Zhang, X. (2007). A two-stage heuristic with ejection pools
+//     and generalized ejection chains for the vehicle routing problem with
+//     time windows. INFORMS Journal on Computing, 19(3), 443–457.
+//     https://doi.org/10.1287/ijoc.1060.0186
 func (s *searcher) eject(served []int) []int {
 	var idle []int
 
@@ -2423,9 +2437,14 @@ func (s *searcher) eject(served []int) []int {
 
 	x := idle[s.rnd.IntN(len(idle))]
 
-	s.ignoreBusy, s.noisy = true, s.rnd.IntN(2) == 0 // half the time, anywhere
-	plan := s.bestPlacement(x)
-	s.ignoreBusy, s.noisy = false, false
+	plan := s.heldPlace(x)
+	if plan != nil {
+		s.heldBack++
+	} else {
+		s.ignoreBusy, s.noisy = true, s.rnd.IntN(2) == 0 // half the time, anywhere
+		plan = s.bestPlacement(x)
+		s.ignoreBusy, s.noisy = false, false
+	}
 
 	if plan == nil {
 		return nil
@@ -2446,6 +2465,26 @@ func (s *searcher) eject(served []int) []int {
 	s.set(x, plan)
 
 	return victims
+}
+
+// heldPlace returns a copy of the interviews candidate c held when their plan
+// was last emptied, or nil when they never held any or when those no longer
+// fit among the others (see amongOthers); everything else about them, their
+// recruiters' hours and the fixed interviews included, is as it was then. A
+// copy, since the plan joins the log and lastHeld[c] is written over.
+func (s *searcher) heldPlace(c int) []placed {
+	held := s.lastHeld[c]
+	if len(held) == 0 {
+		return nil
+	}
+
+	for _, pl := range held {
+		if !s.amongOthers(pl.option, pl.start) {
+			return nil
+		}
+	}
+
+	return slices.Clone(held)
 }
 
 // conflict tells whether plans a and b need the same recruiter at the same time, or closer than the recruiter's
@@ -3384,19 +3423,17 @@ func (r valueRange) width() int {
 	return r.hi - r.lo
 }
 
-// free tells whether the recruiters of option o are free from slot t; with
-// ignoreBusy, free of the fixed interviews only.
-func (s *searcher) free(o, t int) bool {
+// amongOthers tells whether option o fits at slot t within the rooms and
+// the precedences, the rules that bind candidates who share no recruiter.
+// Eject looks for a place as if the others had moved, then drops only the
+// candidates wanting the same recruiter, so these must hold whatever the
+// recruiters. A room runs out between candidates who share nobody: a cap
+// ignored there comes back as a schedule holding more interviews at once
+// than there are rooms. Honouring both is conservative and never wrong,
+// since dropping a candidate only ever frees a room or a precedence.
+func (s *searcher) amongOthers(o, t int) bool {
 	opt := &s.in.options[o]
-	s.work++
 
-	// The rooms come first, and they hold even under ignoreBusy, which
-	// skips everything below. Eject looks for a place as if the others had
-	// moved, then drops only the candidates wanting the same recruiter —
-	// but a room runs out between candidates who share nobody, so a cap
-	// ignored here comes back as a schedule holding more interviews at once
-	// than there are rooms. Honouring it is conservative and never wrong,
-	// since dropping a candidate only ever frees a room.
 	if s.atSlot != nil {
 		for u := t; u < t+opt.length; u++ {
 			if s.atSlot[u] >= s.rooms {
@@ -3405,12 +3442,18 @@ func (s *searcher) free(o, t int) bool {
 		}
 	}
 
-	// The precedences come first for the same reason as the rooms: eject
-	// looks for a place as if the others had moved, and drops only the
-	// candidates wanting the same recruiter, while a precedence binds
-	// candidates who share nobody. Checked after the early return below it
-	// would be dead code on that path.
-	if !s.inOrder(opt.candidate, t, opt.length) {
+	return s.inOrder(opt.candidate, t, opt.length)
+}
+
+// free tells whether the recruiters of option o are free from slot t; with
+// ignoreBusy, free of the fixed interviews only.
+func (s *searcher) free(o, t int) bool {
+	opt := &s.in.options[o]
+	s.work++
+
+	// The rooms and the precedences come first, and they hold even under
+	// ignoreBusy, which skips everything below (see amongOthers).
+	if !s.amongOthers(o, t) {
 		return false
 	}
 
@@ -3525,6 +3568,10 @@ func (s *searcher) undo() {
 }
 
 func (s *searcher) replace(c int, plan []placed) {
+	if len(plan) == 0 && len(s.plans[c]) > 0 {
+		s.lastHeld[c] = append(s.lastHeld[c][:0], s.plans[c]...)
+	}
+
 	// The one buffer is reused: mark used to return a slice of its own, and
 	// at two calls a replace it was the largest single source of garbage in
 	// the search. Nothing holds on to it past this function.
