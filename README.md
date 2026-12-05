@@ -151,10 +151,14 @@ possible groupings and orders of their interviews. Now and then it first
 forces in a candidate left out and takes out those in the way, to put them
 back after: the candidate goes where they last were, when that still fits
 the rooms and the order between candidates, else to the best place as if
-the recruiters were free. A move is accepted when
+the recruiters were free. When the candidates put back break a rule over
+several candidates (`break-spread`, a `continuous` guest), the last ones put
+back are taken out again until it holds, rather than the whole move being
+thrown away. A move is accepted when
 the new schedule is not worse than the current one, or than the one of 1,000
 moves ago (*late acceptance hill climbing*): accepting a slightly worse
-schedule now and then gets the search out of dead ends.
+schedule now and then gets the search out of dead ends. A move that had to
+take candidates out again is accepted on the first ground only.
 
 There are two other kinds of moves. A re-timing takes a whole day, keeps
 who meets whom and packs the interviews as tight as they go. A wave takes

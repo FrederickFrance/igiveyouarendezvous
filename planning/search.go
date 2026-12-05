@@ -546,6 +546,11 @@ type searcher struct {
 	// made: what a measurement reads.
 	retimed, waved, ruined int
 	cuts                   int // the cuts kept (see cutEnd)
+	// inserted holds the candidates recreate has placed in this move, in
+	// the order it placed them, and mended tells whether mend took some
+	// of them back to keep the rules over several candidates.
+	inserted []int
+	mended   bool
 	// cutFrom: the interviews a candidate needs for a cut to take its end
 	// (see cutEnd); zero, no cuts (see cutAt).
 	cutFrom   int
@@ -1274,7 +1279,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 		slot := it % lahcHistory
 		better := compare(score, s.current.score) < 0
 
-		if better || compare(score, s.current.score) == 0 || compare(score, s.history[slot]) <= 0 {
+		if s.accepts(score, slot) {
 			s.current = s.snapshot()
 		} else {
 			s.undo()
@@ -2005,6 +2010,7 @@ func (s *searcher) retiming() bool {
 // one meeting, or a ruin and recreate of a few candidates.
 func (s *searcher) move() {
 	s.charges = s.charges[:0]
+	s.mended = false
 
 	// On the share asked for, the exact re-timing of one recruiter's day
 	// (SearchOptions.Exact) comes first; nought draws nothing, so that the
@@ -2098,8 +2104,9 @@ func (s *searcher) move() {
 	// build them up — it would depend on the opening greedy having placed
 	// them, with no way to recover if it had not.
 	// The fairness rule holds by the same means: the empty schedule obeys
-	// it, and a move that would break it is taken back, so every schedule
-	// the search ever holds obeys it too.
+	// it, and a move that still breaks it once recreate has mended what it
+	// could (see mend) is taken back, so every schedule the search ever
+	// holds obeys it too.
 	if s.needing && s.neededHeld() < before || !s.fair() {
 		s.undo()
 	}
@@ -2187,14 +2194,19 @@ func needFirst(a, b bool) int {
 // With noise, a candidate now and then takes a random placement instead of
 // the best one: the others then fit around it, which reaches schedules that
 // inserting everybody at their best place never builds.
+//
+// Then it mends what it broke of the rules over several candidates.
 func (s *searcher) recreate(pool []int, noise bool) {
 	defer func() { s.noisy = false }()
+
+	s.inserted = s.inserted[:0]
 
 	if s.completeFirst || s.completeAt >= 0 && s.rnd.IntN(2) == 0 {
 		for _, c := range pool {
 			s.noisy = noise && s.rnd.IntN(noiseRate) == 0
 			if plan := s.bestPlacement(c); plan != nil {
 				s.set(c, plan)
+				s.inserted = append(s.inserted, c)
 			}
 		}
 	}
@@ -2207,7 +2219,60 @@ func (s *searcher) recreate(pool []int, noise bool) {
 		s.noisy = noise && s.rnd.IntN(noiseRate) == 0
 		if plan := s.bestPlacement(c); plan != nil {
 			s.set(c, plan)
+			s.inserted = append(s.inserted, c)
 		}
+	}
+
+	s.mend()
+}
+
+// mend takes back the insertions of recreate, the last one first, until the
+// rules over several candidates hold again (see fair): the spread of the
+// breaks, and the continuous guests who stay away once away. It changes
+// nothing when they hold, and when taking back every insertion is not
+// enough, the move breaks them anyway and is taken back whole by its caller.
+//
+// Each candidate is placed on their own and fair weighs the whole schedule,
+// so one of them may break the rule that every other placement kept.
+// Taking the whole move back for that one, as the search did before,
+// throws the others away with them; on a full day, where some idle
+// candidate always fits in somewhere and breaks the spread, nearly every
+// move went back and the search stood still where the construction had
+// left it. A schedule mended this way holds fewer candidates than the
+// rebuild meant to, so the search keeps it only when it is no worse than
+// the current one (see accepts).
+func (s *searcher) mend() {
+	if s.fair() {
+		return
+	}
+
+	for _, c := range slices.Backward(s.inserted) {
+		s.set(c, nil)
+
+		if s.fair() {
+			s.mended = true
+
+			return
+		}
+	}
+}
+
+// accepts tells whether the search keeps the move it has just made, whose
+// schedule scores score, at the step whose late acceptance slot is slot:
+// when it is no worse than the current schedule, or than the one of
+// lahcHistory moves ago (late acceptance). A mended move (see mend) is kept
+// on the first ground only: the history lets the search through worse
+// schedules on purpose, and the schedules a mend leaves, short of the
+// candidates it took back, are worse ones it would take step after step and
+// drift down with.
+func (s *searcher) accepts(score []int, slot int) bool {
+	switch c := compare(score, s.current.score); {
+	case c <= 0:
+		return true
+	case s.mended:
+		return false
+	default:
+		return compare(score, s.history[slot]) <= 0
 	}
 }
 
