@@ -161,11 +161,15 @@ possibles de leurs entretiens. De temps en temps, elle fait d'abord entrer
 de force un candidat laissé de côté et sort ceux qui gênent, pour les
 replacer ensuite : le candidat va là où il était la dernière fois, si les
 salles et l'ordre entre candidats le permettent encore, sinon à la
-meilleure place comme si les recruteurs étaient libres. Un mouvement est
-accepté quand le nouveau
+meilleure place comme si les recruteurs étaient libres. Quand les candidats
+replacés enfreignent une règle qui porte sur plusieurs candidats
+(`break-spread`, un invité `continuous`), les derniers replacés sont
+ressortis jusqu'à ce qu'elle tienne, au lieu de jeter tout le mouvement. Un
+mouvement est accepté quand le nouveau
 planning n'est pas pire que le courant, ou que celui d'il y a 1 000
 mouvements (*late acceptance hill climbing*) : accepter de temps en temps un
-planning un peu moins bon sort la recherche des impasses.
+planning un peu moins bon sort la recherche des impasses. Un mouvement qui a
+dû ressortir des candidats n'est accepté qu'au premier titre.
 
 Il y a deux autres sortes de mouvements. Un re-horodatage prend une journée
 entière, garde qui rencontre qui et resserre les entretiens autant que
@@ -833,6 +837,7 @@ choix d'un candidat ont des lieux.
 | `recruiter-breaks` | minimise le nombre de fois où un recruteur attend entre deux entretiens d'une même journée, chaque attente comptée une fois quelle qu'en soit la durée |
 | `recruiter-idle` | minimise le temps libre à l'intérieur des journées des recruteurs : du premier entretien à la fin du dernier, moins les entretiens eux-mêmes |
 | `recruiter-idle-spread` | minimise l'écart entre le recruteur qui a le plus de temps libre à l'intérieur de sa journée et celui qui en a le moins, parmi ceux qui ont au moins deux entretiens ce jour-là |
+| `recruiter-idle-max` | minimise le plus long temps libre à l'intérieur de la journée d'un recruteur : la journée où quelqu'un attend le plus |
 | `panel-spread` | minimise l'écart entre le jury qui tient le plus d'entretiens et celui qui en tient le moins, parmi les jurys nommés (`panels`) : des journées de même longueur ; un jury que personne ne rencontre n'en tient aucun |
 | `candidate-wait` | minimise l'attente des candidats entre deux entretiens d'une même journée (utile quand `max-gap` n'est pas `0`) |
 | `candidate-breaks` | minimise le nombre de fois où un candidat attend entre deux entretiens d'une même journée, chaque attente comptée une fois quelle qu'en soit la durée |
@@ -887,6 +892,20 @@ bien partagées la recherche garde celle où l'on attend le moins au total.
 objectives: [meetings, recruiter-idle-spread, recruiter-idle]
 ```
 
+`recruiter-idle-max` est l'autre façon d'être équitable, et celle qu'il
+faut quand personne ne doit rester en plan longtemps : il regarde la
+journée où un recruteur attend le plus, et raccourcit cette attente. Faire
+attendre quelqu'un davantage ne l'améliore jamais, alors que l'écart est
+aussi content quand celui qui attendait le moins attend plus : un jour où
+un recruteur ne peut pas éviter deux heures d'attente, le plus petit écart
+fait attendre les autres deux heures aussi, et la plus courte des plus
+longues attentes les laisse tranquilles. Il ne voit que la pire journée :
+`recruiter-idle` va donc après lui, ici aussi.
+
+```yaml
+objectives: [meetings, recruiter-idle-max, recruiter-idle]
+```
+
 `recruiter-idle` lui-même est `recruiter-span` moins les entretiens, qui
 sont les mêmes où qu'on les place : les deux classent les plannings pareil
 tant que les mêmes entretiens ont lieu, et ne se séparent que lorsqu'un
@@ -901,6 +920,33 @@ L'ordre change le résultat. Comme toutes les rencontres d'un candidat ont
 lieu dans la période, `meetings` en premier favorise les candidats qui
 doivent voir beaucoup de recruteurs, `complete-candidates` en premier ceux
 qui en voient peu.
+
+### Un ordre pour votre cas
+
+L'ordre par défaut convient à une journée de recrutement : le plus de
+candidats possible, puis le moins de recruteurs mobilisés, puis des
+journées compactes. C'est un choix, et pas toujours le vôtre. Sur le jury
+de sélection de [example/fr/panel.yaml](example/fr/panel.yaml), il tient
+les 24 rencontres avec 8 journées de recruteurs, qui passent alors dix
+heures et demie à attendre entre deux entretiens. Demandez l'attente avant
+les journées,
+
+```yaml
+objectives: [priorities, urgency, meetings, recruiter-idle, recruiters, recruiter-half-days, interviews, recruiter-span]
+```
+
+et une journée de recruteur de plus achète des journées où personne
+n'attend : 9 journées, aucun temps libre entre deux entretiens, et 19 h 30
+de présence au lieu de 30 h. Aucun des deux plannings n'est le meilleur.
+C'est à vous de dire ce qui coûte le plus, la journée d'un recruteur ou
+l'attente de tous, et l'ordre est la façon de le dire.
+
+Quand l'attente doit être partagée équitablement, il y a deux façons de
+l'entendre : `recruiter-idle-max` raccourcit la plus longue attente et ne
+fait jamais attendre personne davantage, `recruiter-idle-spread` égalise
+les attentes et fait attendre plus ceux qui attendent peu quand c'est ce
+qui les égalise. Sauf si l'égalité des attentes est le but, prenez le
+premier.
 
 ## Suivre, arrêter et reprendre
 

@@ -108,7 +108,11 @@ has defaults):
   evenly between the recruiters" is `recruiter-idle-spread`, and it goes
   with `recruiter-idle` right after it, since an even share says nothing
   of how much waiting there is: `[meetings, recruiter-idle-spread,
-  recruiter-idle]`.
+  recruiter-idle]`. "Nobody should be left waiting for long" is
+  `recruiter-idle-max`, the longest wait of a recruiter's day, with
+  `recruiter-idle` after it as well: `[meetings, recruiter-idle-max,
+  recruiter-idle]`. Unless the waits must be equal, prefer it to the
+  spread, which makes those who wait little wait more.
 
 Some keys serve one use only: leave them out unless my rules call for them.
 

@@ -136,7 +136,9 @@ What the program looks for, in this order: the most candidates who meet
 all their recruiters, the priority ones first, then the most urgent; then
 the most meetings; then the fewest days and half-days of presence for the
 recruiters, and compact days. For another order (finish early, wait as
-little as possible…), see the [objectives](README.md#objectives).
+little as possible…), see the [objectives](README.md#objectives), and
+[an order for your case](README.md#an-order-for-your-case) for what the
+order decides on an example.
 
 ## 4. Send the appointments
 
