@@ -224,6 +224,7 @@
           "panel-spread",
           "candidate-wait",
           "candidate-breaks",
+          "candidate-day-end",
           "earliest",
           "day-end",
           "span"

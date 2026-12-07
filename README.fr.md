@@ -841,6 +841,7 @@ choix d'un candidat ont des lieux.
 | `panel-spread` | minimise l'écart entre le jury qui tient le plus d'entretiens et celui qui en tient le moins, parmi les jurys nommés (`panels`) : des journées de même longueur ; un jury que personne ne rencontre n'en tient aucun |
 | `candidate-wait` | minimise l'attente des candidats entre deux entretiens d'une même journée (utile quand `max-gap` n'est pas `0`) |
 | `candidate-breaks` | minimise le nombre de fois où un candidat attend entre deux entretiens d'une même journée, chaque attente comptée une fois quelle qu'en soit la durée |
+| `candidate-day-end` | laisse repartir les candidats le plus tôt possible : minimise la fin du dernier entretien de chaque candidat dans la journée, additionnée sur les candidats et les jours où ils viennent (pour des candidats qui arrivent tous à l'ouverture) |
 | `earliest` | place les entretiens le plus tôt possible dans la période |
 | `day-end` | finit chaque journée le plus tôt possible : réduit la fin du dernier entretien du jour, additionnée sur les jours avec entretiens |
 | `span` | termine le plus tôt possible : minimise le temps entre le début du premier entretien et la fin du dernier, sur toute la période, nuits comprises |
@@ -947,6 +948,29 @@ fait jamais attendre personne davantage, `recruiter-idle-spread` égalise
 les attentes et fait attendre plus ceux qui attendent peu quand c'est ce
 qui les égalise. Sauf si l'égalité des attentes est le but, prenez le
 premier.
+
+Une séance de recrutement par demi-journées est un autre cas. Les
+recruteurs sont là le matin, l'après-midi ou les deux : ce ne sont pas
+leurs journées qu'il y a à ménager. Les candidats viennent pour une
+demi-journée et arrivent tous à l'ouverture : le temps que chacun passe
+sur place va de l'ouverture à la fin de son dernier entretien. Sur
+[example/fr/session.yaml](example/fr/session.yaml), l'ordre par défaut
+tient les 28 rencontres et les candidats repartent à 13 h 20 en moyenne,
+matin et après-midi confondus. Demandez-les d'abord,
+
+```yaml
+objectives: [meetings, candidate-day-end, recruiter-span]
+```
+
+et ils repartent à 13 h 02, 18 minutes plus tôt chacun, tandis que les
+recruteurs passent à eux tous deux heures de plus entre leur premier
+entretien et leur dernier, 21 h 30 au lieu de 19 h 30. `earliest` n'est pas
+la même demande : il compte la fin de chaque entretien, le dernier d'un
+candidat comme les autres, alors que `candidate-day-end` ne compte que le
+moment où chaque candidat a fini ; à sa place, les candidats repartent à
+13 h 05. Et quand chaque candidat est convoqué pour son premier entretien
+plutôt que pour l'ouverture, c'est le temps entre deux entretiens qu'il
+passe à attendre : `candidate-wait` est alors celui qu'il faut mettre là.
 
 ## Suivre, arrêter et reprendre
 

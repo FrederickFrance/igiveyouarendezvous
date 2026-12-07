@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../schema/problem.schema.json
+#
+# A recruiting session by half-days. The recruiters are there for the
+# morning, for the afternoon or for both; the candidates come for one
+# half-day and all arrive when it opens. What a candidate spends there then
+# runs from the opening to the end of their last interview, so the order of
+# the objectives asks for everybody to be heard, then for the candidates to
+# leave as early as possible (candidate-day-end), then for short days for
+# the recruiters.
+#
+# Without the objectives line, the program spares the recruiters' days
+# first and the candidates leave later: see "An order for your case" in the
+# README.
+
+from: 2026-12-10
+to: 2026-12-10
+day: 08:30-12:00, 13:30-17:00    # lunch as a gap in the day
+duration: 30m
+
+objectives: [meetings, candidate-day-end, recruiter-span]
+
+recruiters:
+  Garance (human resources):       # there all day
+  Jocelyn (technical test):        # there all day
+    duration: 45m
+  Hippolyte (team lead):
+    availability: 08:30-12:00
+  Isaure (team lead):
+    availability: 13:30-17:00
+
+candidates:
+  # the morning
+  Achille:
+    availability: 08:30-12:00
+    meet: [Garance (human resources), Jocelyn (technical test), Hippolyte (team lead)]
+  Bérénice:
+    availability: 08:30-12:00
+    meet: [Garance (human resources), Hippolyte (team lead)]
+  Côme:
+    availability: 08:30-12:00
+    meet: [Garance (human resources), Jocelyn (technical test)]
+  Daphné:
+    availability: 08:30-12:00
+    meet: [Garance (human resources), Jocelyn (technical test), Hippolyte (team lead)]
+  Évariste:
+    availability: 08:30-12:00
+    meet: [Jocelyn (technical test), Hippolyte (team lead)]
+  Faustine:
+    availability: 08:30-12:00
+    meet: [Garance (human resources), Hippolyte (team lead)]
+  # the afternoon
+  Gabin:
+    availability: 13:30-17:00
+    meet: [Garance (human resources), Jocelyn (technical test), Isaure (team lead)]
+  Héloïse:
+    availability: 13:30-17:00
+    meet: [Garance (human resources), Isaure (team lead)]
+  Ignace:
+    availability: 13:30-17:00
+    meet: [Jocelyn (technical test), Isaure (team lead)]
+  Joséphine:
+    availability: 13:30-17:00
+    meet: [Garance (human resources), Jocelyn (technical test), Isaure (team lead)]
+  Léandre:
+    availability: 13:30-17:00
+    meet: [Garance (human resources), Jocelyn (technical test)]
+  Mathurine:
+    availability: 13:30-17:00
+    meet: [Garance (human resources), Isaure (team lead)]

@@ -112,7 +112,12 @@ has defaults):
   `recruiter-idle-max`, the longest wait of a recruiter's day, with
   `recruiter-idle` after it as well: `[meetings, recruiter-idle-max,
   recruiter-idle]`. Unless the waits must be equal, prefer it to the
-  spread, which makes those who wait little wait more.
+  spread, which makes those who wait little wait more. "The candidates
+  all arrive at the opening and should leave as soon as they can" is
+  `candidate-day-end`, the end of each candidate's last interview, with
+  the recruiters after it: `[meetings, candidate-day-end, recruiter-span]`;
+  when each candidate comes for their first interview instead, it is
+  `candidate-wait`.
 
 Some keys serve one use only: leave them out unless my rules call for them.
 

@@ -697,6 +697,44 @@ func TestTheOrderOfTheObjectivesIsAChoice(t *testing.T) {
 	}
 }
 
+// The candidates leave earlier when the order asks for them first (README,
+// "An order for your case"): on the recruiting session by half-days, the
+// default order lets them leave at 13:20 on average and its recruiters stay
+// 19 h 30 between them; the order of the example, 13:02 and 21 h 30; with
+// the earliest interviews in place of the ends of the candidates' days,
+// 13:05.
+func TestTheCandidatesLeaveEarlierWhenAskedFirst(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		objectives string
+		want       []string
+	}{
+		{
+			"priorities,urgency,meetings,recruiters,recruiter-half-days,interviews,recruiter-span,candidate-day-end",
+			[]string{"meetings 28/28", "recruiter-span 19h30", "candidate-day-end leave at 13:20 on average"},
+		},
+		{"", []string{"meetings 28/28", "candidate-day-end leave at 13:02 on average", "recruiter-span 21h30", "All meetings are planned."}},
+		{"meetings,earliest,candidate-day-end", []string{"meetings 28/28", "candidate-day-end leave at 13:05 on average"}},
+	} {
+		for _, name := range []string{"session.yaml", filepath.Join("fr", "session.yaml")} {
+			args := []string{"-iterations", "20000", "-patience", "0", "-workers", "1"}
+			if tc.objectives != "" {
+				args = append(args, "-objectives", tc.objectives)
+			}
+
+			var out bytes.Buffer
+
+			require.NoError(t, run(t.Context(), append(args, filepath.Join("..", "..", "example", name)), nil, &out, &out))
+
+			text := strings.Join(strings.Fields(out.String()), " ")
+			for _, want := range tc.want {
+				require.Contains(t, text, want, "%s, %q", name, tc.objectives)
+			}
+		}
+	}
+}
+
 // Somebody available on no day of the period: one line names them, rather
 // than a meeting with each of their candidates.
 func TestRunNamesThePeopleAbsentAllThePeriod(t *testing.T) {

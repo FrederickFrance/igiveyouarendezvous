@@ -1077,6 +1077,26 @@ func dayEndMinutes(s *Schedule) int {
 	return int(total / time.Minute)
 }
 
+// candidateDayEndMinutes is the end of the last interview of each candidate,
+// day by day, as a time of day, added over the candidates and the days they
+// come.
+func candidateDayEndMinutes(s *Schedule) int {
+	last := map[[2]int]time.Duration{} // by candidate and day, as a time of day
+
+	for _, iv := range s.Interviews {
+		d := dayOf(iv.Start)
+		k := [2]int{iv.Candidate, d}
+		last[k] = max(last[k], iv.End-time.Duration(d)*DayLength)
+	}
+
+	total := time.Duration(0)
+	for _, end := range last {
+		total += end
+	}
+
+	return int(total / time.Minute)
+}
+
 // spanMinutes is the time from the start of the first interview to the end
 // of the last one, over the whole period, nights included.
 func spanMinutes(s *Schedule) int {
@@ -1155,6 +1175,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return spanMinutes(s)
 	case MinDayEnds:
 		return dayEndMinutes(s)
+	case MinCandidateDayEnds:
+		return candidateDayEndMinutes(s)
 	}
 
 	return 0

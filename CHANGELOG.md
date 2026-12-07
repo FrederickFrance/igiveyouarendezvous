@@ -7,6 +7,23 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.29.0] - 2026-12-07 "Hippolyte Kurtzmann" ⛓️
+
+### Added
+
+- **The objective `candidate-day-end`**: the end of each candidate's last
+  interview of the day, for candidates who leave as early as possible. It
+  is the one to ask for when they all arrive together, at the opening of a
+  recruiting session: what each of them spends there then runs from the
+  opening to the end of their last interview, wherever the waiting is.
+  `earliest` counts the end of every interview, a candidate's last like the
+  others, and `candidate-wait` the time between two interviews, not the
+  time before the first. The recruiters go after it:
+  `[meetings, candidate-day-end, recruiter-span]`. See "An order for your
+  case" in the README and the new `example/session.yaml`, a recruiting
+  session by half-days, which the demo offers too. Without the objective,
+  the schedules are the same, seed for seed.
+
 ## [0.28.1] - 2026-12-05 "Keitarō Urashima" ♨️
 
 This is the version that 0.28.0 was meant to be. The tag `v0.28.0` was put

@@ -119,7 +119,11 @@ a des valeurs par défaut) :
   longue attente de la journée d'un recruteur, avec `recruiter-idle` après
   lui aussi : `[meetings, recruiter-idle-max, recruiter-idle]`. Sauf si les
   attentes doivent être égales, préfère-le à l'écart, qui fait attendre
-  plus ceux qui attendent peu.
+  plus ceux qui attendent peu. « Les candidats arrivent tous à l'ouverture
+  et doivent repartir dès que possible » est `candidate-day-end`, la fin du
+  dernier entretien de chaque candidat, avec les recruteurs après lui :
+  `[meetings, candidate-day-end, recruiter-span]` ; quand chaque candidat
+  vient pour son premier entretien, c'est `candidate-wait`.
 
 Certaines clés ne servent qu'à un usage : laisse-les de côté sauf si mes
 règles les demandent.
