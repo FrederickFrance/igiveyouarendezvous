@@ -36,6 +36,34 @@ func TestDayEndText(t *testing.T) {
 	}), "a time of day for one day; the sum of several days as it is")
 }
 
+// The ends of the candidates' days are times of day too, added over the
+// candidates and the days they come: the schedule says when they leave on
+// average, and the progress gives minutes.
+func TestCandidatesDayEndText(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "X"}}, Candidates: []planning.Candidate{{Name: "a"}, {Name: "b"}}}
+	at := func(candidate, day, hour int) planning.Interview {
+		start := time.Duration(day)*planning.DayLength + time.Duration(hour)*time.Hour
+		return planning.Interview{Candidate: candidate, Recruiters: []int{0}, Start: start, End: start + time.Hour}
+	}
+
+	// a is through at twelve and b at ten.
+	oneDay := &planning.Schedule{Interviews: []planning.Interview{at(0, 0, 9), at(0, 0, 11), at(1, 0, 9)}}
+	require.Equal(t, "leave at 11:00 on average",
+		scoreText(p, oneDay, period{}, planning.Score{Objective: planning.MinCandidateDayEnds, Value: 12*60 + 10*60}))
+
+	// a comes twice, and leaves at ten then at fourteen; b at eleven.
+	twoDays := &planning.Schedule{Interviews: []planning.Interview{at(0, 0, 9), at(0, 1, 13), at(1, 1, 10)}}
+	require.Equal(t, "leave at 11:40 on average",
+		scoreText(p, twoDays, period{}, planning.Score{Objective: planning.MinCandidateDayEnds, Value: 10*60 + 14*60 + 11*60}))
+
+	require.Equal(t, "0", scoreText(p, &planning.Schedule{}, period{}, planning.Score{Objective: planning.MinCandidateDayEnds}))
+
+	require.Equal(t, "minutes", scoreUnit(planning.MinCandidateDayEnds))
+	require.Equal(t, "min", scoreDirection(planning.MinCandidateDayEnds))
+}
+
 // A meeting impossible only because it is held with an absent person, at
 // once or in a panel, is explained by the absence alone.
 func TestImpossibleWithAbsentPeople(t *testing.T) {

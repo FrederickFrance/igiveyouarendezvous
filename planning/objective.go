@@ -141,6 +141,21 @@ const (
 	// as pleased when the least waits more. It only sees the worst day,
 	// though, so put MinRecruiterIdle after it for the days below.
 	MinRecruiterIdleMax
+	// MinCandidateDayEnds minimises the end of the last interview of each
+	// candidate, day by day, as a time of day in minutes, summed over the
+	// candidates and the days they come: the candidates leave as early as
+	// possible.
+	//
+	// It is the one to reach for when the candidates all arrive together,
+	// at the opening: what each of them spends there then runs from the
+	// opening to the end of their last interview, wherever the waiting is.
+	// MinEndTimes counts the end of every interview, a candidate's last
+	// like the others, so it holds three interviews a little earlier
+	// rather than let one candidate go much sooner; MinCandidateWait counts
+	// the time between two interviews and not the time before the first,
+	// which is right when each candidate is asked to come for their first
+	// interview, and not when they have been there since the opening.
+	MinCandidateDayEnds
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -154,6 +169,7 @@ var objectiveNames = map[Objective][2]string{
 	MinRecruiterIdle:       {"recruiter-idle", "minimise the free time inside the recruiters' days, day by day"},
 	MinRecruiterIdleSpread: {"recruiter-idle-spread", "minimise the difference between the recruiter with the most free time inside their day and the one with the least"},
 	MinRecruiterIdleMax:    {"recruiter-idle-max", "minimise the longest free time inside a recruiter's day"},
+	MinCandidateDayEnds:    {"candidate-day-end", "minimise the end of each candidate's last interview of the day: they leave as early as possible"},
 	MinEndTimes:            {"earliest", "hold the interviews as early as possible"},
 	MinRecruiters:          {"recruiters", "minimise the recruiters who have an interview, day by day"},
 	MaxPriorities:          {"priorities", "maximise the complete candidates, priority level by priority level, the highest first"},
@@ -173,7 +189,7 @@ func AllObjectives() []Objective {
 		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
-		MinEndTimes, MinDayEnds, MinSpan,
+		MinCandidateDayEnds, MinEndTimes, MinDayEnds, MinSpan,
 	}
 }
 

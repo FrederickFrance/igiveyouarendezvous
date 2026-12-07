@@ -414,6 +414,9 @@ type searcher struct {
 	// slots a day has: refresh keeps both, so neither the score nor the
 	// guide of a placement walks the days (see idleMaxIncrease).
 	idleMaxAt int
+
+	// candEndAt is the index of MinCandidateDayEnds in crit, or -1.
+	candEndAt int
 	idleCount []int
 	idleTop   int
 	returnsAt int     // index of the guests' returns in crit, or -1
@@ -626,6 +629,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 		idleAt:        indexOf(in.crit, MinRecruiterIdle),
 		idleSpreadAt:  indexOf(in.crit, MinRecruiterIdleSpread),
 		idleMaxAt:     indexOf(in.crit, MinRecruiterIdleMax),
+		candEndAt:     indexOf(in.crit, MinCandidateDayEnds),
 		returnsAt:     slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.returns }),
 		brokenAt:      slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.broken }),
 		invited:       make([][]int, nR),
@@ -2749,6 +2753,7 @@ type node struct {
 	usedDelta  int // recruiters' days that had no interview
 	placeDelta int // places new to a recruiter's day
 	halfDelta  int // recruiters' half-days that had no interview
+	lastEnds   int // ends of the candidate's days so far, as times of day in minutes
 }
 
 // indexJuries sets the tables of MinRecruiterPlaces and MinPanelSpread,
@@ -2817,6 +2822,19 @@ func (s *searcher) then(n node, o, t int) node {
 		if t > n.end {
 			n.breaks++ // one break, whatever its length
 		}
+	}
+
+	// The candidate leaves when the last interview of their day ends: this
+	// one, which takes the place of the one before when both are of the
+	// same day. The interviews of a node come in the order of time, as the
+	// wait above takes for granted. Counted when asked for only: every
+	// placement the search weighs comes through here.
+	if s.candEndAt >= 0 {
+		if n.blocks > 0 && s.in.day[t] == s.in.day[n.start] {
+			n.lastEnds -= s.clockEnd(n.start, n.end-n.start)
+		}
+
+		n.lastEnds += s.clockEnd(t, opt.length)
 	}
 
 	n.mask |= s.optMask[o]
@@ -3310,17 +3328,8 @@ func (s *searcher) vector(dst []int, c int, n node) {
 	need := s.needMask[c]
 
 	for i, cr := range s.crit {
-		if cr.required { // the search's own: a required candidate with all they need
-			dst[i] = 0
-			if s.needed[c] && need != 0 && n.mask&need == need {
-				dst[i] = -1
-			}
-
-			continue
-		}
-
-		if cr.returns || cr.broken { // counted over the guests' days, by score
-			dst[i] = 0
+		if cr.required || cr.returns || cr.broken {
+			dst[i] = s.ownValue(cr, c, n)
 
 			continue
 		}
@@ -3341,6 +3350,8 @@ func (s *searcher) vector(dst []int, c int, n node) {
 			dst[i] = n.spanDelta
 		case MinDayEnds:
 			dst[i] = n.endDelta
+		case MinCandidateDayEnds:
+			dst[i] = n.lastEnds
 		case MinSpan:
 			dst[i] = n.wholeDelta
 		case MinCandidateWait:
@@ -3371,6 +3382,17 @@ func (s *searcher) vector(dst []int, c int, n node) {
 			dst[i] = n.usedDelta + n.gapDelta
 		}
 	}
+}
+
+// ownValue is what a placement counts on a criterion the search keeps for
+// itself: a required candidate with all they need, or nought for what is
+// counted over the guests' days, by score.
+func (s *searcher) ownValue(cr criterion, c int, n node) int {
+	if need := s.needMask[c]; cr.required && s.needed[c] && need != 0 && n.mask&need == need {
+		return -1
+	}
+
+	return 0
 }
 
 // endIncrease is the growth of the ends of the days, in minutes, if node n

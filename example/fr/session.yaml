@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../schema/problem.schema.json
+#
+# Une séance de recrutement par demi-journées. Les recruteurs sont là le
+# matin, l'après-midi ou les deux ; les candidats viennent pour une
+# demi-journée et arrivent tous à l'ouverture. Le temps qu'un candidat passe
+# sur place va donc de l'ouverture à la fin de son dernier entretien :
+# l'ordre des objectifs demande que tout le monde soit reçu, puis que les
+# candidats repartent le plus tôt possible (candidate-day-end), puis des
+# journées courtes pour les recruteurs.
+#
+# Sans la ligne des objectifs, le programme ménage d'abord les journées des
+# recruteurs, et les candidats repartent plus tard : voir « Un ordre pour
+# votre cas » dans le README.
+
+from: 2026-12-10
+to: 2026-12-10
+day: 08:30-12:00, 13:30-17:00    # le déjeuner : un trou dans la journée
+duration: 30m
+
+objectives: [meetings, candidate-day-end, recruiter-span]
+
+recruiters:
+  Garance (ressources humaines):   # là toute la journée
+  Jocelyn (test technique):        # là toute la journée
+    duration: 45m
+  Hippolyte (chef d'équipe):
+    availability: 08:30-12:00
+  Isaure (cheffe d'équipe):
+    availability: 13:30-17:00
+
+candidates:
+  # le matin
+  Achille:
+    availability: 08:30-12:00
+    meet: [Garance (ressources humaines), Jocelyn (test technique), Hippolyte (chef d'équipe)]
+  Bérénice:
+    availability: 08:30-12:00
+    meet: [Garance (ressources humaines), Hippolyte (chef d'équipe)]
+  Côme:
+    availability: 08:30-12:00
+    meet: [Garance (ressources humaines), Jocelyn (test technique)]
+  Daphné:
+    availability: 08:30-12:00
+    meet: [Garance (ressources humaines), Jocelyn (test technique), Hippolyte (chef d'équipe)]
+  Évariste:
+    availability: 08:30-12:00
+    meet: [Jocelyn (test technique), Hippolyte (chef d'équipe)]
+  Faustine:
+    availability: 08:30-12:00
+    meet: [Garance (ressources humaines), Hippolyte (chef d'équipe)]
+  # l'après-midi
+  Gabin:
+    availability: 13:30-17:00
+    meet: [Garance (ressources humaines), Jocelyn (test technique), Isaure (cheffe d'équipe)]
+  Héloïse:
+    availability: 13:30-17:00
+    meet: [Garance (ressources humaines), Isaure (cheffe d'équipe)]
+  Ignace:
+    availability: 13:30-17:00
+    meet: [Jocelyn (test technique), Isaure (cheffe d'équipe)]
+  Joséphine:
+    availability: 13:30-17:00
+    meet: [Garance (ressources humaines), Jocelyn (test technique), Isaure (cheffe d'équipe)]
+  Léandre:
+    availability: 13:30-17:00
+    meet: [Garance (ressources humaines), Jocelyn (test technique)]
+  Mathurine:
+    availability: 13:30-17:00
+    meet: [Garance (ressources humaines), Isaure (cheffe d'équipe)]

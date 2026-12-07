@@ -801,6 +801,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `panel-spread` | minimise the difference between the jury that holds the most interviews and the one that holds the least, among the juries by name (`panels`): days of the same length; a jury nobody meets holds none |
 | `candidate-wait` | minimise the time candidates wait between two interviews of a day (useful when `max-gap` is not `0`) |
 | `candidate-breaks` | minimise the times a candidate is left waiting between two interviews of a day, counting each wait once however long it lasts |
+| `candidate-day-end` | let the candidates leave as early as possible: minimise the end of each candidate's last interview of the day, summed over the candidates and the days they come (for candidates who all arrive at the opening) |
 | `earliest` | hold the interviews as early as possible in the period |
 | `day-end` | finish each day as early as possible: minimise the end of the last interview of the day, summed over the days with interviews |
 | `span` | be over as soon as possible: minimise the time from the start of the first interview to the end of the last one, over the whole period, nights included |
@@ -902,6 +903,29 @@ When the waiting is to be shared fairly, there are two ways of meaning it:
 wait more, `recruiter-idle-spread` evens the waits out and makes those who
 wait little wait more when that is what evens them. Unless equal waits are
 the point, take the first.
+
+A recruiting session by half-days is another case. The recruiters are
+there for the morning, for the afternoon or for both, so their days are
+not what there is to spare; the candidates come for one half-day and all
+arrive when it opens, so what each of them spends there runs from the
+opening to the end of their last interview. On
+[example/session.yaml](example/session.yaml), the default order holds the
+28 meetings and the candidates leave at 13:20 on average, morning and
+afternoon together. Ask for them first,
+
+```yaml
+objectives: [meetings, candidate-day-end, recruiter-span]
+```
+
+and they leave at 13:02, 18 minutes sooner each, while the recruiters
+spend two hours more between them from their first interview to their
+last, 21 h 30 instead of 19 h 30. `earliest` is not the same request: it
+counts the end of every interview, a candidate's last like the others,
+where `candidate-day-end` only counts when each candidate is through; in
+its place, the candidates leave at 13:05. And when each candidate is asked
+to come for their first interview rather than for the opening, the time
+between two interviews is what they spend waiting: `candidate-wait` is
+then the one to put there.
 
 ## Following, stopping and resuming
 

@@ -478,6 +478,17 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 		}
 
 		return "average end " + planning.Clock(time.Duration(sc.Value/len(s.Interviews))*time.Minute)
+	case planning.MinCandidateDayEnds: // the end of each candidate's day, as a time of day, summed
+		days := map[[2]int]bool{}
+		for _, iv := range s.Interviews {
+			days[[2]int{iv.Candidate, int(iv.Start / planning.DayLength)}] = true
+		}
+
+		if len(days) == 0 {
+			return strconv.Itoa(sc.Value)
+		}
+
+		return "leave at " + planning.Clock(time.Duration(sc.Value/len(days))*time.Minute) + " on average"
 	case planning.MinDayEnds: // the end of each day, as a time of day, summed
 		days := map[int]bool{}
 		for _, iv := range s.Interviews {
