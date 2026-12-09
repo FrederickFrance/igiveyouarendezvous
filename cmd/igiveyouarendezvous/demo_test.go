@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -242,4 +244,75 @@ func TestTheDemoOffersTheExamplesItCopies(t *testing.T) {
 			require.FileExists(t, filepath.Join("..", "..", dir, name+".yaml"))
 		}
 	}
+}
+
+// The board of the demo, one row per recruiter or one per candidate, is
+// data first (web/board.js), checked in Node by testdata/board_test.js. A
+// machine without Node, and the tests built for WebAssembly, which cannot
+// start a program, leave it to the continuous integration, whose machines
+// have Node.
+func TestTheBoardOfTheDemo(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS == "js" {
+		t.Skip("no program to start from WebAssembly")
+	}
+
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+
+	out, err := exec.CommandContext(t.Context(), node, "--test", filepath.Join("testdata", "board_test.js")).CombinedOutput()
+	require.NoError(t, err, "%s", out)
+}
+
+// The page loads the board before the program that draws it.
+func TestTheDemoLoadsTheBoard(t *testing.T) {
+	t.Parallel()
+
+	page, err := os.ReadFile(filepath.Join("..", "..", "web", "index.html"))
+	require.NoError(t, err)
+
+	board := bytes.Index(page, []byte(`<script src="board.js" defer></script>`))
+	app := bytes.Index(page, []byte(`<script src="app.js" defer></script>`))
+	require.GreaterOrEqual(t, board, 0)
+	require.Greater(t, app, board)
+}
+
+// An element of the page that starts hidden, and whose class the style sheet
+// gives a display of its own, needs a rule to stay hidden: the display of
+// the class beats the one the browser gives the attribute. The switch of the
+// board by candidate showed its key in the rows by recruiter until this
+// test, and the empty links of the downloads took their room before any
+// schedule.
+func TestTheHiddenPartsOfTheDemoStayHidden(t *testing.T) {
+	t.Parallel()
+
+	page, err := os.ReadFile(filepath.Join("..", "..", "web", "index.html"))
+	require.NoError(t, err)
+
+	style, err := os.ReadFile(filepath.Join("..", "..", "web", "style.css"))
+	require.NoError(t, err)
+
+	shown := map[string]bool{} // the classes with a display other than none
+	for _, m := range regexp.MustCompile(`(?m)^\.([a-z-]+) \{([^}]*)\}`).FindAllSubmatch(style, -1) {
+		if d := regexp.MustCompile(`display: ([a-z-]+);`).FindSubmatch(m[2]); len(d) == 2 && string(d[1]) != "none" {
+			shown[string(m[1])] = true
+		}
+	}
+
+	checked := 0
+
+	for _, m := range regexp.MustCompile(`<[a-z]+ [^>]*\bclass="([^"]+)"[^>]*\bhidden\b[^>]*>`).FindAllSubmatch(page, -1) {
+		for class := range strings.FieldsSeq(string(m[1])) {
+			if shown[class] {
+				checked++
+
+				require.Regexp(t, `(?s)\.`+class+`\[hidden\][^{]*\{\s*display: none;`, string(style), "the class %s, in %s", class, m[0])
+			}
+		}
+	}
+
+	require.Positive(t, checked)
 }

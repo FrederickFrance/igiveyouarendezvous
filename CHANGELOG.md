@@ -7,6 +7,29 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.35.0] - 2026-12-08 "Kinpatsu Sakamochi" 📇
+
+### Added
+
+- **The demo shows the schedule by candidate too.** Above the schedule,
+  **By candidate** turns the rows round: one row per candidate, the
+  earliest first, a strip per interview naming who they meet, one colour
+  per person with the key of the colours; the gaps of a row are the waits
+  of the candidate. **By recruiter** is the board as it was. The page
+  remembers the choice.
+
+### Fixed
+
+- Before any schedule, the empty line of the downloads of the demo no
+  longer takes room under the board: its display beat the attribute that
+  hides it. A test now checks every part of the page that starts hidden.
+
+### Changed
+
+- The board of the demo is data first (`web/board.js`), drawn by the page
+  and checked with Node.js (`cmd/igiveyouarendezvous/testdata/board_test.js`),
+  which the Go tests run when `node` is installed.
+
 ## [0.34.0] - 2026-12-08 "Sim" ⏳
 
 ### Added

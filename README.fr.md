@@ -1293,7 +1293,10 @@ version après la date : `## [0.4.1] - 2026-11-08 "Cinderella" 👠` donne
 La [démo en ligne](https://frederickfrance.github.io/igiveyouarendezvous/) est le programme compilé en WebAssembly
 (`cmd/igiveyouarendezvous/main_js.go`) derrière une page statique (`web/`),
 qui le fait tourner dans un worker : les fichiers qu'il lit et écrit restent
-en mémoire (`demo.go`). `scripts/web.sh` la construit dans `dist/web`
+en mémoire (`demo.go`). Le tableau du planning, par recruteur ou par
+candidat, est d'abord des données (`web/board.js`), vérifiées avec Node.js
+(`cmd/igiveyouarendezvous/testdata/board_test.js`, lancé par les tests Go
+quand `node` est là). `scripts/web.sh` la construit dans `dist/web`
 (`python3 -m http.server -d dist/web` pour l'essayer), la CI lance les tests
 compilés en WebAssembly avec Node.js, et `.github/workflows/pages.yml` la
 publie sur GitHub Pages à chaque changement de `main`. Il faut une fois

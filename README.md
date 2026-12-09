@@ -1237,7 +1237,10 @@ gives `v0.4.1 Cinderella 👠` (`scripts/title.sh`).
 The [online demo](https://frederickfrance.github.io/igiveyouarendezvous/) is the program compiled to WebAssembly
 (`cmd/igiveyouarendezvous/main_js.go`) behind a static page (`web/`), which
 runs it in a worker: the files it reads and writes stay in memory
-(`demo.go`). `scripts/web.sh` builds it into `dist/web`
+(`demo.go`). The board of the schedule, by recruiter or by candidate, is
+data first (`web/board.js`), checked with Node.js
+(`cmd/igiveyouarendezvous/testdata/board_test.js`, run by the Go tests
+when `node` is there). `scripts/web.sh` builds it into `dist/web`
 (`python3 -m http.server -d dist/web` to try it), the CI runs the tests
 compiled to WebAssembly with Node.js, and `.github/workflows/pages.yml`
 publishes it on GitHub Pages whenever `main` changes. Pages must be set to
