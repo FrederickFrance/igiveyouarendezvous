@@ -7,6 +7,22 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.30.0] - 2026-12-07 "ミスター・サタン" 🥋
+
+Misutā Satan, the champion cheered for the fights that others won.
+
+### Fixed
+
+- **A move that changed nothing is no longer paid for the move that
+  replaced it.** The search gives more moves to the kinds that improve the
+  schedule most for their work. When a retiming, a wave or a cut found
+  nothing to do, the ruin and recreate that took over was counted to it,
+  work and improvement alike: a kind that nearly always fails looked as good
+  as the ruin, and was drawn ever more often. It now gets the work of its
+  attempt and nothing else, so the moves go to the kinds that work. Large
+  problems gain the most; the schedules of a seed are not the same as
+  before.
+
 ## [0.29.0] - 2026-12-07 "Hippolyte Kurtzmann" ⛓️
 
 ### Added

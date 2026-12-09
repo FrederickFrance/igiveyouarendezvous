@@ -84,7 +84,9 @@
 // only when the schedule is no worse than before. The
 // search chooses between them by itself, giving more moves
 // to the kind that has lately improved the schedule most for the work it
-// took; the work is counted, never timed, so that a seed gives the same
+// took. A retiming, a wave or a cut that changed nothing gets its work and
+// no improvement: whatever the move that took over brought is not counted
+// to it. The work is counted, never timed, so that a seed gives the same
 // schedule on every machine ([SearchOptions.Retime] sets the share of the
 // retimings by hand). With [SearchOptions.Exact], some moves take the
 // day of one recruiter that has a break and put its interviews back where
