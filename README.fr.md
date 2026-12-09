@@ -153,7 +153,11 @@ Elle part d'un planning glouton, construit en une milliseconde par ajouts
 successifs : les candidats de plus haute priorité d'abord et, à priorité
 égale, les plus urgents, puis ceux qui ont le moins de rencontres (au hasard
 entre égaux), chacun à
-la première place trouvée. Puis elle enchaîne des mouvements « détruire et
+la première place trouvée. Elle repasse une fois sur ce planning : chaque
+candidat, dans le même ordre, est retiré et remis à sa meilleure place, les
+autres ne bougeant pas, et chaque candidat laissé de côté est retenté à sa
+meilleure place ; un changement est gardé quand le planning n'est pas pire
+(sauf quand un recruteur reçoit plusieurs candidats à la fois). Puis elle enchaîne des mouvements « détruire et
 reconstruire » : elle retire quelques candidats (au hasard, ceux qui
 partagent un recruteur, ceux d'une plage horaire, ceux qui pourraient mieux
 faire…) et les replace au mieux, en essayant les regroupements et les ordres
@@ -987,9 +991,9 @@ matin et après-midi confondus. Demandez-les d'abord,
 objectives: [meetings, candidate-day-end, recruiter-span]
 ```
 
-et ils repartent à 13 h 03, 19 minutes plus tôt chacun, tandis que les
-recruteurs passent à eux tous une heure trois quarts de plus entre leur
-premier entretien et leur dernier, 21 h 15 au lieu de 19 h 30. `earliest` n'est pas
+et ils repartent à 13 h 02, 20 minutes plus tôt chacun, tandis que les
+recruteurs passent à eux tous deux heures de plus entre leur
+premier entretien et leur dernier, 21 h 30 au lieu de 19 h 30. `earliest` n'est pas
 la même demande : il compte la fin de chaque entretien, le dernier d'un
 candidat comme les autres, alors que `candidate-day-end` ne compte que le
 moment où chaque candidat a fini ; à sa place, les candidats repartent à
@@ -1005,10 +1009,10 @@ alors que les deux sont restés aussi longtemps. `candidate-stay` compte ce
 qu'ils restent, depuis leur arrivée (l'ouverture de leur demi-journée, ou
 plus tard s'ils ne sont libres que plus tard) jusqu'à la fin de leur
 dernier entretien : `[meetings, candidate-stay, recruiter-span]`. Sur
-l'exemple, où cela ne change rien, les candidats restent 2h03 en moyenne
-et les recruteurs toujours 21 h 15 à eux tous. Avec les demi-journées, la
-sortie dit quand repartent les candidats de chacune : `leave at 13:03 on
-average (morning 10:35, afternoon 15:32)`.
+l'exemple, où les deux reviennent au même, les candidats restent 2h03 en
+moyenne et les recruteurs 21 h 15 à eux tous. Avec les demi-journées, la
+sortie dit quand repartent les candidats de chacune : `leave at 13:02 on
+average (morning 10:32, afternoon 15:32)`.
 
 ## Suivre, arrêter et reprendre
 

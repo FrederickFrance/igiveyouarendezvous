@@ -66,7 +66,12 @@
 // runs (until a deadline, a number of moves or a patience) without proving
 // optimality, except for obvious bounds. It starts from a greedy schedule:
 // the highest priorities first, then the candidates with the fewest
-// requests, each at the first place found.
+// requests, each at the first place found. It goes over it once, putting
+// each candidate back at their best place, the others staying where they
+// are, and trying again the ones left out; a change is kept when the
+// schedule is no worse. The time of that pass is part of the time of the
+// search. Where a recruiter receives several candidates at once, the
+// greedy schedule is left as it is.
 //
 // There are three kinds of moves. A retiming takes a whole day, keeps who
 // meets whom and packs the interviews as tight as they go. A wave takes one

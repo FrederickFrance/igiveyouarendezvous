@@ -1358,7 +1358,7 @@ func (s *searcher) proven(score []int) []bool {
 // run searches until a stopping criterion; onBest is called with each new
 // best solution of this searcher.
 func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searcher, int)) {
-	s.greedy()
+	s.refine(ctx, s.greedy())
 
 	s.log = s.log[:0]
 	s.current = s.snapshot()
@@ -1435,8 +1435,9 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 // greedy completes the schedule with additions only: the highest
 // priorities first and, within a priority, the candidates with the fewest
 // requests, the cheapest to complete, each at the first place found (which
-// leaves the rest of the day in one piece). Ties are broken at random.
-func (s *searcher) greedy() {
+// leaves the rest of the day in one piece). Ties are broken at random. It
+// returns the candidates it was to place, in its order, placed or not.
+func (s *searcher) greedy() []int {
 	if !s.gathered {
 		s.gathered = true
 		s.gather()
@@ -1466,6 +1467,81 @@ func (s *searcher) greedy() {
 			if !s.fair() {
 				s.set(c, nil) // the one placement that broke the rule
 			}
+		}
+	}
+
+	return order
+}
+
+// refine goes over the schedule the greedy has just made, before the search
+// starts from it: the first place found, good for a quick start, is seldom
+// the best. Each candidate the greedy placed, in its order, is taken out and
+// put back at their best place, the others staying where they are; then
+// each candidate it left out is tried again at their best place, which
+// tries every order of their interviews where the greedy took the first one
+// that fit, and may now find room. A change is kept when the rules over
+// several candidates hold and the score is no worse. Only the candidates of
+// order move: a schedule given to resume from stays as it is. The pass
+// stops when ctx is done, its time being part of the time of the search.
+//
+// It is not made where a recruiter receives several candidates at once:
+// there, one candidate at a time, it led the search away from the best
+// schedule of small problems that the search alone finds every time.
+func (s *searcher) refine(ctx context.Context, order []int) {
+	for h := range s.in.p.Recruiters {
+		if s.in.p.sits(h) {
+			return
+		}
+	}
+
+	for _, c := range order {
+		if ctx.Err() != nil {
+			return
+		}
+
+		old := s.plans[c]
+		if len(old) == 0 {
+			continue
+		}
+
+		before := s.score()
+
+		s.set(c, nil)
+
+		plan := s.bestPlacement(c)
+		if plan == nil { // no place within the limit of nodes, or none better than none: theirs stands
+			s.set(c, old)
+
+			continue
+		}
+
+		s.set(c, plan)
+
+		if !s.fair() || compare(s.score(), before) > 0 {
+			s.set(c, old)
+		}
+	}
+
+	for _, c := range order {
+		if ctx.Err() != nil {
+			return
+		}
+
+		if len(s.plans[c]) > 0 {
+			continue
+		}
+
+		before := s.score()
+
+		plan := s.bestPlacement(c)
+		if plan == nil {
+			continue
+		}
+
+		s.set(c, plan)
+
+		if !s.fair() || compare(s.score(), before) > 0 {
+			s.set(c, nil)
 		}
 	}
 }

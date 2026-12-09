@@ -7,6 +7,25 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.38.0] - 2026-12-09 "Molly Jensen" 🏺
+
+### Changed
+
+- **The search goes over the greedy schedule once before its moves.**
+  Each candidate the greedy placed, in its order, is taken out and put back
+  at their best place, the others staying where they are; then each
+  candidate it left out is tried again at their best place, which tries
+  every order of their interviews where the greedy took the first one that
+  fit, and may now find room. A change is kept when the schedule is no
+  worse, so the moves start from a schedule at least as good, and often
+  better: the first place found is seldom the best. The time of the pass is
+  part of the time of the search. A schedule given to resume from stays as
+  it is, and where a recruiter receives several candidates at once the
+  greedy schedule is left as it was.
+- With the same seed and number of moves, a search no longer gives the
+  schedule of 0.37.0. On `example/session.yaml`, the candidates leave at
+  13:02 on average instead of 13:03 (README, "An order for your case").
+
 ## [0.37.0] - 2026-12-08 "Guillaume Tell" 🍎
 
 ### Fixed

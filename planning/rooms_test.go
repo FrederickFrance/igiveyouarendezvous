@@ -51,12 +51,14 @@ func atOnce(s *planning.Schedule) int {
 	return most
 }
 
-// Six candidates with six recruiters of their own would all be met at nine
-// o'clock, which takes six rooms. With two, the search spreads them.
+// Six candidates with six recruiters of their own, all asked to leave as
+// early as they can, would all be met at nine o'clock, which takes six
+// rooms. With two, the search spreads them.
 func TestRoomsCapWhatIsHeldAtOnce(t *testing.T) {
 	t.Parallel()
 
 	p, o := hall(t, 6, 0)
+	o.Objectives = []planning.Objective{planning.MaxMeetings, planning.MinCandidateDayEnds}
 	require.NoError(t, p.Validate(o))
 
 	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 10_000})
@@ -65,6 +67,7 @@ func TestRoomsCapWhatIsHeldAtOnce(t *testing.T) {
 	require.Equal(t, 6, atOnce(s), "without a cap they are all held at once")
 
 	p, o = hall(t, 6, 2)
+	o.Objectives = []planning.Objective{planning.MaxMeetings, planning.MinCandidateDayEnds}
 	require.NoError(t, p.Validate(o))
 
 	s, err = planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 10_000})
@@ -121,6 +124,7 @@ func TestCheckRefusesTooManyAtOnce(t *testing.T) {
 	t.Parallel()
 
 	p, o := hall(t, 3, 3)
+	o.Objectives = []planning.Objective{planning.MaxMeetings, planning.MinCandidateDayEnds} // all three at nine
 	require.NoError(t, p.Validate(o))
 
 	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 10_000})
