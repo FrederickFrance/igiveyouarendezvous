@@ -73,11 +73,9 @@ func scoreUnit(obj planning.Objective) string {
 
 // scoreDirection tells which way is better for an objective.
 func scoreDirection(obj planning.Objective) string {
-	switch obj {
-	case planning.MaxCompleteCandidates, planning.MaxMeetings, planning.MaxPriorities, planning.MaxUrgency,
-		planning.MaxGuestTime:
+	if obj.Maximised() {
 		return "max"
-	default:
-		return "min"
 	}
+
+	return "min"
 }

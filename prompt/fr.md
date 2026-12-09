@@ -77,6 +77,17 @@ a des valeurs par défaut) :
   un jury : les membres qu'un candidat doit voir, il les voit en un seul
   entretien. Un recruteur appartient à un jury au plus, et alors à aucun
   groupe commun.
+- `teams` : des recruteurs rencontrés comme un seul, en nommant l'équipe dans
+  `meet`, avec ceux d'entre eux qui peuvent venir : `teams: {Recrutement:
+  {members: [Mia, Noah, Olga], required: [Mia]}}` et `meet: [Recrutement]`.
+  `required` liste les membres dont l'équipe ne peut pas se passer ; omis,
+  tous ; `required: []`, n'importe lequel. Les autres viennent quand ils sont
+  libres et que rien de ce qui passe avant `team-members` dans les objectifs
+  n'y perd : mets `team-members` juste après `meetings` quand je veux
+  l'équipe au complet aussi souvent que possible. Une équipe avec des
+  capacités reçoit plusieurs candidats à la fois, autant que tous ses
+  membres présents peuvent en recevoir. Une équipe n'est jamais optionnelle,
+  jamais l'alternative d'un choix et n'a pas de salle à elle.
 - `recruiters.<nom>.capacity` : le nombre de candidats que ce recruteur
   reçoit à la fois, en une même séance, comme un exercice collectif ou une
   présentation (`capacity: 4`). Ceux d'une séance arrivent et repartent
@@ -84,7 +95,8 @@ a des valeurs par défaut) :
   comme le poste : donne un track quand les groupes ne doivent pas être
   mélangés. Un tel recruteur n'est dans aucun groupe commun, aucun jury ni
   aucune réunion `together`, et une rencontre avec lui n'est jamais
-  optionnelle ni l'alternative d'un choix.
+  optionnelle ni l'alternative d'un choix, mais il peut être dans une
+  équipe.
 - `rooms` : le nombre maximal d'entretiens en même temps, quels qu'en soient
   les participants : les salles, les tables ou les stands dont on dispose.
   Rien d'autre ne le borne, donc donne-le pour un hall ou un salon
@@ -231,8 +243,9 @@ Comment l'écrire :
 4. Une clé par ligne (style bloc). Des accolades seulement pour `meet` ; des
    listes courtes entre crochets, c'est bien. Jamais plusieurs plages
    horaires entre accolades.
-5. Chaque nom de `meet`, `joint-groups` et `panels` figure aussi sous
-   `recruiters` ; un recruteur sans réglage s'écrit `Nom:` seul.
+5. Chaque nom de `meet`, `joint-groups`, `panels` et des membres de `teams`
+   figure aussi sous `recruiters`, sauf les noms des jurys et des équipes
+   rencontrés par leur nom ; un recruteur sans réglage s'écrit `Nom:` seul.
 6. N'invente aucune règle : ce que je ne dis pas garde sa valeur par défaut.
    S'il manque une information nécessaire (la période, les horaires, qui
    rencontre qui), demande-la-moi avant d'écrire le fichier.

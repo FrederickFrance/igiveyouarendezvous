@@ -133,6 +133,9 @@ Jeder Punkt ist in der englischen Dokumentation beschrieben:
 - **Mehrere Bewerber auf einmal empfangen:** Ein Recruiter mit `capacity`
   hält Gruppentermine, etwa eine Gruppenübung
   ([Beispiel](example/sitting.yaml)).
+- **Ein Team:** Recruiter, die man als eines trifft, mit denen, die gerade
+  frei sind; wer unverzichtbar ist, ist immer dabei (`teams`,
+  [Beispiel](example/team.yaml)).
 - **Einer von mehreren Recruitern:** Der Bewerber trifft einen aus einer
   Auswahl, wer gerade passt ([Beispiel](example/assessors.yaml)).
 - **Ein Tag in Halbtagen:** Die Bewerber kommen für einen Vormittag oder

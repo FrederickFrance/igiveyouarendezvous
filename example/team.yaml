@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../schema/problem.schema.json
+#
+# A hiring team receives the candidates for a developer job, two at a time.
+# Inès, who leads it, is at every interview; Jules and Kenza come when they
+# are free, with questions of their own. Jules has room for two candidates
+# at once, Inès and Kenza for three: a sitting with Jules holds two. Each
+# candidate then meets Léon, who runs a short coding exercise, alone.
+#
+# The members who are not required are counted by team-members. Last, as
+# it is by default, it brings them only where nothing else is the worse for
+# it; here it comes right after the meetings, before the time of the
+# recruiters: the team comes as a whole whenever it can.
+
+from: 2026-12-10
+to: 2026-12-10
+day: 09:00-13:00
+duration: 45m
+max-gap: 2h                      # a candidate may wait for the exercise
+objectives: [priorities, meetings, team-members, recruiters, recruiter-span]
+
+teams:
+  Hiring team: {members: [Inès (lead), Jules, Kenza], required: [Inès (lead)]}
+
+recruiters:
+  Inès (lead): {capacity: 3}
+  Jules: {capacity: 2, availability: 09:00-11:15}
+  Kenza: {capacity: 3, availability: 10:30-13:00}
+  Léon (coding exercise): {duration: 30m}
+
+candidates:                      # the team first, then the exercise
+  Agathe: {track: developer, meet: {Hiring team: 1, Léon (coding exercise): 2}}
+  Basile: {track: developer, meet: {Hiring team: 1, Léon (coding exercise): 2}}
+  Capucine: {track: developer, meet: {Hiring team: 1, Léon (coding exercise): 2}}
+  Désiré: {track: developer, meet: {Hiring team: 1, Léon (coding exercise): 2}}
+  Elvire: {track: developer, meet: {Hiring team: 1, Léon (coding exercise): 2}}
+  Firmin: {track: developer, meet: {Hiring team: 1, Léon (coding exercise): 2}}

@@ -96,7 +96,8 @@ func randomCrossing(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 		// each at a place of their own (see Request.Place).
 		placed := map[int]int{} // candidate: the meeting of their choice with places
 
-		for r, req := range p.Requests {
+		for r := range p.Requests {
+			req := &p.Requests[r]
 			if req.Choice == 0 || rnd.IntN(2) == 0 {
 				continue
 			}
@@ -118,14 +119,16 @@ func randomCrossing(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 	// interviews with everybody, and without a panel, whose members a
 	// candidate meets with one rank.
 	if rnd.IntN(3) == 0 && len(p.Panels) == 0 {
-		for r, req := range p.Requests {
+		for r := range p.Requests {
+			req := &p.Requests[r]
 			if !p.Candidates[req.Candidate].Together && req.Meeting == 0 {
 				p.Requests[r].Rank = rnd.IntN(3)
 			}
 		}
 
 		// The alternatives of a choice share their rank.
-		for r, req := range p.Requests {
+		for r := range p.Requests {
+			req := &p.Requests[r]
 			if q := slices.IndexFunc(p.Requests, func(q planning.Request) bool {
 				return req.Choice > 0 && q.Candidate == req.Candidate && q.Choice == req.Choice && q.Meeting == req.Meeting
 			}); q >= 0 {

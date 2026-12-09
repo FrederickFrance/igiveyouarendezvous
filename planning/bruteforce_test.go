@@ -159,7 +159,7 @@ func randomProblem(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 	}
 
 	// Start with an objective that schedules something, then any order.
-	all := planning.AllObjectives()
+	all := withoutTeams(planning.AllObjectives())
 	rnd.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
 
 	for i, obj := range all {
@@ -354,13 +354,15 @@ func requiredServed(p *planning.Problem, held []bool) bool {
 
 	made := map[choice]bool{}
 
-	for r, req := range p.Requests {
+	for r := range p.Requests {
+		req := &p.Requests[r]
 		if req.Choice > 0 && held[r] {
 			made[choice{req.Candidate, req.Meeting, req.Choice}] = true
 		}
 	}
 
-	for r, req := range p.Requests {
+	for r := range p.Requests {
+		req := &p.Requests[r]
 		if !p.Candidates[req.Candidate].Required || req.Optional || held[r] {
 			continue
 		}
@@ -413,9 +415,7 @@ func better(scores []planning.Score, best []int) bool {
 
 	for i, sc := range scores {
 		a, b := sc.Value, best[i]
-		if sc.Objective == planning.MaxPriorities || sc.Objective == planning.MaxUrgency ||
-			sc.Objective == planning.MaxCompleteCandidates || sc.Objective == planning.MaxMeetings ||
-			sc.Objective == planning.MaxGuestTime {
+		if sc.Objective.Maximised() {
 			a, b = -a, -b
 		}
 

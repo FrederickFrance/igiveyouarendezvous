@@ -64,6 +64,7 @@ hours:
 | One day, each candidate meets one or two recruiters | A day of interviews |
 | A week, availabilities by date, priorities | A week of interviews |
 | A jury: its members interview together | A selection panel |
+| A team: one member always, the others when they are free | A hiring team, two candidates at a time |
 | Recordings with guests who are hard to gather | Recordings of a show |
 | Each candidate meets one or another of several recruiters | One assessor among three |
 | Defences, each before one of the juries of the week | Defences before one of three juries |

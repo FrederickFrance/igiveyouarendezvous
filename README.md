@@ -24,7 +24,8 @@ Each candidate must meet some recruiters. The rules:
 
 - a recruiter meets one candidate at a time, or several in one **sitting**
   when they have a `capacity`; a candidate may meet several recruiters in
-  one joint interview when they belong to a same **joint group**;
+  one joint interview when they belong to a same **joint group**, or a
+  **team** as one, with whoever among its members can come;
 - a candidate meets **all their recruiters in the period** planned (a day, a
   week…), or none of them;
 - between two interviews of a candidate, a **minimum and a maximum gap**:
@@ -283,6 +284,9 @@ candidates:
 | `max-gap` | `0` | the most time between two interviews of a candidate: a duration, calendar days (`1d`: the next day at the latest) or `unlimited`; `0` and `0`: back to back |
 | `joint-groups` | none | groups of recruiters who may interview together (see below) |
 | `panels` | none | groups of recruiters who always interview together, such as a jury, or juries by name with when they sit and where (see below) |
+| `teams` | none | recruiters met as one, by naming the team in `meet`, with whoever among them can come (see below) |
+| `teams.<name>.members` | mandatory | the members of the team |
+| `teams.<name>.required` | all the members | those the team cannot do without; `[]`: any one of them is enough |
 | `max-joint-size` | `0` | most recruiters in a joint interview (`0`: no limit) |
 | `rooms` | `0` | most interviews at the same time, whoever attends them: the rooms, tables or booths there are (`0`: no limit) |
 | `break-spread` | none | how far the recruiters' numbers of breaks may differ, among those with at least two interviews (`2`: nobody waits more than two times more often than anybody else); none: no limit |
@@ -474,6 +478,37 @@ candidate meets on their own account and who sits on the panel chosen, a
 supervisor on the jury, is there once. A panel with a room and met alone
 asks for the candidate to have that place instead. Full example:
 [defences before one of three juries](example/defences.yaml).
+
+**Teams.** A team is recruiters met as one, whoever among them can come:
+the candidate names the team in `meet`, and meets in one interview the
+members the team cannot do without (`required`, all of them when the key is
+left out) and the others who are free then: a hiring team where the manager
+must be there and the others come with their own questions. With
+`required: []`, any one member is enough.
+
+```yaml
+teams:
+  Hiring: {members: [Mia, Noah, Olga], required: [Mia]}
+recruiters:
+  Mia: {capacity: 3}
+  Noah: {capacity: 2}
+  Olga: {capacity: 3}
+candidates:
+  Anselme: {meet: [Hiring, Farah]}
+```
+
+A team counts as one meeting in `meetings`, whoever comes, and
+`team-members` counts the members present. It comes last by default when a
+candidate meets a team: a member who is not required then comes only where
+nothing that comes before is the worse for it, such as a recruiter who
+would otherwise not come in that day. Put it earlier to bring them along
+at that price. A team whose members have a `capacity` receives several
+candidates at once, as many as all its members present can receive: with
+Noah, who has room for two, a sitting holds two at most; Mia and Olga alone
+hold three. Only the same members of the same team sit together, and a
+member keeps their other meetings and may be in several teams. A team takes
+no `optional`, choice or place of its own. Full example: [a hiring team, two
+candidates at a time](example/team.yaml).
 
 When candidates choose among several panels and each brings people of their
 own (a supervisor, a referee), have `recruiter-places` among the
@@ -815,6 +850,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `complete-candidates` | maximise the candidates who meet all their recruiters, whatever their priority |
 | `guest-time` | maximise the time the guests (`optional: true`) spend in the interviews they come to: a guest with you for a long visit counts more than one who looks in on a short one |
 | `meetings` | maximise the meetings held |
+| `team-members` | maximise the members of the teams present at the meetings with them; last by default when a candidate meets a team (see `teams`) |
 | `recruiters` | minimise the recruiters who have at least one interview, day by day: a recruiter who comes on two days counts two |
 | `recruiter-half-days` | minimise the half-days (morning, afternoon) in which recruiters have an interview, summed over the recruiters and the days |
 | `recruiter-places` | minimise the places where recruiters have an interview, day by day: the rooms a member of several juries goes to; without places, the days they come |

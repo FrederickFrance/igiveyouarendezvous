@@ -880,3 +880,23 @@ func TestCutFrom(t *testing.T) {
 	err = run(t.Context(), []string{"-iterations", "50", "-cut-from", "1", simple}, nil, &bytes.Buffer{}, &bytes.Buffer{})
 	require.ErrorContains(t, err, "for a cut")
 }
+
+// A hiring team receives the candidates two at a time: Jules, who has room
+// for two, and Kenza when she comes in; everybody is planned, and the
+// members who could not come are said apart.
+func TestRunAHiringTeam(t *testing.T) {
+	t.Parallel()
+
+	var out bytes.Buffer
+	require.NoError(t, run(t.Context(), []string{"-patience", "500ms", filepath.Join("..", "..", "example", "team.yaml")}, nil, &out, &out))
+
+	for _, line := range []string{
+		"2. meetings         12/12   proven optimal",
+		"3. team-members     14/18",
+		"Inès (lead) + Jules + Kenza",
+		"All meetings are planned.",
+		"Team members who are not there: ",
+	} {
+		require.Contains(t, out.String(), line)
+	}
+}

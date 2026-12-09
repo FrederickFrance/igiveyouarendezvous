@@ -139,7 +139,8 @@ func returnsOf(p *Problem, s *Schedule, continuous bool) int {
 
 		inviting, guest := map[int]bool{}, p.Recruiters[g].Continuous
 
-		for _, r := range p.Requests {
+		for i := range p.Requests {
+			r := &p.Requests[i]
 			if r.Recruiter == g {
 				inviting[r.Candidate] = true
 				guest = guest || r.Optional
@@ -264,7 +265,8 @@ func randomOuting(rnd *rand.Rand) (*Problem, Options) {
 		if rnd.IntN(3) == 0 {
 			var pair []int
 
-			for r, req := range p.Requests {
+			for r := range p.Requests {
+				req := &p.Requests[r]
 				if req.Candidate == c && req.Rank == 0 && (len(pair) == 0 || p.Requests[pair[0]].Meeting == req.Meeting) {
 					pair = append(pair, r)
 				}

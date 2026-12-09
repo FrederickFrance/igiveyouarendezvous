@@ -68,7 +68,8 @@ func TestDayEndWithOrderedMeetings(t *testing.T) {
 
 // firstRequestOf returns the index of the first request of candidate c.
 func firstRequestOf(p *planning.Problem, c int) int {
-	for r, req := range p.Requests {
+	for r := range p.Requests {
+		req := &p.Requests[r]
 		if req.Candidate == c {
 			return r
 		}

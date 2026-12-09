@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../schema/problem.schema.json
+#
+# Une équipe de recrutement reçoit les candidats à un poste de développeur,
+# deux par deux. Inès, qui la dirige, est à chaque entretien ; Jules et
+# Kenza viennent quand ils sont libres, avec leurs propres questions. Jules a
+# de la place pour deux candidats à la fois, Inès et Kenza pour trois : une
+# séance avec Jules en tient deux. Chaque candidat rencontre ensuite Léon,
+# seul, pour un court exercice de code.
+#
+# Les membres qui ne sont pas obligatoires sont comptés par team-members.
+# En dernier, comme par défaut, il ne les fait venir que là où rien d'autre
+# n'y perd ; ici il vient juste après les rencontres, avant le temps des
+# recruteurs : l'équipe vient au complet dès qu'elle le peut.
+
+from: 2026-12-10
+to: 2026-12-10
+day: 09:00-13:00
+duration: 45m
+max-gap: 2h                      # un candidat peut attendre l'exercice
+objectives: [priorities, meetings, team-members, recruiters, recruiter-span]
+
+teams:
+  Équipe de recrutement: {members: [Inès (responsable), Jules, Kenza], required: [Inès (responsable)]}
+
+recruiters:
+  Inès (responsable): {capacity: 3}
+  Jules: {capacity: 2, availability: 09:00-11:15}
+  Kenza: {capacity: 3, availability: 10:30-13:00}
+  Léon (exercice de code): {duration: 30m}
+
+candidates:                      # l'équipe d'abord, puis l'exercice
+  Agathe: {track: développeur, meet: {Équipe de recrutement: 1, Léon (exercice de code): 2}}
+  Basile: {track: développeur, meet: {Équipe de recrutement: 1, Léon (exercice de code): 2}}
+  Capucine: {track: développeur, meet: {Équipe de recrutement: 1, Léon (exercice de code): 2}}
+  Désiré: {track: développeur, meet: {Équipe de recrutement: 1, Léon (exercice de code): 2}}
+  Elvire: {track: développeur, meet: {Équipe de recrutement: 1, Léon (exercice de code): 2}}
+  Firmin: {track: développeur, meet: {Équipe de recrutement: 1, Léon (exercice de code): 2}}

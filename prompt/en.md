@@ -74,13 +74,23 @@ has defaults):
 - `panels`: lists of recruiters who ALWAYS interview together, such as a
   jury: the members a candidate must meet, they meet in one interview. A
   recruiter belongs to one panel at most, and then to no joint group.
+- `teams`: recruiters met as one, by naming the team in `meet`, with
+  whoever among them can come: `teams: {Hiring: {members: [Mia, Noah,
+  Olga], required: [Mia]}}` and `meet: [Hiring]`. `required` lists the
+  members the team cannot do without; left out, all of them; `required: []`,
+  any one of them. The others come when they are free and nothing before
+  `team-members` among the objectives is the worse for it: put
+  `team-members` right after `meetings` when I want the whole team as often
+  as possible. A team with capacities receives several candidates at once,
+  as many as all its members present can receive. A team is never optional,
+  never one of a choice and has no place of its own.
 - `recruiters.<name>.capacity`: how many candidates this recruiter receives
   at once, in one sitting, such as a group exercise or a presentation
   (`capacity: 4`). Those of a sitting come and leave together and share
   `candidates.<name>.track`, what they come for, such as the job: give a
   track when the groups must not be mixed. Such a recruiter is in no joint
   group, no panel and no `together` meeting, and a meeting with them is
-  never optional nor one of a choice.
+  never optional nor one of a choice, but they may be in a team.
 - `rooms`: the most interviews at the same time, whoever attends them: the
   rooms, tables or booths there are. Nothing else bounds it, so give it for
   a hall or a fair ("four tables", `rooms: 4`) and leave it out when
@@ -215,8 +225,9 @@ How to write it:
    next such date and say so.
 4. One key per line (block style). Braces only for `meet`; short lists in
    brackets are fine. Never several time spans inside braces.
-5. Every name in `meet`, `joint-groups` and `panels` is also under
-   `recruiters`; a recruiter without settings is written `Name:` alone.
+5. Every name in `meet`, `joint-groups`, `panels` and the members of
+   `teams` is also under `recruiters`, but for the names of the panels and
+   teams met by name; a recruiter without settings is written `Name:` alone.
 6. Invent no rule: what I do not say keeps its default. If something needed
    is missing (the period, the hours, who meets whom), ask me before writing
    the file.

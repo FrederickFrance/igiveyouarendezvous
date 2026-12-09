@@ -48,7 +48,7 @@ func (d Doubt) String() string {
 
 // Doubts returns what looks like a mistake in the problem without being
 // one, in a stable order: the journeys first, then the availabilities, then
-// the people, then the guests, then the gaps the grid does not hold. It returns nothing for a problem that does
+// the people, then the guests, then the teams, then the gaps the grid does not hold. It returns nothing for a problem that does
 // not hold together — that is what [Problem.Validate] is for, and it comes
 // first.
 //
@@ -56,7 +56,7 @@ func (d Doubt) String() string {
 // that shortens a window, two interviews that could be held jointly. A
 // checker that cries wolf is a checker nobody reads.
 func (p *Problem) Doubts(opts Options) []Doubt {
-	o, err := opts.withDefaults()
+	o, err := p.withDefaults(opts)
 	if err != nil {
 		return nil
 	}
@@ -67,6 +67,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.precedenceDoubts(o)...)
 	out = append(out, p.peopleDoubts()...)
 	out = append(out, p.guestDoubts(o)...)
+	out = append(out, p.teamDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
 
 	return out
@@ -134,8 +135,8 @@ func (p *Problem) guestDoubts(o Options) []Doubt {
 
 	first, n := -1, 0
 
-	for r, req := range p.Requests {
-		if req.Optional {
+	for r := range p.Requests {
+		if p.guest(r) {
 			n++
 
 			if first < 0 {
@@ -156,6 +157,31 @@ func (p *Problem) guestDoubts(o Options) []Doubt {
 			plural(n, "optional meeting"), candidateOf(p, first), recruiterOf(p, first),
 			MaxMeetings.String(), MaxGuestTime.String()),
 	}}
+}
+
+// teamDoubts reports the members of the teams nothing brings along: a
+// member the team can do without costs their time like anybody, and only
+// MaxTeamMembers counts them (see Request.Team). Without it among the
+// objectives, the teams come with the members they need and nobody else.
+func (p *Problem) teamDoubts(o Options) []Doubt {
+	if slices.Contains(o.Objectives, MaxTeamMembers) {
+		return nil
+	}
+
+	for r := range p.Requests {
+		req := &p.Requests[r]
+		if req.Team > 0 && req.Optional {
+			return []Doubt{{
+				About: "objectives",
+				Text: fmt.Sprintf("the teams have members they can do without (the first: %s with %s) and nothing to "+
+					"bring them along: only %q counts them — add it to the objectives, or the teams come with the "+
+					"members they need and nobody else",
+					candidateOf(p, r), recruiterOf(p, r), MaxTeamMembers.String()),
+			}}
+		}
+	}
+
+	return nil
 }
 
 // Validate checks the problem and the options without planning anything: it
@@ -468,17 +494,20 @@ func (p *Problem) interviews(c int, o Options) []time.Duration {
 	// be served with it cannot be served at all.
 	unit, _ := p.units()
 	shortest := map[int]int{}
+	one, spare := p.anyOne(), p.spares()
 
-	for r, req := range p.Requests {
-		if req.Candidate == c && req.Choice > 0 {
+	for r := range p.Requests {
+		req := &p.Requests[r]
+		if req.Candidate == c && (req.Choice > 0 || one[r]) { // a team met by any one of its members, too
 			if q, ok := shortest[unit[r]]; !ok || p.requestDuration(r, o) < p.requestDuration(q, o) {
 				shortest[unit[r]] = r
 			}
 		}
 	}
 
-	for r, req := range p.Requests {
-		if req.Candidate != c || req.Optional || req.Choice > 0 && shortest[unit[r]] != r {
+	for r := range p.Requests {
+		req := &p.Requests[r]
+		if req.Candidate != c || spare[r] || (req.Choice > 0 || one[r]) && shortest[unit[r]] != r {
 			continue
 		}
 

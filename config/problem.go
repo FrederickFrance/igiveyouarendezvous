@@ -22,6 +22,8 @@
 //	  - [recruiter 4, recruiter 5]
 //	                          # or juries by name, met by name in meet (see Panels):
 //	                          #   jury 1: {members: [recruiter 4, recruiter 5], availability: 14:00-17:00, place: room A}
+//	teams:                    # recruiters met as one, by name in meet, with whoever can come (see Team)
+//	  team 1: {members: [recruiter 1, recruiter 2, recruiter 3], required: [recruiter 1]}
 //	max-joint-size: 0         # maximum recruiters in a joint interview (0: no limit)
 //	rooms: 0                  # interviews that can be held at once (0: no limit)
 //	break-spread:             # how far the recruiters' break counts may differ (none: no limit)
@@ -99,8 +101,11 @@ type File struct {
 	RecruiterMinGap Duration   `yaml:"recruiter-min-gap"`
 	JointGroups     [][]string `yaml:"joint-groups"`
 	Panels          Panels     `yaml:"panels"`
-	MaxJointSize    int        `yaml:"max-joint-size"`
-	Rooms           int        `yaml:"rooms"`
+	// Teams are recruiters met as one, by naming the team in a
+	// candidate's meet, with the members the search brings along.
+	Teams        Named[Team] `yaml:"teams"`
+	MaxJointSize int         `yaml:"max-joint-size"`
+	Rooms        int         `yaml:"rooms"`
 	// Precedences order candidates against each other, as pairs of their
 	// names: [a, b] asks for a to be over before b begins.
 	Precedences [][]string       `yaml:"precedences"`
@@ -268,6 +273,7 @@ var problemKeys = shape{
 	"$schema": nil, "from": nil, "to": nil, "not-before": nil, "weekdays": nil, "closed": nil,
 	"day": nil, "breaks": nil, "duration": nil, "step": nil, "min-gap": nil, "max-gap": nil,
 	"recruiter-min-gap": nil, "joint-groups": nil, "panels": nil, "max-joint-size": nil, "objectives": nil,
+	"teams": {"*": {"members": nil, "required": nil}},
 	"rooms": nil, "break-spread": nil, "precedences": nil,
 	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil, "capacity": nil}},
 	"candidates": {"*": {"meet": nil, "meetings": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "required": nil}},
@@ -534,6 +540,13 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		return nil, o, err
 	}
 
+	teams, all, err := crews(f.Teams, recruiters, juries)
+	if err != nil {
+		return nil, o, err
+	}
+
+	p.Teams = all
+
 	for c, e := range f.Candidates {
 		spans, set, err := on(e.Value.Availability, dates)
 		if err != nil {
@@ -555,40 +568,13 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		candidates[e.Name] = c
 		p.Candidates = append(p.Candidates, cand)
 
-		met := map[int]bool{}
-		choices := map[string]int{} // the number of each choice, from 1
+		var number int // the meetings made, a team being one
 
-		for _, m := range e.Value.Meet {
-			if jury, ok := juries[NormalizeName(m.Recruiter)]; ok {
-				req, err := jury.request(c, m, choices)
-				if err != nil {
-					return nil, o, fmt.Errorf("line %d: candidate %s: %w", e.Line, e.Name, err)
-				}
-
-				p.Requests = append(p.Requests, req)
-
-				continue
-			}
-
-			h, ok := recruiters[NormalizeName(m.Recruiter)]
-
-			switch {
-			case !ok:
-				return nil, o, fmt.Errorf("line %d: candidate %s: %q is not a recruiter of the file", e.Line, e.Name, m.Recruiter)
-			case met[h]:
-				return nil, o, fmt.Errorf("line %d: candidate %s: %s is given twice", e.Line, e.Name, p.Recruiters[h].Name)
-			}
-
-			met[h] = true
-			req := planning.Request{
-				Candidate: c, Recruiter: h, Rank: m.Rank, Duration: m.Duration, Optional: m.Optional, Place: m.Place,
-			}
-
-			req.Choice = choiceNumber(choices, m.Choice)
-			p.Requests = append(p.Requests, req)
+		if p.Requests, number, err = meets(p, c, e, recruiters, juries, teams); err != nil {
+			return nil, o, err
 		}
 
-		if p.Requests, err = meetings(p.Requests, c, e, recruiters, o.Duration); err != nil {
+		if p.Requests, err = meetings(p.Requests, c, e, recruiters, o.Duration, number); err != nil {
 			return nil, o, err
 		}
 	}
@@ -692,12 +678,69 @@ func (f *File) WithoutAvailability() []string {
 	return without
 }
 
-// meetings adds the meetings of candidate c (entry e) to requests: each
-// lasts its own duration, or else the candidate's, or else the default of
-// the file, never a recruiter's, since they are several at once.
-func meetings(requests []planning.Request, c int, e Entry[Candidate], recruiters map[string]int, duration time.Duration) ([]planning.Request, error) {
+// meets adds the requests of meet of candidate c (entry e) to those of p and
+// returns them, with the number of meetings it made: the teams, met as one,
+// numbered from 1 (see crew.requests); the panels by name; and the
+// recruiters, each once.
+func meets(p *planning.Problem, c int, e Entry[Candidate], recruiters map[string]int, juries map[string]jury,
+	teams map[string]crew,
+) ([]planning.Request, int, error) {
+	requests := p.Requests
+	met := map[int]bool{}
+	choices := map[string]int{} // the number of each choice, from 1
 	number := 0
 
+	for _, m := range e.Value.Meet {
+		if k, ok := teams[NormalizeName(m.Recruiter)]; ok {
+			number++
+
+			reqs, err := k.requests(c, number, m)
+			if err != nil {
+				return nil, 0, fmt.Errorf("line %d: candidate %s: %w", e.Line, e.Name, err)
+			}
+
+			requests = append(requests, reqs...)
+
+			continue
+		}
+
+		if jury, ok := juries[NormalizeName(m.Recruiter)]; ok {
+			req, err := jury.request(c, m, choices)
+			if err != nil {
+				return nil, 0, fmt.Errorf("line %d: candidate %s: %w", e.Line, e.Name, err)
+			}
+
+			requests = append(requests, req)
+
+			continue
+		}
+
+		h, ok := recruiters[NormalizeName(m.Recruiter)]
+
+		switch {
+		case !ok:
+			return nil, 0, fmt.Errorf("line %d: candidate %s: %q is not a recruiter of the file", e.Line, e.Name, m.Recruiter)
+		case met[h]:
+			return nil, 0, fmt.Errorf("line %d: candidate %s: %s is given twice", e.Line, e.Name, p.Recruiters[h].Name)
+		}
+
+		met[h] = true
+		req := planning.Request{
+			Candidate: c, Recruiter: h, Rank: m.Rank, Duration: m.Duration, Optional: m.Optional, Place: m.Place,
+		}
+
+		req.Choice = choiceNumber(choices, m.Choice)
+		requests = append(requests, req)
+	}
+
+	return requests, number, nil
+}
+
+// meetings adds the meetings of candidate c (entry e) to requests, numbered
+// after number, those already made (the teams of meet): each lasts its own
+// duration, or else the candidate's, or else the default of the file,
+// never a recruiter's, since they are several at once.
+func meetings(requests []planning.Request, c int, e Entry[Candidate], recruiters map[string]int, duration time.Duration, number int) ([]planning.Request, error) {
 	for _, m := range e.Value.Meetings {
 		length := cmp.Or(m.Duration, time.Duration(e.Value.Duration), duration, planning.DefaultDuration)
 
@@ -829,11 +872,15 @@ func (f *File) Next(p *planning.Problem, s *planning.Schedule) (*File, error) {
 	// it only matters for a candidate who needs nothing, made of optional
 	// meetings, and got some of them.
 	left := map[string]bool{}
-	for _, req := range s.Remaining(p).Requests {
+	rest := s.Remaining(p).Requests
+
+	for i := range rest {
+		req := &rest[i]
 		left[p.Candidates[req.Candidate].Name] = true
 	}
 
-	for r, req := range p.Requests {
+	for r := range p.Requests {
+		req := &p.Requests[r]
 		if !slices.Contains(s.Unscheduled, r) {
 			delete(left, p.Candidates[req.Candidate].Name)
 		}

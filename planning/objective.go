@@ -170,6 +170,13 @@ const (
 	// the morning, for candidates who arrive when they can and leave when
 	// they are through.
 	MinCandidateStays
+	// MaxTeamMembers maximises the members of the teams present at the
+	// meetings with them (see Request.Team), summed over the meetings: the
+	// more of a team a candidate meets, the better, as long as nothing
+	// that comes before is the worse for it. It counts heads, not minutes,
+	// so that splitting a meeting in two gains nothing; and it goes last in
+	// the default order when some candidates meet a team.
+	MaxTeamMembers
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -196,19 +203,22 @@ var objectiveNames = map[Objective][2]string{
 	MinRecruiterPlaces:     {"recruiter-places", "minimise the places where recruiters have an interview, day by day"},
 	MinRecruiterVisits:     {"recruiter-visits", "minimise the times recruiters come in: each run of consecutive interviews, day by day"},
 	MinPanelSpread:         {"panel-spread", "minimise the difference between the jury that holds the most interviews and the one that holds the least"},
+	MaxTeamMembers:         {"team-members", "maximise the members of the teams present at the meetings with them"},
 }
 
 // AllObjectives lists every objective.
 func AllObjectives() []Objective {
 	return []Objective{
-		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MinRecruiters,
+		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
 		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan,
 	}
 }
 
-// DefaultObjectives is the order used when Options.Objectives is nil.
+// DefaultObjectives is the order used when Options.Objectives is nil, with
+// MaxTeamMembers after it when some candidates meet a team (see
+// Request.Team).
 func DefaultObjectives() []Objective {
 	return []Objective{
 		MaxPriorities, MaxUrgency, MaxMeetings, MinRecruiters, MinRecruiterHalfDays,
@@ -311,7 +321,7 @@ func searchCriteria(p *Problem, objectives []Objective) []criterion {
 		crit = slices.Insert(crit, 0, criterion{required: true})
 	}
 
-	if slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Optional }) {
+	if slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Optional && r.Team == 0 }) {
 		crit = append(crit, criterion{returns: true})
 	}
 
@@ -357,7 +367,8 @@ func criteria(p *Problem, objectives []Objective) []criterion {
 func (p *Problem) levels(level func(c int) int) []int {
 	var out []int
 
-	for _, r := range p.Requests {
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		if l := level(r.Candidate); !slices.Contains(out, l) {
 			out = append(out, l)
 		}
@@ -381,6 +392,13 @@ func (cr criterion) score(value int) Score {
 	}
 
 	return sc
+}
+
+// Maximised tells whether the objective is maximised, the more the better:
+// the candidates served, the meetings, the guests' time and the members of
+// the teams. The others are minimised.
+func (o Objective) Maximised() bool {
+	return countsCandidates(o) || o == MaxMeetings || o == MaxGuestTime || o == MaxTeamMembers
 }
 
 // countsCandidates tells whether obj counts complete candidates.

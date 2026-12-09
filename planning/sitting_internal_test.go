@@ -107,7 +107,7 @@ func TestTheSittingsAreKeptThroughTheMoves(t *testing.T) {
 						continue
 					}
 
-					want[pl.start] = sitting{want[pl.start].n + 1, opt.length, s.track[c], int32(opt.place)}
+					want[pl.start] = sitting{want[pl.start].n + 1, opt.length, s.track[c], int32(opt.place), opt.comp}
 					busy.set(pl.start, pl.start+opt.length, true)
 				}
 			}

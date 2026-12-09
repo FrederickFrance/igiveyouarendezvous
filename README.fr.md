@@ -25,7 +25,8 @@ Chaque candidat doit rencontrer certains recruteurs. Les règles :
 - un recruteur reçoit un candidat à la fois, ou plusieurs en une même
   **séance** quand il a une `capacity` ; un candidat peut rencontrer
   plusieurs recruteurs en un seul entretien commun quand ils font partie d'un
-  même **groupe commun** ;
+  même **groupe commun**, ou une **équipe** comme un seul, avec ceux de ses
+  membres qui peuvent venir ;
 - un candidat rencontre **tous ses recruteurs dans la période** planifiée
   (une journée, une semaine…), ou aucun ;
 - entre deux entretiens d'un candidat, un **écart minimal et maximal** :
@@ -298,6 +299,9 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `max-gap` | `0` | le temps maximal entre deux entretiens d'un candidat : une durée, des jours calendaires (`1d` : le lendemain au plus tard) ou `unlimited` ; `0` et `0` : enchaînés |
 | `joint-groups` | aucun | groupes de recruteurs qui peuvent recevoir ensemble (voir plus bas) |
 | `panels` | aucun | groupes de recruteurs qui reçoivent toujours ensemble, comme un jury, ou jurys nommés avec le moment où ils siègent et leur salle (voir plus bas) |
+| `teams` | aucune | des recruteurs rencontrés comme un seul, en nommant l'équipe dans `meet`, avec ceux d'entre eux qui peuvent venir (voir plus bas) |
+| `teams.<nom>.members` | obligatoire | les membres de l'équipe |
+| `teams.<nom>.required` | tous les membres | ceux dont l'équipe ne peut pas se passer ; `[]` : n'importe lequel suffit |
 | `max-joint-size` | `0` | nombre maximal de recruteurs dans un entretien commun (`0` : sans limite) |
 | `rooms` | `0` | nombre maximal d'entretiens en même temps, quels qu'en soient les participants : les salles, les tables ou les stands dont on dispose (`0` : sans limite) |
 | `break-spread` | aucun | écart maximal entre les nombres de pauses des recruteurs, parmi ceux qui ont au moins deux entretiens (`2` : personne n'attend plus de deux fois plus souvent qu'un autre) ; aucun : sans limite |
@@ -497,6 +501,40 @@ dans le jury choisi, un directeur dans le jury, n'est là qu'une fois. Un jury
 qui a une salle et qu'on rencontre seul demande de donner plutôt cette salle
 au candidat. Exemple complet : [des soutenances devant l'un de trois
 jurys](example/fr/defences.yaml).
+
+**Équipes.** Une équipe, ce sont des recruteurs rencontrés comme un seul,
+avec ceux d'entre eux qui peuvent venir : le candidat nomme l'équipe dans
+`meet`, et rencontre en un seul entretien les membres dont l'équipe ne peut
+pas se passer (`required`, tous quand la clé est omise) et les autres qui
+sont libres à ce moment-là : une équipe de recrutement où la responsable
+doit être là et où les autres viennent avec leurs propres questions. Avec
+`required: []`, un seul membre, n'importe lequel, suffit.
+
+```yaml
+teams:
+  Recrutement: {members: [Mia, Noah, Olga], required: [Mia]}
+recruiters:
+  Mia: {capacity: 3}
+  Noah: {capacity: 2}
+  Olga: {capacity: 3}
+candidates:
+  Anselme: {meet: [Recrutement, Farah]}
+```
+
+Une équipe compte pour une seule rencontre dans `meetings`, quels que
+soient ceux qui viennent, et `team-members` compte les membres présents.
+Il vient en dernier par défaut quand un candidat rencontre une équipe : un
+membre qui n'est pas obligatoire ne vient alors que là où rien de ce qui
+passe avant n'y perd, comme un recruteur qui sinon ne viendrait pas ce
+jour-là. Placez-le plus tôt pour les faire venir à ce prix. Une équipe dont
+les membres ont une `capacity` reçoit plusieurs candidats à la fois, autant
+que tous ses membres présents peuvent en recevoir : avec Noah, qui a de la
+place pour deux, une séance en tient deux au plus ; Mia et Olga seules en
+tiennent trois. Seuls les mêmes membres de la même équipe partagent une
+séance, et un membre garde ses autres rendez-vous et peut être dans
+plusieurs équipes. Une équipe ne prend ni `optional`, ni choix, ni salle à
+elle. Exemple complet : [une équipe de recrutement, deux candidats à la
+fois](example/fr/team.yaml).
 
 Quand les candidats choisissent entre plusieurs jurys et que chacun amène
 ses propres personnes (un directeur, un rapporteur), mettez
@@ -856,6 +894,7 @@ choix d'un candidat ont des lieux.
 | `complete-candidates` | maximise les candidats qui voient tous leurs recruteurs, quelle que soit leur priorité |
 | `guest-time` | maximise le temps que les invités (`optional: true`) passent dans les rencontres où ils viennent : un invité présent pour une longue visite compte plus qu'un autre qui passe pour une courte |
 | `meetings` | maximise les rencontres tenues |
+| `team-members` | maximise les membres des équipes présents aux rencontres avec elles ; en dernier par défaut quand un candidat rencontre une équipe (voir `teams`) |
 | `recruiters` | minimise les recruteurs qui ont au moins un entretien, jour par jour : un recruteur qui vient deux jours compte deux |
 | `recruiter-half-days` | minimise les demi-journées (matin, après-midi) où des recruteurs ont un entretien, sommées sur les recruteurs et les jours |
 | `recruiter-places` | minimise les lieux où des recruteurs ont un entretien, jour par jour : les salles où va un membre de plusieurs jurys ; sans lieux, les jours où ils viennent |

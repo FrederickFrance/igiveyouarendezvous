@@ -141,3 +141,110 @@ func choiceNumber(choices map[string]int, name string) int {
 
 	return choices[name]
 }
+
+// Team is a team of the problem file: recruiters met as one, by naming the
+// team in a candidate's meet, with the members the search brings along
+// (see planning.Request.Team).
+type Team struct {
+	Members []string `yaml:"members"`
+	// Required lists the members the team cannot do without: nil, the key
+	// left out, for all of them; empty, written [], for none in particular:
+	// any one of them is enough.
+	Required *[]string `yaml:"required"`
+}
+
+// crew is a team of the file, ready to be met.
+type crew struct {
+	name     string
+	number   int   // from 1, in planning.Problem.Teams
+	members  []int // in the order of the file
+	required []bool
+}
+
+// crews resolves the teams against the recruiters and the panels of the
+// file: their names are their own.
+func crews(teams Named[Team], recruiters map[string]int, juries map[string]jury) (map[string]crew, [][]int, error) {
+	out := map[string]crew{}
+
+	var all [][]int
+
+	for _, e := range teams {
+		_, recruiter := recruiters[e.Name]
+		_, panel := juries[e.Name]
+
+		switch {
+		case recruiter:
+			return nil, nil, fmt.Errorf("line %d: teams: %s is also a recruiter: a team needs a name of its own", e.Line, e.Name)
+		case panel:
+			return nil, nil, fmt.Errorf("line %d: teams: %s is also a panel: a team needs a name of its own", e.Line, e.Name)
+		case len(e.Value.Members) == 0:
+			return nil, nil, fmt.Errorf("line %d: teams: %s has no members", e.Line, e.Name)
+		}
+
+		k := crew{name: e.Name, number: len(all) + 1}
+
+		for _, name := range e.Value.Members {
+			h, ok := recruiters[NormalizeName(name)]
+
+			switch {
+			case !ok:
+				return nil, nil, fmt.Errorf("line %d: teams: %s: %q is not a recruiter of the file", e.Line, e.Name, name)
+			case slices.Contains(k.members, h):
+				return nil, nil, fmt.Errorf("line %d: teams: %s: %s is given twice", e.Line, e.Name, name)
+			}
+
+			k.members = append(k.members, h)
+		}
+
+		k.required = make([]bool, len(k.members))
+
+		for i := range k.required {
+			k.required[i] = e.Value.Required == nil
+		}
+
+		if e.Value.Required != nil {
+			for _, name := range *e.Value.Required {
+				h, ok := recruiters[NormalizeName(name)]
+				i := slices.Index(k.members, h)
+
+				switch {
+				case !ok || i < 0:
+					return nil, nil, fmt.Errorf("line %d: teams: %s: %q is required and not a member", e.Line, e.Name, name)
+				case k.required[i]:
+					return nil, nil, fmt.Errorf("line %d: teams: %s: %s is required twice", e.Line, e.Name, name)
+				}
+
+				k.required[i] = true
+			}
+		}
+
+		out[e.Name] = k
+		all = append(all, k.members)
+	}
+
+	return out, all, nil
+}
+
+// requests returns the requests of candidate c to meet the team, one for
+// each member, in meeting number: a team is met as one, at the rank and for
+// the length asked, and takes no option, choice or place of its own.
+func (k crew) requests(c, number int, m Meet) ([]planning.Request, error) {
+	switch {
+	case m.Optional:
+		return nil, fmt.Errorf("%s: a team is not optional; its members who are not required come when they can", k.name)
+	case m.Choice != "":
+		return nil, fmt.Errorf("%s: a team is not one of a choice", k.name)
+	case m.Place != "":
+		return nil, fmt.Errorf("%s: a team has no place of its own: give the candidate one", k.name)
+	}
+
+	out := make([]planning.Request, len(k.members))
+
+	for i, h := range k.members {
+		out[i] = planning.Request{
+			Candidate: c, Recruiter: h, Rank: m.Rank, Duration: m.Duration, Meeting: number, Team: k.number, Optional: !k.required[i],
+		}
+	}
+
+	return out, nil
+}

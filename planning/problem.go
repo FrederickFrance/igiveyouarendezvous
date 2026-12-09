@@ -248,6 +248,18 @@ type Request struct {
 	// journeys before and after are those of the place chosen. Only the
 	// alternatives of one choice of a candidate may have places.
 	Place string
+	// Team, when non-zero, makes this the request of a member of the team
+	// Team-1 (see Problem.Teams): Recruiter is one of its members, and the
+	// candidate meets the team in one Meeting that holds one request for
+	// each member and nothing else. The members the team can do without
+	// are Optional: they come when they are free, as guests do, but they are
+	// no guests — the team counts as one meeting in MaxMeetings, its members
+	// are left out of MaxGuestTime, and MaxTeamMembers counts them. When
+	// every member is optional, any one of them is enough: the team is met
+	// by one member at least, and is needed like any meeting. A team takes
+	// no Choice, With or Place of its own, and is not for a candidate who
+	// meets everybody Together.
+	Team int
 }
 
 // Problem is what has to be planned.
@@ -266,6 +278,14 @@ type Problem struct {
 	// (and whatever Options.MaxJointSize). A recruiter belongs to one panel
 	// at most, and then to no joint group.
 	Panels [][]int
+	// Teams lists groups of recruiters (indexes in Recruiters) that a
+	// candidate meets as one, whoever among them the search brings along
+	// (see Request.Team): a hiring team where the manager must be there and
+	// the others come if they can. A recruiter may belong to several teams,
+	// and keeps their other meetings. A team that some candidates meet at
+	// once (see Recruiter.Capacity) seats as many as its members present
+	// can all receive: the least of their capacities.
+	Teams [][]int
 	// Travel gives the journeys between the places of the candidates.
 	Travel Travel
 	// Precedences order candidates against each other, which Request.Rank
@@ -454,6 +474,17 @@ func (o Options) everyDay(times []Interval) []Interval {
 	return out
 }
 
+// withDefaults returns the options with the defaults applied for the
+// problem: those of Options.withDefaults, with MaxTeamMembers after the
+// default objectives when some candidates meet a team.
+func (p *Problem) withDefaults(opts Options) (Options, error) {
+	if opts.Objectives == nil && slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Team > 0 }) {
+		opts.Objectives = append(DefaultObjectives(), MaxTeamMembers)
+	}
+
+	return opts.withDefaults()
+}
+
 // withDefaults returns the options with the defaults applied, or an error
 // when they are inconsistent.
 func (o Options) withDefaults() (Options, error) {
@@ -575,10 +606,11 @@ func (p *Problem) sits(h int) bool {
 }
 
 // checkSittings verifies that the recruiters who receive several candidates
-// at once (see Recruiter.Capacity) sit alone: they are of no joint group
-// and of no panel, and none of their meetings is optional, an alternative,
-// part of a Meeting, with others, or that of a candidate who meets
-// everybody Together.
+// at once (see Recruiter.Capacity) sit alone, or with their team: they are
+// of no joint group and of no panel, and none of their meetings is
+// optional, an alternative, part of a Meeting, with others, or that of a
+// candidate who meets everybody Together, but for a team (see
+// Problem.Teams).
 func (p *Problem) checkSittings() error {
 	for _, groups := range [][][]int{p.JointGroups, p.Panels} {
 		for _, group := range groups {
@@ -591,7 +623,8 @@ func (p *Problem) checkSittings() error {
 		}
 	}
 
-	for _, r := range p.Requests {
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		for _, h := range r.With {
 			if p.sits(h) {
 				return fmt.Errorf("planning: recruiter %s receives several candidates at once: they cannot come along with another",
@@ -605,9 +638,11 @@ func (p *Problem) checkSittings() error {
 
 		name := p.Recruiters[r.Recruiter].Name
 
-		if r.Meeting != 0 || r.Optional || r.Choice != 0 || len(r.With) > 0 {
+		// A team is the one meeting of several that they may sit in (see
+		// Problem.Teams): its own rules make its members sit together.
+		if r.Team == 0 && (r.Meeting != 0 || r.Optional) || r.Choice != 0 || len(r.With) > 0 {
 			return fmt.Errorf("planning: recruiter %s receives several candidates at once: a meeting with them cannot be "+
-				"optional, an alternative, part of a meeting or with others", name)
+				"optional, an alternative, part of a meeting or with others, but with a team", name)
 		}
 
 		if c := r.Candidate; c >= 0 && c < len(p.Candidates) && p.Candidates[c].Together {
@@ -674,6 +709,10 @@ func (p *Problem) check(o Options) error {
 	}
 
 	if err := p.checkPanels(); err != nil {
+		return err
+	}
+
+	if err := p.checkTeams(); err != nil {
 		return err
 	}
 
@@ -797,12 +836,13 @@ func (p *Problem) checkRequests(o Options) error {
 	alternative := map[choiceKey]int{} // the first request of each choice
 	placed := map[int]choiceKey{}      // the choice whose alternatives have places, by candidate
 
-	for i, r := range p.Requests {
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		if r.Candidate < 0 || r.Candidate >= len(p.Candidates) || r.Recruiter < 0 || r.Recruiter >= len(p.Recruiters) {
 			return fmt.Errorf("planning: request %d: unknown candidate or recruiter", i)
 		}
 
-		if err := p.checkRequest(r, o); err != nil {
+		if err := p.checkRequest(*r, o); err != nil {
 			return err
 		}
 
@@ -886,16 +926,19 @@ func (p *Problem) checkRequest(r Request, o Options) error {
 // units returns, for each request, the meeting it stands for in a count of
 // the meetings, as an index from 0, and the number of units: a request is
 // a unit of its own, but for the alternatives of one choice (see
-// Request.Choice), which make one unit together. A unit is held when one
-// of its requests is.
+// Request.Choice), which make one unit together, and for the members of a
+// team met by any one of them (see Request.Team), who do too. A unit is
+// held when one of its requests is.
 func (p *Problem) units() (unit []int, n int) {
 	type key struct{ candidate, meeting, choice int }
 
 	unit = make([]int, len(p.Requests))
 	seen := map[key]int{}
+	one := p.anyOne()
 
-	for r, req := range p.Requests {
-		if req.Choice > 0 {
+	for r := range p.Requests {
+		req := &p.Requests[r]
+		if req.Choice > 0 || one[r] { // a team takes no choice: its key is its own
 			k := key{req.Candidate, req.Meeting, req.Choice}
 			if u, ok := seen[k]; ok {
 				unit[r] = u
@@ -920,9 +963,12 @@ func (p *Problem) checkRequired() error {
 	asked := make([]bool, len(p.Candidates))
 	needs := make([]bool, len(p.Candidates))
 
-	for _, r := range p.Requests {
+	spare := p.spares()
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		asked[r.Candidate] = true
-		needs[r.Candidate] = needs[r.Candidate] || !r.Optional
+		needs[r.Candidate] = needs[r.Candidate] || !spare[i]
 	}
 
 	for c, cand := range p.Candidates {
@@ -1111,7 +1157,8 @@ func (p *Problem) checkPanels() error {
 
 	ranks := map[key]int{}
 
-	for _, r := range p.Requests {
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		k := key{r.Candidate, p.panelOf(r.Recruiter)}
 		if k.panel < 0 || r.Rank == 0 || r.Meeting > 0 { // a meeting is as given
 			continue
@@ -1133,12 +1180,160 @@ func (p *Problem) panelOf(h int) int {
 	return slices.IndexFunc(p.Panels, func(panel []int) bool { return slices.Contains(panel, h) })
 }
 
+// checkTeams validates the teams and the requests to meet them: known
+// members, each once; a request of a member, in a meeting that holds one
+// request for each member of that team and nothing else, with no choice,
+// no one along, no place and no candidate met Together (see Request.Team).
+func (p *Problem) checkTeams() error {
+	for k, team := range p.Teams {
+		if len(team) == 0 {
+			return fmt.Errorf("planning: team %d has no members", k+1)
+		}
+
+		for i, h := range team {
+			if h < 0 || h >= len(p.Recruiters) || slices.Contains(team[:i], h) {
+				return fmt.Errorf("planning: team %d: unknown or repeated recruiter", k+1)
+			}
+		}
+	}
+
+	type key struct{ candidate, meeting int }
+
+	held := map[key][]int{} // the requests of each meeting with a team
+	var order []key         // the meetings with a team, as they come
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		if r.Team == 0 {
+			continue
+		}
+
+		if r.Team < 0 || r.Team > len(p.Teams) {
+			return fmt.Errorf("planning: request %d: unknown team %d", i, r.Team)
+		}
+
+		if r.Candidate < 0 || r.Candidate >= len(p.Candidates) || r.Recruiter < 0 || r.Recruiter >= len(p.Recruiters) {
+			continue // checkRequests names it
+		}
+
+		name, member := p.Candidates[r.Candidate].Name, p.Recruiters[r.Recruiter].Name
+
+		switch {
+		case !slices.Contains(p.Teams[r.Team-1], r.Recruiter):
+			return fmt.Errorf("planning: %s: %s is not a member of the team %s", name, member, recruiterNames(p, p.Teams[r.Team-1]))
+		case r.Meeting == 0:
+			return fmt.Errorf("planning: %s meets the team %s outside a meeting: a team is met as one", name, recruiterNames(p, p.Teams[r.Team-1]))
+		case r.Choice != 0 || len(r.With) > 0 || r.Place != "":
+			return fmt.Errorf("planning: %s: a team takes no choice, nobody along and no place of its own", name)
+		case p.Candidates[r.Candidate].Together:
+			return fmt.Errorf("planning: %s meets everybody together, and cannot meet a team", name)
+		}
+
+		k := key{r.Candidate, r.Meeting}
+		if held[k] == nil {
+			order = append(order, k)
+		}
+
+		held[k] = append(held[k], i)
+	}
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		k := key{r.Candidate, r.Meeting}
+		if r.Team != 0 || held[k] == nil {
+			continue
+		}
+
+		return fmt.Errorf("planning: %s: a meeting with a team holds its members and nobody else, not %s",
+			p.Candidates[r.Candidate].Name, p.Recruiters[p.Requests[i].Recruiter].Name)
+	}
+
+	for _, k := range order {
+		requests := held[k]
+		team := p.Requests[requests[0]].Team
+		var members []int
+
+		for _, r := range requests {
+			if p.Requests[r].Team != team {
+				return fmt.Errorf("planning: %s meets two teams in one meeting", p.Candidates[k.candidate].Name)
+			}
+
+			members = append(members, p.Requests[r].Recruiter)
+		}
+
+		slices.Sort(members)
+
+		if !slices.Equal(members, slices.Sorted(slices.Values(p.Teams[team-1]))) {
+			return fmt.Errorf("planning: %s meets the team %s: one request for each member, no more, no less",
+				p.Candidates[k.candidate].Name, recruiterNames(p, p.Teams[team-1]))
+		}
+	}
+
+	return nil
+}
+
+// guest tells whether request r invites a guest (see Request.Optional): an
+// optional request outside the teams, whose optional members are no guests.
+func (p *Problem) guest(r int) bool {
+	return p.Requests[r].Optional && p.Requests[r].Team == 0
+}
+
+// anyOne tells, for each request, whether it is that of a member of a team
+// met by any one of its members: every member of the team optional (see
+// Request.Team).
+func (p *Problem) anyOne() []bool {
+	type key struct{ candidate, meeting int }
+
+	all := map[key]bool{} // whether every member of the meeting is optional
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		if r.Team == 0 {
+			continue
+		}
+
+		k := key{r.Candidate, r.Meeting}
+		if v, ok := all[k]; ok {
+			all[k] = v && r.Optional
+		} else {
+			all[k] = r.Optional
+		}
+	}
+
+	out := make([]bool, len(p.Requests))
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		out[i] = r.Team != 0 && all[key{r.Candidate, r.Meeting}]
+	}
+
+	return out
+}
+
+// spares tells, for each request, whether its candidate is complete
+// without it: a guest, or an optional member of a team that some members
+// it cannot do without make. The members of a team met by any one of them
+// are no spares: they make one unit together (see units), which is needed,
+// and one of them holds it.
+func (p *Problem) spares() []bool {
+	one := p.anyOne()
+	out := make([]bool, len(p.Requests))
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		out[i] = r.Optional && !one[i]
+	}
+
+	return out
+}
+
 // panelMembers returns the members of panel k that candidate c is to meet,
 // sorted, and those among them the interview cannot be held without: all
 // but the guests (see Request.Optional), or everybody when they are all
 // guests.
 func (p *Problem) panelMembers(c, k int) (members, must []int) {
-	for _, r := range p.Requests { // outside meetings, which are as given
+	for i := range p.Requests { // outside meetings, which are as given
+		r := &p.Requests[i]
 		if r.Candidate == c && r.Meeting == 0 && slices.Contains(p.Panels[k], r.Recruiter) {
 			members = append(members, r.Recruiter)
 
@@ -1282,7 +1477,8 @@ func (p *Problem) juries() (jury []int, n int) {
 	jury = make([]int, len(p.Requests))
 	seen := map[string]int{}
 
-	for r, req := range p.Requests {
+	for r := range p.Requests {
+		req := &p.Requests[r]
 		if len(req.With) == 0 {
 			jury[r] = -1
 

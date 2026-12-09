@@ -129,7 +129,8 @@ func (p *Problem) journeys() journeys {
 		}
 	}
 
-	for _, r := range p.Requests {
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		if r.Place != "" {
 			add(r.Place)
 		}
@@ -189,7 +190,8 @@ func (p *Problem) journeys() journeys {
 		}
 	}
 
-	for _, r := range p.Requests {
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		if r.Place != "" {
 			j.longest[r.Candidate] = max(j.longest[r.Candidate], slices.Max(j.time[index[r.Place]]))
 		}

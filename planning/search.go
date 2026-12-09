@@ -578,6 +578,8 @@ type searcher struct {
 	optMask       []uint64 // parts of each option
 	fullMask      []uint64 // every part of each candidate
 	unitOf        []int    // [request]: the meeting it counts as (see Problem.units)
+	spare         []bool   // [request]: its candidate is complete without it (see Problem.spares)
+	anyOne        []bool   // [request]: of a member of a team met by any one of them (see Problem.anyOne)
 	// needMask[candidate]: the parts the candidate cannot do without, which
 	// is every part but those made only of optional requests (see
 	// Request.Optional). Complete means holding these, no more.
@@ -688,6 +690,10 @@ type searcher struct {
 	shortest int
 	exact    float64 // SearchOptions.Exact
 	exacted  int
+	// recomposing tells whether some team interview may change its
+	// members, and recomposed counts the moves that did (see recompose).
+	recomposing bool
+	recomposed  int
 	// The tables of exactDay, kept between moves.
 	exactFit             [][]int
 	exactCost, exactBack []int32
@@ -786,6 +792,8 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 
 	part, parts := in.parts()
 	s.unitOf, _ = in.p.units()
+	s.spare, s.anyOne = in.p.spares(), in.p.anyOne()
+	s.recomposing = in.recomposable()
 
 	if err := s.maskParts(part, parts); err != nil {
 		return nil, err
@@ -1009,13 +1017,14 @@ func (s *searcher) credit(gain bool) {
 func (s *searcher) indexGuests() {
 	guest := make([]bool, len(s.in.p.Recruiters))
 
-	for r, req := range s.in.p.Requests {
+	for r := range s.in.p.Requests {
 		for _, h := range s.in.p.people(r) {
-			guest[h] = guest[h] || req.Optional || s.in.p.Recruiters[h].Continuous
+			guest[h] = guest[h] || s.in.p.guest(r) || s.in.p.Recruiters[h].Continuous
 		}
 	}
 
-	for r, req := range s.in.p.Requests {
+	for r := range s.in.p.Requests {
+		req := &s.in.p.Requests[r]
 		for _, h := range s.in.p.people(r) {
 			if guest[h] && !slices.Contains(s.invited[h], req.Candidate) {
 				s.invited[h] = append(s.invited[h], req.Candidate)
@@ -1076,14 +1085,15 @@ func (s *searcher) maskParts(part, parts []int) error {
 		s.contrib[c] = make([]int, len(s.crit))
 
 		// A part is optional only when every request in it is: a guest
-		// invited to a meeting does not make the meeting itself optional.
+		// invited to a meeting does not make the meeting itself optional,
+		// and a team met by any one of its members is needed all the same.
 		var needed, seen uint64
 
 		for _, r := range in.requestsOf[c] {
 			bit := uint64(1) << part[r]
 			seen |= bit
 
-			if !in.p.Requests[r].Optional {
+			if !s.spare[r] {
 				needed |= bit
 			}
 		}
@@ -1154,15 +1164,16 @@ func (s *searcher) capacity() int {
 
 		for _, r := range s.in.requestsOf[c] {
 			req := s.in.p.Requests[r]
-			if req.Optional {
+			if s.spare[r] {
 				continue
 			}
 
 			length := int(s.in.p.length([]int{r}, s.in.o) / time.Minute)
 
 			// A choice takes the time of one of its alternatives, the
-			// shortest at least, and of none of them in particular.
-			if req.Choice > 0 {
+			// shortest at least, and of none of them in particular; so does
+			// a team met by any one of its members.
+			if req.Choice > 0 || s.anyOne[r] {
 				if k, ok := shortest[s.unitOf[r]]; !ok || length < k {
 					shortest[s.unitOf[r]] = length
 				}
@@ -1262,6 +1273,8 @@ func (s *searcher) bounds() []int {
 			b[i] = -meetings
 		case MaxGuestTime:
 			b[i] = -s.mostGuestTime()
+		case MaxTeamMembers:
+			b[i] = -s.mostMembers()
 		default: // no obvious bound: zero is never beaten
 		}
 	}
@@ -1280,7 +1293,7 @@ func (s *searcher) mostGuestTime() int {
 		}
 
 		for _, r := range opt.requests {
-			if s.in.p.Requests[r].Optional {
+			if s.in.p.guest(r) {
 				longest[r] = max(longest[r], opt.length)
 			}
 		}
@@ -1292,6 +1305,26 @@ func (s *searcher) mostGuestTime() int {
 	}
 
 	return total * int(s.in.g.step/time.Minute)
+}
+
+// mostMembers returns as many members of the teams as a schedule can hold,
+// or more: each member that some interview may hold.
+func (s *searcher) mostMembers() int {
+	held := map[int]bool{}
+
+	for _, opt := range s.in.options {
+		if len(opt.starts) == 0 {
+			continue
+		}
+
+		for _, r := range opt.requests {
+			if s.in.p.Requests[r].Team > 0 {
+				held[r] = true
+			}
+		}
+	}
+
+	return len(held)
 }
 
 // mostMeetings returns the most requests one plan of candidate c can hold,
@@ -1307,11 +1340,15 @@ func (s *searcher) mostMeetings(c int) int {
 			return 0
 		}
 
-		held := map[int]bool{}
+		held := map[int]bool{} // the requests, and each meeting with a team as one, below zero
 
 		for _, o := range s.optionsOf[c] {
 			for _, r := range s.in.options[o].requests {
-				held[r] = true
+				if req := s.in.p.Requests[r]; req.Team > 0 {
+					held[-req.Meeting] = true
+				} else {
+					held[r] = true
+				}
 			}
 		}
 
@@ -1331,7 +1368,7 @@ func (s *searcher) mostMeetings(c int) int {
 			// The options of c only hold its k <= maxFewest parts.
 			om := int(s.optMask[o]) //nolint:gosec // at most maxFewest bits
 			if om&low != 0 && om&^m == 0 && best[m^om] >= 0 {
-				best[m] = max(best[m], best[m^om]+len(s.in.options[o].requests))
+				best[m] = max(best[m], best[m^om]+s.in.options[o].meetings())
 			}
 		}
 
@@ -2235,6 +2272,19 @@ func (s *searcher) move() {
 		return
 	}
 
+	// A team interview changes its members for all its candidates at once
+	// (see recompose). Nothing is drawn without a team to recompose, so
+	// that the moves of the other problems stay what they were.
+	if s.recomposing && s.rnd.IntN(recomposeEvery) == 0 && s.recompose() {
+		s.recomposed++
+
+		if !s.fair() {
+			s.undo()
+		}
+
+		return
+	}
+
 	// Re-timing a whole day packs it tighter than any insertion can; when
 	// it changes nothing, or when the draw goes to a rebuild, a wave or a
 	// ruin and recreate takes over. The yields choose between them.
@@ -2949,7 +2999,8 @@ func shareAny(a, b []int) bool {
 type node struct {
 	mask       uint64 // parts held
 	blocks     int
-	requests   int // requests held: what MaxMeetings counts
+	requests   int // requests held: what MaxMeetings counts, a team counting one
+	members    int // members of the teams held: what MaxTeamMembers counts
 	guestTime  int // minutes the guests spend in the interviews: what MaxGuestTime counts
 	start      int // start of the last interview
 	end        int // end of the last interview (exclusive)
@@ -3065,7 +3116,8 @@ func (s *searcher) then(n node, o, t int) node {
 
 	n.mask |= s.optMask[o]
 	n.blocks++
-	n.requests += len(opt.requests)
+	n.requests += opt.meetings()
+	n.members += opt.members
 	n.start, n.end = t, end
 
 	if opt.guests > 0 {
@@ -3570,6 +3622,8 @@ func (s *searcher) vector(dst []int, c int, n node) {
 			dst[i] = -n.requests
 		case MaxGuestTime:
 			dst[i] = -n.guestTime
+		case MaxTeamMembers:
+			dst[i] = -n.members
 		case MinInterviews:
 			dst[i] = n.blocks
 		case MinRecruiterSpan:
@@ -4173,10 +4227,11 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 
 // sitting is the interviews that a recruiter who receives several
 // candidates at once holds from one slot: how many candidates, for how many
-// slots, of which track and where.
+// slots, of which track, where, and with which members of a team (see
+// instance.compOf; 0 outside the teams).
 type sitting struct {
-	n, length    int
-	track, place int32
+	n, length          int
+	track, place, comp int32
 }
 
 // seatRecruiters prepares the sittings of the recruiters who receive several
@@ -4235,8 +4290,20 @@ func (s *searcher) seat(h, t int, opt *option, in bool) bool {
 	}
 
 	st.length, st.track, st.place = opt.length, s.track[opt.candidate], int32(opt.place) //nolint:gosec // an index of place
+	st.comp = opt.comp
 
 	return true
+}
+
+// seats returns how many candidates an interview of option opt may hold
+// with recruiter h at once: the capacity of the recruiter, or for a team,
+// the least of those of its members present (see Problem.Teams).
+func (s *searcher) seats(opt *option, h int) int {
+	if opt.comp > 0 {
+		return s.in.compCap[opt.comp]
+	}
+
+	return s.in.p.Recruiters[h].Capacity
 }
 
 // fixedSitting is a sitting of the fixed interviews: a recruiter, from a
@@ -4260,6 +4327,10 @@ func (s *searcher) seatFixed(seen map[fixedSitting]bool, h, from, to int, iv Int
 		st.n++
 		st.length, st.track = to-from, s.track[iv.Candidate]
 		st.place = int32(s.in.trips.placeOfInterview(s.in.p, iv)) //nolint:gosec // an index of place
+
+		if len(iv.Requests) > 0 {
+			st.comp = s.in.compOf(s.in.p.Requests[iv.Requests[0]].Team, iv.Recruiters)
+		}
 	}
 
 	key := fixedSitting{h, iv.Start, iv.End}
@@ -4292,7 +4363,7 @@ func (s *searcher) seatAt(opt *option, t int) (bool, bool) {
 		switch {
 		case st.n == 0:
 		case st.length != opt.length, st.track != s.track[opt.candidate], int(st.place) != opt.place,
-			st.n >= s.in.p.Recruiters[h].Capacity:
+			st.comp != opt.comp, st.n >= s.seats(opt, h):
 			return false, true
 		default:
 			joined = true
@@ -4306,12 +4377,18 @@ func (s *searcher) seatAt(opt *option, t int) (bool, bool) {
 // may be one sitting of a recruiter who receives several candidates at
 // once: they are then not in each other's way.
 func (s *searcher) sameSitting(pa placed, oa *option, pb placed, ob *option) bool {
-	if s.sit == nil || pa.start != pb.start || oa.length != ob.length || oa.place != ob.place ||
-		len(oa.recruiters) != 1 || len(ob.recruiters) != 1 || oa.recruiters[0] != ob.recruiters[0] {
+	if s.sit == nil || pa.start != pb.start || oa.length != ob.length || oa.place != ob.place || oa.comp != ob.comp ||
+		s.track[oa.candidate] != s.track[ob.candidate] {
 		return false
 	}
 
-	return s.sit[oa.recruiters[0]] != nil && s.track[oa.candidate] == s.track[ob.candidate]
+	// The same members of the same team, who can all seat two at least.
+	if oa.comp > 0 {
+		return s.in.compCap[oa.comp] > 1
+	}
+
+	return len(oa.recruiters) == 1 && len(ob.recruiters) == 1 && oa.recruiters[0] == ob.recruiters[0] &&
+		s.sit[oa.recruiters[0]] != nil
 }
 
 // occupy counts an interview in, or out of, the slots [from, to).
@@ -4555,7 +4632,7 @@ func (s *searcher) evaluate(sched *Schedule, score []int) error {
 
 		if bound := s.bound[own+i]; bound != 0 {
 			scores[i].Bound = bound
-			if cr := s.crit[own+i]; countsCandidates(cr.obj) || cr.obj == MaxMeetings || cr.obj == MaxGuestTime {
+			if cr := s.crit[own+i]; cr.obj.Maximised() {
 				scores[i].Bound = -bound // the maxima are counted downwards inside
 			}
 		}
@@ -4621,7 +4698,8 @@ func (s *searcher) absent(sched *Schedule) {
 	in := s.in
 	recruiters, candidates := map[int]bool{}, map[int]bool{}
 
-	for r, req := range in.p.Requests {
+	for r := range in.p.Requests {
+		req := &in.p.Requests[r]
 		for _, h := range in.p.people(r) {
 			if !slices.Contains(in.availR[h], true) {
 				recruiters[h] = true
