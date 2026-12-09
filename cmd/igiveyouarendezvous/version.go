@@ -11,9 +11,9 @@ import "fmt"
 // TestVersionMatchesTheChangelog keeps them equal to the first section of
 // CHANGELOG.md: raising one and forgetting the other fails the tests.
 const (
-	version     = "0.30.0"
-	releaseName = "ミスター・サタン"
-	releaseMark = "🥋"
+	version     = "0.31.0"
+	releaseName = "Nyota Uhura"
+	releaseMark = "🖖"
 )
 
 // release is the version as the release page writes it: v0.15.0 "Bullseye" 🎯.

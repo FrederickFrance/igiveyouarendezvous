@@ -5,8 +5,12 @@
 
 [English](README.md) · [Français](README.fr.md) · **Deutsch** · [Italiano](README.it.md) · [ไทย](README.th.md) · [tlhIngan Hol](README.tlh.md) · [Ch'ti](README.pcd.md)
 
-Terminplanung für Vorstellungsgespräche zwischen Bewerbern und Recruitern,
-in Go, als Kommandozeilenprogramm oder als Bibliothek.
+**Sie haben die Verfügbarkeiten aller Beteiligten; igiveyouarendezvous macht
+daraus den Plan.** Wer wen wann trifft, für fünfzig Bewerber und fünf
+Recruiter über eine Woche ebenso wie für einen einzigen Tag. Eine Umfrage
+wie Doodle oder Framadate sammelt die Verfügbarkeiten; dieses Programm
+erstellt den Plan, der danach kommt. In Go, als Kommandozeilenprogramm oder
+als Bibliothek, frei (0BSD oder WTFPL).
 
 Jeder Bewerber trifft alle seine Recruiter im geplanten Zeitraum (ein Tag,
 eine Woche …), mit einem wählbaren Mindest- und Höchstabstand zwischen zwei
@@ -27,6 +31,9 @@ folgen. Siehe die Beispiele [Sendung](example/show.yaml),
 
 **[Online ausprobieren](https://frederickfrance.github.io/igiveyouarendezvous/)**: im Browser, ohne Installation; alles wird
 auf Ihrem Computer berechnet, nichts wird gesendet.
+
+**Neu hier?** Die [Anleitung](GUIDE.md) (auf Englisch, auch auf
+[Französisch](GUIDE.fr.md)) führt Aufgabe für Aufgabe durch das Programm.
 
 **Ohne YAML zu schreiben:** Eine [Anweisung für einen KI-Assistenten](prompt/en.md)
 (auf Englisch) macht aus Ihren Regeln, in normalen Worten beschrieben, eine
@@ -109,11 +116,38 @@ anstelle von `problem.yaml` verwenden. (Eine ganze Woche auf einmal: siehe
 Leerzeichen am Zeilenanfang, Doppelpunkt und die Schreibweise der Namen (wie
 unter `recruiters`) prüfen. Das vollständige kommentierte Beispiel
 `example-full.yaml` zeigt alles Weitere: Verfügbarkeiten pro Person und
-Datum, Prioritäten, gemeinsame Gespräche …
+Datum, Prioritäten, gemeinsame Gespräche … `example-panel.yaml` plant eine
+Auswahlkommission, die übrigen Dateien `example-….yaml` anderes als
+Vorstellungsgespräche: eine Sendung, ein Kolloquium, Rollenspielrunden. Im
+Ordner `exemples-fr` liegen alle Beispiele auf Französisch.
+
+## Was es außerdem kann
+
+Jeder Punkt ist in der englischen Dokumentation beschrieben:
+
+- **Die Datei prüfen, bevor geplant wird:** `-check` liest die Problemdatei
+  und nennt, was nach einem Versehen aussieht, ohne etwas zu planen.
+- **Die Reihenfolge der Ziele wählen:** `objectives` in der Datei oder
+  `-objectives` auf der Kommandozeile; `-list-objectives` listet sie auf.
+  Siehe [An order for your case](README.md#an-order-for-your-case).
+- **Mehrere Bewerber auf einmal empfangen:** Ein Recruiter mit `capacity`
+  hält Gruppentermine, etwa eine Gruppenübung
+  ([Beispiel](example/sitting.yaml)).
+- **Einer von mehreren Recruitern:** Der Bewerber trifft einen aus einer
+  Auswahl, wer gerade passt ([Beispiel](example/assessors.yaml)).
+- **Ein Tag in Halbtagen:** Die Bewerber kommen für einen Vormittag oder
+  einen Nachmittag und gehen so früh wie möglich (Ziel `candidate-day-end`,
+  [Beispiel](example/session.yaml)).
+- **Orte und Fahrzeiten** zwischen den Terminen, für Besuche und Reisen
+  ([Tour](example/tour.yaml), [Reise](example/trip.yaml)).
+- **Einen Plan fortsetzen:** `-out` speichert ihn, `-start` setzt ihn fort;
+  mit `-fix-all` bleiben die bereits angekündigten Termine, wie sie sind.
+  Siehe
+  [Following, stopping and resuming](README.md#following-stopping-and-resuming).
 
 ## Installation
 
-Go 1.27.3 oder neuer, ohne C-Abhängigkeit:
+Go 1.27.4 oder neuer, ohne C-Abhängigkeit:
 
 ```sh
 go install github.com/FrederickFrance/igiveyouarendezvous/cmd/igiveyouarendezvous@latest

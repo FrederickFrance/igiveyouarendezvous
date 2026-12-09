@@ -5,8 +5,11 @@
 
 [English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · [ไทย](README.th.md) · [tlhIngan Hol](README.tlh.md) · **Ch'ti**
 
-Ch'est un programme pour planifier ches intertiens intre ches candidats et
-ches recruteus, in Go.
+**T'as les disponibilités d'tertous ; igiveyouarendezvous i fait
+ch'planning.** Qui qu'i vot qui, et quand, pour chinquante candidats et chinq
+recruteus su eune semaine comme pour eune seule journée. Un sondache comme
+Doodle ou Framadate i ramasse ches disponibilités ; ch'programme-chi i fait
+ch'planning qui vient après. In Go, et te n'payes rin (0BSD ou WTFPL).
 
 Chaque candidat i vot tous ses recruteus dins l'période (eune journée, eune
 semaine…), avec un écart minimum et maximum intre deux intertiens (par
@@ -25,6 +28,9 @@ d'rôle](example/fr/roleplay.yaml).
 
 **[Essayer dins ch'navigateur](https://frederickfrance.github.io/igiveyouarendezvous/)**, sans rin installer : tout i s'calcule
 su vot' ordinateur, rin n'est invoyé.
+
+**Te débutes ?** [Ch'guide](GUIDE.fr.md) (in français) i t'esplique tout,
+eune tâche après l'eute.
 
 **Sans écrire ch'YAML :** [eune consigne pour un assistant IA](prompt/fr.md)
 i transforme tes règues, dites comme te les dirots à un collègue, in
@@ -100,7 +106,29 @@ semaine intière d'un coup, vos `from` et `to` dins `example-full.yaml`.)
 
 **Si cha n'va point**, ch'programme i dit quelle ligne qu'all' est fausse :
 r'garde les espaces au début, ch'deux-points, et si les noms is sont écrits
-comme sous `recruiters`. `example-full.yaml` i montre tout ch'reste.
+comme sous `recruiters`. `example-full.yaml` i montre tout ch'reste, et
+ch'dossier `exemples-fr` il a tous ches exempes in français.
+
+## Cho qu'i sait faire in pus
+
+Tout cha, ch'est espliqué in [français](README.fr.md) :
+
+- **R'garder ch'fichier avant d'planifier :** `-check` i lit ch'fichier pis i
+  dit cho qui a l'air d'eune bêtisse, sans rin planifier.
+- **Coisir l'ordre d'ches objectifs :** `objectives` dins ch'fichier ou bin
+  `-objectives` ; `-list-objectives` i les donne tertous.
+- **Vir plusieurs candidats in même temps :** un recruteu avec eune
+  `capacity` i fait des séances à plusieurs
+  ([exempe](example/fr/sitting.yaml)).
+- **Un recruteu parmi plusieurs :** ch'candidat i n'in vot qu'un, ch'ti qui
+  arrinche l'mieux ch'planning ([exempe](example/fr/assessors.yaml)).
+- **Eune journée par d'mi-journées :** ches candidats is viennent l'matin ou
+  bin l'après-midi, pis is s'in r'vont l'pus tôt possibe (objectif
+  `candidate-day-end`, [exempe](example/fr/session.yaml)).
+- **Ches indrots et l'temps d'route** intre deux rindez-vous
+  ([tournée](example/fr/tour.yaml), [voyache](example/fr/trip.yaml)).
+- **R'prinde un planning :** `-out` i l'garde, `-start` i l'continue ; avec
+  `-fix-all`, ches rindez-vous déjà annoncés is n'bougent pus.
 
 ## Pour l'installer
 

@@ -137,7 +137,7 @@ commentaires et des noms en français (les clés, elles, restent en anglais) :
 
 ## Installation
 
-Go 1.27.3 ou plus récent, sans dépendance C :
+Go 1.27.4 ou plus récent, sans dépendance C :
 
 ```sh
 go install github.com/FrederickFrance/igiveyouarendezvous/cmd/igiveyouarendezvous@latest

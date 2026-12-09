@@ -7,6 +7,8 @@
 
 nab: DaHjaj ghom Hoch. Qapla'!
 
+`-check`: De' yInuD! `capacity`: wa'logh ghom law'. [mIw](GUIDE.md).
+
 `together: true`: ghom Hoch, wa'logh. [Quj](example/roleplay.yaml)
 
 [DaH yIlo'!](https://frederickfrance.github.io/igiveyouarendezvous/)

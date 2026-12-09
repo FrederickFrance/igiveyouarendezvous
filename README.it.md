@@ -5,8 +5,12 @@
 
 [English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Italiano** · [ไทย](README.th.md) · [tlhIngan Hol](README.tlh.md) · [Ch'ti](README.pcd.md)
 
-Pianificazione di colloqui tra candidati e selezionatori, in Go, come comando
-o come libreria.
+**Avete le disponibilità di tutti; igiveyouarendezvous prepara il
+calendario.** Chi incontra chi, e quando, per cinquanta candidati e cinque
+selezionatori in una settimana come per un solo giorno. Un sondaggio come
+Doodle o Framadate raccoglie le disponibilità; questo programma prepara il
+calendario che viene dopo. In Go, come comando o come libreria, libero (0BSD
+o WTFPL).
 
 Ogni candidato incontra tutti i suoi selezionatori nel periodo pianificato
 (un giorno, una settimana…), con uno scarto minimo e massimo a scelta tra due
@@ -27,6 +31,9 @@ susseguono. Vedete gli esempi [trasmissione](example/show.yaml),
 
 **[Provalo online](https://frederickfrance.github.io/igiveyouarendezvous/)**: nel browser, senza installare nulla; tutto viene
 calcolato sul vostro computer, niente viene inviato.
+
+**Prima volta?** La [guida](GUIDE.md) (in inglese, anche in
+[francese](GUIDE.fr.md)) vi accompagna un compito alla volta.
 
 **Senza scrivere YAML:** un [prompt per un assistente IA](prompt/en.md) (in
 inglese) trasforma le vostre regole, descritte a parole, in un file del
@@ -108,11 +115,37 @@ di `problem.yaml`. (Per pianificare un'intera settimana in una volta: vedete
 controllate gli spazi a inizio riga, i due punti e che i nomi siano scritti
 come sotto `recruiters`. L'esempio completo e commentato, `example-full.yaml`,
 mostra tutto il resto: disponibilità per persona e per data, priorità,
-colloqui comuni…
+colloqui comuni… `example-panel.yaml` pianifica una commissione di selezione,
+e gli altri file `example-….yaml` cose diverse dai colloqui: una
+trasmissione, un convegno, partite di gioco di ruolo. La cartella
+`exemples-fr` li contiene tutti in francese.
+
+## Che cos'altro sa fare
+
+Ogni punto è descritto nella documentazione in inglese:
+
+- **Controllare il file prima di pianificare:** `-check` legge il file del
+  problema e segnala ciò che sembra una svista, senza pianificare nulla.
+- **Scegliere l'ordine degli obiettivi:** `objectives` nel file oppure
+  `-objectives` sulla riga di comando; `-list-objectives` li elenca. Vedere
+  [An order for your case](README.md#an-order-for-your-case).
+- **Ricevere più candidati insieme:** un selezionatore con `capacity` tiene
+  sessioni di gruppo, per esempio una prova collettiva
+  ([esempio](example/sitting.yaml)).
+- **Uno tra più selezionatori:** il candidato ne incontra uno a scelta,
+  quello che conviene al calendario ([esempio](example/assessors.yaml)).
+- **Una giornata a mezze giornate:** i candidati vengono per una mattina o
+  per un pomeriggio e se ne vanno il prima possibile (obiettivo
+  `candidate-day-end`, [esempio](example/session.yaml)).
+- **Luoghi e tempi di spostamento** tra un incontro e l'altro, per visite e
+  viaggi ([giro](example/tour.yaml), [viaggio](example/trip.yaml)).
+- **Riprendere un calendario:** `-out` lo salva, `-start` lo riprende; con
+  `-fix-all` gli appuntamenti già annunciati restano dove sono. Vedere
+  [Following, stopping and resuming](README.md#following-stopping-and-resuming).
 
 ## Installazione
 
-Go 1.27.3 o successivo, senza dipendenze C:
+Go 1.27.4 o successivo, senza dipendenze C:
 
 ```sh
 go install github.com/FrederickFrance/igiveyouarendezvous/cmd/igiveyouarendezvous@latest
