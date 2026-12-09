@@ -1,6 +1,7 @@
 package planning
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -83,6 +84,7 @@ type instance struct {
 	o          Options
 	g          grid
 	availC     [][]bool // [candidate][slot]
+	freeRuns   [][]run  // [candidate]: the runs of free slots, one session each, for MinCandidateStays
 	availR     [][]bool // [recruiter][slot]
 	availQ     [][]bool // [request][slot], nil when the request has no availability of its own
 	day        []int    // [slot]: its day
@@ -225,6 +227,10 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 		clear(in.availC[c][:o.NotBefore*in.g.perDay]) // the fixed interviews, only, come before
 	}
 
+	if indexOf(in.crit, MinCandidateStays) >= 0 {
+		in.freeRuns = in.runs()
+	}
+
 	in.requestsOf = make([][]int, len(p.Candidates))
 	for r, req := range p.Requests {
 		in.requestsOf[req.Candidate] = append(in.requestsOf[req.Candidate], r)
@@ -245,6 +251,48 @@ func removeBreaks(available, pause []bool) {
 			available[t] = false
 		}
 	}
+}
+
+// run is a range of slots, from included, to excluded.
+type run struct{ from, to int }
+
+// runs returns, for each candidate, the runs of slots they are free in, cut
+// where a session ends: a candidate arrives at the start of the run that
+// holds their first interview of the day (see MinCandidateStays), as
+// Problem.freeParts has it from the times.
+func (in *instance) runs() [][]run {
+	out := make([][]run, len(in.availC))
+
+	for c, free := range in.availC {
+		for t := 0; t < len(free); t++ {
+			if !free[t] {
+				continue
+			}
+
+			from := t
+			for t+1 < len(free) && free[t+1] && in.session[t+1] == in.session[from] {
+				t++
+			}
+
+			out[c] = append(out[c], run{from, t + 1})
+		}
+	}
+
+	return out
+}
+
+// arrival returns the slot at which candidate c arrives for an interview at
+// slot t: the start of the run that holds it, or t itself for an interview
+// kept where they are not free (a fixed one).
+func (in *instance) arrival(c, t int) int {
+	runs := in.freeRuns[c]
+
+	i, _ := slices.BinarySearchFunc(runs, t, func(r run, t int) int { return cmp.Compare(r.to, t+1) })
+	if i < len(runs) && runs[i].from <= t {
+		return runs[i].from
+	}
+
+	return t
 }
 
 // shifts returns the times that shift the next interview and that the grid

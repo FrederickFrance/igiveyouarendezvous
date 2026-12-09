@@ -53,15 +53,18 @@ func TestCandidatesDayEndText(t *testing.T) {
 	require.Equal(t, "leave at 11:00 on average",
 		scoreText(p, oneDay, period{}, planning.Score{Objective: planning.MinCandidateDayEnds, Value: 12*60 + 10*60}))
 
-	// a comes twice, and leaves at ten then at fourteen; b at eleven.
+	// a comes twice, and leaves at ten then at fourteen; b at eleven. The
+	// mornings and the afternoon each get their own average.
 	twoDays := &planning.Schedule{Interviews: []planning.Interview{at(0, 0, 9), at(0, 1, 13), at(1, 1, 10)}}
-	require.Equal(t, "leave at 11:40 on average",
+	require.Equal(t, "leave at 11:40 on average (morning 10:30, afternoon 14:00)",
 		scoreText(p, twoDays, period{}, planning.Score{Objective: planning.MinCandidateDayEnds, Value: 10*60 + 14*60 + 11*60}))
 
 	require.Equal(t, "0", scoreText(p, &planning.Schedule{}, period{}, planning.Score{Objective: planning.MinCandidateDayEnds}))
 
 	require.Equal(t, "minutes", scoreUnit(planning.MinCandidateDayEnds))
 	require.Equal(t, "min", scoreDirection(planning.MinCandidateDayEnds))
+	require.Equal(t, "minutes", scoreUnit(planning.MinCandidateStays))
+	require.Equal(t, "min", scoreDirection(planning.MinCandidateStays))
 }
 
 // A meeting impossible only because it is held with an absent person, at
@@ -183,4 +186,50 @@ func TestThePlaceShownIsThatOfTheAlternativeHeld(t *testing.T) {
 
 	require.Equal(t, "Room A", p.PlaceOf(planning.Interview{Candidate: 0, Requests: []int{0}}))
 	require.Equal(t, "Hall", p.PlaceOf(planning.Interview{Candidate: 0, Requests: []int{1}}))
+}
+
+// The candidates of the mornings and those of the afternoons leave at very
+// different times: the average of both says little, so each half-day gets
+// its own when both come, a candidate counting in the half-day of their
+// first interview. The morning ends where the longest break starts, at
+// noon without breaks.
+func TestCandidatesDayEndByHalfDay(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "X"}}, Candidates: []planning.Candidate{{Name: "a"}, {Name: "b"}, {Name: "c"}}}
+	at := func(candidate int, hour, minute int) planning.Interview {
+		start := time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute
+		return planning.Interview{Candidate: candidate, Recruiters: []int{0}, Start: start, End: start + time.Hour}
+	}
+
+	// a leaves at ten and b at half past eleven, c at four.
+	s := &planning.Schedule{Interviews: []planning.Interview{at(0, 9, 0), at(1, 10, 30), at(2, 15, 0)}}
+	sc := planning.Score{Objective: planning.MinCandidateDayEnds, Value: 10*60 + 11*60 + 30 + 16*60}
+	require.Equal(t, "leave at 12:30 on average (morning 10:45, afternoon 16:00)", scoreText(p, s, period{}, sc))
+
+	// With a break from eleven to half past one, b starts in the morning
+	// still; with one from ten, b is of the afternoon.
+	require.Equal(t, "leave at 12:30 on average (morning 10:45, afternoon 16:00)", scoreText(p, s, period{morningEnd: 11 * time.Hour}, sc))
+	require.Equal(t, "leave at 12:30 on average (morning 10:00, afternoon 13:45)", scoreText(p, s, period{morningEnd: 10 * time.Hour}, sc))
+
+	// Only mornings: the average says it all.
+	s = &planning.Schedule{Interviews: []planning.Interview{at(0, 9, 0), at(1, 10, 30)}}
+	sc.Value = 10*60 + 11*60 + 30
+	require.Equal(t, "leave at 10:45 on average", scoreText(p, s, period{}, sc))
+}
+
+// The stays are minutes added over the candidates and the days they come:
+// the schedule says how long they stay on average.
+func TestCandidatesStayText(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "X"}}, Candidates: []planning.Candidate{{Name: "a"}, {Name: "b"}}}
+	s := &planning.Schedule{Interviews: []planning.Interview{
+		{Candidate: 0, Recruiters: []int{0}, Start: 9 * time.Hour, End: 10 * time.Hour},
+		{Candidate: 1, Recruiters: []int{0}, Start: 14 * time.Hour, End: 15 * time.Hour},
+	}}
+
+	require.Equal(t, "stay 1h30 on average", scoreText(p, s, period{}, planning.Score{Objective: planning.MinCandidateStays, Value: 60 + 120}))
+	require.Equal(t, "stay 45 min on average", scoreText(p, s, period{}, planning.Score{Objective: planning.MinCandidateStays, Value: 90}))
+	require.Equal(t, "0", scoreText(p, &planning.Schedule{}, period{}, planning.Score{Objective: planning.MinCandidateStays}))
 }

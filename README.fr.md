@@ -865,7 +865,8 @@ choix d'un candidat ont des lieux.
 | `panel-spread` | minimise l'écart entre le jury qui tient le plus d'entretiens et celui qui en tient le moins, parmi les jurys nommés (`panels`) : des journées de même longueur ; un jury que personne ne rencontre n'en tient aucun |
 | `candidate-wait` | minimise l'attente des candidats entre deux entretiens d'une même journée (utile quand `max-gap` n'est pas `0`) |
 | `candidate-breaks` | minimise le nombre de fois où un candidat attend entre deux entretiens d'une même journée, chaque attente comptée une fois quelle qu'en soit la durée |
-| `candidate-day-end` | laisse repartir les candidats le plus tôt possible : minimise la fin du dernier entretien de chaque candidat dans la journée, additionnée sur les candidats et les jours où ils viennent (pour des candidats qui arrivent tous à l'ouverture) |
+| `candidate-day-end` | laisse repartir les candidats le plus tôt possible : minimise la fin du dernier entretien de chaque candidat dans la journée, comme heure du jour, additionnée sur les candidats et les jours où ils viennent ; favorise le matin quand un candidat peut venir l'une ou l'autre demi-journée |
+| `candidate-stay` | fait rester les candidats le moins longtemps possible : minimise le temps depuis leur arrivée, à l'ouverture de leur demi-journée ou plus tard s'ils ne sont libres que plus tard, jusqu'à la fin de leur dernier entretien, additionné sur les candidats et les jours où ils viennent (pour des candidats qui arrivent tous à l'ouverture) |
 | `earliest` | place les entretiens le plus tôt possible dans la période |
 | `day-end` | finit chaque journée le plus tôt possible : réduit la fin du dernier entretien du jour, additionnée sur les jours avec entretiens |
 | `span` | termine le plus tôt possible : minimise le temps entre le début du premier entretien et la fin du dernier, sur toute la période, nuits comprises |
@@ -995,6 +996,19 @@ moment où chaque candidat a fini ; à sa place, les candidats repartent à
 13 h 05. Et quand chaque candidat est convoqué pour son premier entretien
 plutôt que pour l'ouverture, c'est le temps entre deux entretiens qu'il
 passe à attendre : `candidate-wait` est alors celui qu'il faut mettre là.
+
+Ici, la demi-journée de chaque candidat est fixée. Quand un candidat peut
+venir le matin ou l'après-midi, `candidate-day-end` lit la fin de sa
+journée sur l'horloge, et le matin l'emporte : repartir à dix heures et
+demie compte quatre heures de moins que repartir à quatorze heures trente,
+alors que les deux sont restés aussi longtemps. `candidate-stay` compte ce
+qu'ils restent, depuis leur arrivée (l'ouverture de leur demi-journée, ou
+plus tard s'ils ne sont libres que plus tard) jusqu'à la fin de leur
+dernier entretien : `[meetings, candidate-stay, recruiter-span]`. Sur
+l'exemple, où cela ne change rien, les candidats restent 2h03 en moyenne
+et les recruteurs toujours 21 h 15 à eux tous. Avec les demi-journées, la
+sortie dit quand repartent les candidats de chacune : `leave at 13:03 on
+average (morning 10:35, afternoon 15:32)`.
 
 ## Suivre, arrêter et reprendre
 

@@ -120,10 +120,15 @@ a des valeurs par défaut) :
   lui aussi : `[meetings, recruiter-idle-max, recruiter-idle]`. Sauf si les
   attentes doivent être égales, préfère-le à l'écart, qui fait attendre
   plus ceux qui attendent peu. « Les candidats arrivent tous à l'ouverture
-  et doivent repartir dès que possible » est `candidate-day-end`, la fin du
-  dernier entretien de chaque candidat, avec les recruteurs après lui :
-  `[meetings, candidate-day-end, recruiter-span]` ; quand chaque candidat
-  vient pour son premier entretien, c'est `candidate-wait`.
+  et doivent repartir dès que possible » est `candidate-stay`, le temps
+  passé depuis l'ouverture de leur demi-journée (ou depuis qu'ils sont
+  libres, si c'est plus tard) jusqu'à la fin de leur dernier entretien,
+  avec les recruteurs après lui : `[meetings, candidate-stay,
+  recruiter-span]` ; `candidate-day-end`, la fin comme heure du jour,
+  favorise le matin quand un candidat peut venir l'une ou l'autre
+  demi-journée : garde-le pour « que tout le monde soit parti le plus tôt
+  possible ». Quand chaque candidat vient pour son premier entretien, c'est
+  `candidate-wait`.
 
 Certaines clés ne servent qu'à un usage : laisse-les de côté sauf si mes
 règles les demandent.

@@ -7,6 +7,22 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.34.0] - 2026-12-08 "Sim" ⏳
+
+### Added
+
+- **`candidate-stay`**, the time each candidate stays: from their arrival,
+  at the opening of their half-day or later when they are free later, to
+  the end of their last interview, summed over the candidates and the days
+  they come. `candidate-day-end` reads the end on the clock, and favours
+  the morning when a candidate could come either half-day: leaving at half
+  past ten counts four hours less than leaving at half past two, though
+  both stayed as long. In the demo too.
+- **Each half-day leaves at its own time**: when candidates come in the
+  morning and in the afternoon, the line of `candidate-day-end` says when
+  those of each leave on average, `leave at 13:03 on average (morning
+  10:35, afternoon 15:32)`.
+
 ## [0.33.0] - 2026-12-07 "Piper Halliwell" ⏸️
 
 ### Changed

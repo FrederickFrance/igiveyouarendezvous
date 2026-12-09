@@ -19,6 +19,9 @@ type period struct {
 	dates     []string
 	open      int
 	notBefore int
+	// morningEnd ends the mornings (see planning.Options.HalfDays); zero
+	// means noon.
+	morningEnd time.Duration
 }
 
 // when formats the day and the times of an interval: "Mon 2026-11-02
@@ -479,16 +482,19 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 
 		return "average end " + planning.Clock(time.Duration(sc.Value/len(s.Interviews))*time.Minute)
 	case planning.MinCandidateDayEnds: // the end of each candidate's day, as a time of day, summed
-		days := map[[2]int]bool{}
-		for _, iv := range s.Interviews {
-			days[[2]int{iv.Candidate, int(iv.Start / planning.DayLength)}] = true
-		}
-
+		days := candidateDays(s)
 		if len(days) == 0 {
 			return strconv.Itoa(sc.Value)
 		}
 
-		return "leave at " + planning.Clock(time.Duration(sc.Value/len(days))*time.Minute) + " on average"
+		return "leave at " + planning.Clock(time.Duration(sc.Value/len(days))*time.Minute) + " on average" + pe.halves(days)
+	case planning.MinCandidateStays: // each candidate's stay, day by day, summed
+		days := candidateDays(s)
+		if len(days) == 0 {
+			return strconv.Itoa(sc.Value)
+		}
+
+		return "stay " + hours(sc.Value/len(days)) + " on average"
 	case planning.MinDayEnds: // the end of each day, as a time of day, summed
 		days := map[int]bool{}
 		for _, iv := range s.Interviews {
@@ -552,6 +558,57 @@ func recruiterNames(p *planning.Problem, recruiters []int) string {
 	}
 
 	return strings.Join(names, " + ")
+}
+
+// day is the first start and the last end of a candidate's interviews of one
+// day, as times of day.
+type day struct{ first, last time.Duration }
+
+// candidateDays returns the days of the candidates, by candidate and day.
+func candidateDays(s *planning.Schedule) map[[2]int]day {
+	days := map[[2]int]day{}
+
+	for _, iv := range s.Interviews {
+		d := int(iv.Start / planning.DayLength)
+		midnight := time.Duration(d) * planning.DayLength
+		k := [2]int{iv.Candidate, d}
+
+		if was, ok := days[k]; ok {
+			days[k] = day{min(was.first, iv.Start-midnight), max(was.last, iv.End-midnight)}
+		} else {
+			days[k] = day{iv.Start - midnight, iv.End - midnight}
+		}
+	}
+
+	return days
+}
+
+// halves says when the candidates of the mornings and those of the
+// afternoons leave on average, when both come: " (morning 10:41, afternoon
+// 15:25)". A candidate belongs to the half-day of their first interview.
+func (pe period) halves(days map[[2]int]day) string {
+	morningEnd := pe.morningEnd
+	if morningEnd == 0 {
+		morningEnd = planning.Noon
+	}
+
+	var sum, n [2]time.Duration
+
+	for _, d := range days {
+		h := 0
+		if d.first >= morningEnd {
+			h = 1
+		}
+
+		sum[h] += d.last
+		n[h]++
+	}
+
+	if n[0] == 0 || n[1] == 0 {
+		return ""
+	}
+
+	return " (morning " + planning.Clock(sum[0]/n[0]) + ", afternoon " + planning.Clock(sum[1]/n[1]) + ")"
 }
 
 // hours formats minutes as "1h30" or "45 min".
