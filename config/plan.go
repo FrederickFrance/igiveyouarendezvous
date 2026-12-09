@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
@@ -58,7 +58,9 @@ type planInterview struct {
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (pi *planInterview) UnmarshalYAML(n *yaml.Node) error {
+func (pi *planInterview) UnmarshalYAML(n *yaml.Node) error { return own(pi.unmarshal(n)) }
+
+func (pi *planInterview) unmarshal(n *yaml.Node) error {
 	type plain planInterview
 
 	var v plain

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
@@ -63,7 +63,9 @@ func (a Availability) IsSet() bool {
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (a *Availability) UnmarshalYAML(n *yaml.Node) error {
+func (a *Availability) UnmarshalYAML(n *yaml.Node) error { return own(a.unmarshal(n)) }
+
+func (a *Availability) unmarshal(n *yaml.Node) error {
 	if n.Kind != yaml.MappingNode {
 		return a.Daily.UnmarshalYAML(n)
 	}
@@ -98,7 +100,9 @@ func (a *Availability) UnmarshalYAML(n *yaml.Node) error {
 type Duration time.Duration
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
+func (d *Duration) UnmarshalYAML(n *yaml.Node) error { return own(d.unmarshal(n)) }
+
+func (d *Duration) unmarshal(n *yaml.Node) error {
 	if n.Kind != yaml.ScalarNode {
 		return fmt.Errorf("line %d: a duration is expected", n.Line)
 	}
@@ -155,7 +159,9 @@ type Gap planning.Gap
 var daysPattern = regexp.MustCompile(`^(\d+)\s*(?:d|days?)$`)
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (g *Gap) UnmarshalYAML(n *yaml.Node) error {
+func (g *Gap) UnmarshalYAML(n *yaml.Node) error { return own(g.unmarshal(n)) }
+
+func (g *Gap) unmarshal(n *yaml.Node) error {
 	if n.Kind != yaml.ScalarNode {
 		return fmt.Errorf("line %d: a gap is expected, such as 0, 30m or 3d", n.Line)
 	}
@@ -240,7 +246,9 @@ type Meet struct {
 type Meets []Meet
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (m *Meets) UnmarshalYAML(n *yaml.Node) error {
+func (m *Meets) UnmarshalYAML(n *yaml.Node) error { return own(m.unmarshal(n)) }
+
+func (m *Meets) unmarshal(n *yaml.Node) error {
 	out := Meets{}
 
 	switch n.Kind {
@@ -282,6 +290,13 @@ func (m *Meets) UnmarshalYAML(n *yaml.Node) error {
 // readMeet reads one recruiter of a mapping of meet: its value is a rank, a
 // duration, or both in a mapping {rank: 1, duration: 15m}.
 func readMeet(key, value *yaml.Node) (Meet, error) {
+	switch {
+	case key.Kind != yaml.ScalarNode: // {[Ada]: 1} or {{}: 1}, which would name nobody
+		return Meet{}, fmt.Errorf("line %d: the name of a recruiter is expected before the colon, such as {Ada: 1}", key.Line)
+	case NormalizeName(key.Value) == "":
+		return Meet{}, fmt.Errorf("line %d: an empty name", key.Line)
+	}
+
 	meet := Meet{Recruiter: key.Value}
 	wrong := fmt.Errorf("line %d: %s: a rank is expected, 1, 2... or X for any time, a duration such as 15m, or both, {rank: 1, duration: 15m}", value.Line, key.Value)
 
@@ -387,7 +402,9 @@ var weekdayNames = map[string]time.Weekday{
 type Weekday time.Weekday
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (wd *Weekday) UnmarshalYAML(n *yaml.Node) error {
+func (wd *Weekday) UnmarshalYAML(n *yaml.Node) error { return own(wd.unmarshal(n)) }
+
+func (wd *Weekday) unmarshal(n *yaml.Node) error {
 	if n.Kind != yaml.ScalarNode {
 		return fmt.Errorf("line %d: a day of the week is expected", n.Line)
 	}
@@ -406,7 +423,9 @@ func (wd *Weekday) UnmarshalYAML(n *yaml.Node) error {
 type Date string
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (d *Date) UnmarshalYAML(n *yaml.Node) error {
+func (d *Date) UnmarshalYAML(n *yaml.Node) error { return own(d.unmarshal(n)) }
+
+func (d *Date) unmarshal(n *yaml.Node) error {
 	if n.Kind != yaml.ScalarNode {
 		return fmt.Errorf("line %d: a date is expected", n.Line)
 	}
@@ -445,7 +464,9 @@ func DateOf(from string, day int) string {
 type Intervals []planning.Interval
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (iv *Intervals) UnmarshalYAML(n *yaml.Node) error {
+func (iv *Intervals) UnmarshalYAML(n *yaml.Node) error { return own(iv.unmarshal(n)) }
+
+func (iv *Intervals) unmarshal(n *yaml.Node) error {
 	var parts []string
 
 	switch n.Kind {
@@ -569,7 +590,9 @@ type Travel struct {
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (t *Travel) UnmarshalYAML(n *yaml.Node) error {
+func (t *Travel) UnmarshalYAML(n *yaml.Node) error { return own(t.unmarshal(n)) }
+
+func (t *Travel) unmarshal(n *yaml.Node) error {
 	if n.Kind != yaml.MappingNode {
 		return fmt.Errorf("line %d: travel has a default and journeys, such as [Paris, Lyon, 2h]", n.Line)
 	}
@@ -604,7 +627,9 @@ type Journey struct {
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (j *Journey) UnmarshalYAML(n *yaml.Node) error {
+func (j *Journey) UnmarshalYAML(n *yaml.Node) error { return own(j.unmarshal(n)) }
+
+func (j *Journey) unmarshal(n *yaml.Node) error {
 	bad := fmt.Errorf("line %d: a journey is [from, to, time], such as [Paris, Lyon, 2h]", n.Line)
 
 	if n.Kind != yaml.SequenceNode || len(n.Content) != 3 {
@@ -653,7 +678,9 @@ type Meeting struct {
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (m *Meeting) UnmarshalYAML(n *yaml.Node) error {
+func (m *Meeting) UnmarshalYAML(n *yaml.Node) error { return own(m.unmarshal(n)) }
+
+func (m *Meeting) unmarshal(n *yaml.Node) error {
 	if n.Kind != yaml.MappingNode {
 		return fmt.Errorf("line %d: a meeting is {with: [recruiters], duration: 1h}, with times or a rank if needed", n.Line)
 	}

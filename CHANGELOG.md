@@ -7,6 +7,32 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.37.0] - 2026-12-08 "Guillaume Tell" 🍎
+
+### Fixed
+
+- **A syntax error of a file names the line of the mistake.** It named the
+  line before, often an empty line or a comment, sometimes ten lines above
+  the key out of place. Of 474 spoilt variants of the examples where the
+  line given changes, it is now within one line of the mistake 376 times,
+  against 22 before.
+- A recruiter of `meet:` named by a mapping or a list (`{[Ada]: 1}`), or
+  with an empty name, is refused on its line, instead of `"" is not a
+  recruiter of the file`. Found by fuzzing the reader of the files again.
+
+### Changed
+
+- The files are read and written by **yaml v4** (`go.yaml.in/yaml/v4`
+  4.0.0); v3 now only receives security fixes. Nothing else changes: the
+  examples give the same schedules, the same files of the next day and the
+  same tables, byte for byte, and 3,228 spoilt variants of them are
+  refused, or accepted, as before.
+- An error of yaml about a value says "cannot construct" where it said
+  "cannot unmarshal", such as "line 3: cannot construct !!str `maybe` into
+  int".
+- The demo is about 6 % heavier to download (2.3 MB compressed instead of
+  2.2).
+
 ## [0.36.0] - 2026-12-08 "Hermes Conrad" 🗃️
 
 ### Added

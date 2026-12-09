@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Format is the syntax of a file.
@@ -278,10 +278,15 @@ func write(w io.Writer, n *yaml.Node, f Format) error {
 		n = clone(n)
 		nullsShown(n, false)
 
-		enc := yaml.NewEncoder(w)
-		enc.SetIndent(2)
+		// As the files have always been written: two spaces, the dashes
+		// of a list indented, and long lines left whole (the v3 defaults
+		// of yaml fold them at 80 characters).
+		enc, err := yaml.NewDumper(w, yaml.WithV3Defaults(), yaml.WithIndent(2), yaml.WithLineWidth(-1))
+		if err != nil {
+			return err
+		}
 
-		if err := enc.Encode(n); err != nil {
+		if err := enc.Dump(n); err != nil {
 			return err
 		}
 

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 func TestFormatOf(t *testing.T) {
@@ -135,6 +135,23 @@ func TestWriteKeepsYAMLComments(t *testing.T) {
 	t.Parallel()
 
 	text := "# head\n\na: 1 # one\n# before b\nb: [x, y]\n"
+
+	doc, err := parse([]byte(text))
+	require.NoError(t, err)
+
+	var b bytes.Buffer
+	require.NoError(t, write(&b, doc, YAML))
+	require.Equal(t, text, b.String())
+}
+
+// A long line is written whole, as it was read: with yaml v4, the encoder
+// of the v3 defaults folds the lines at 80 characters, and the juries of
+// example/defences.yaml came back cut in two in the file of the next day.
+func TestWriteKeepsLongLinesWhole(t *testing.T) {
+	t.Parallel()
+
+	text := "panels:\n  Jury Monday: {members: [Ada, Bruno, Chloé], availability: {2026-06-15: '08:30-16:30'}, place: Room 101}\n" +
+		"objectives: [priorities, urgency, meetings, recruiters, recruiter-half-days, interviews, recruiter-span] # the order\n"
 
 	doc, err := parse([]byte(text))
 	require.NoError(t, err)

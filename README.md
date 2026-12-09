@@ -1258,7 +1258,7 @@ publishes it on GitHub Pages whenever `main` changes. Pages must be set to
 
 | Module | License | Used by |
 |---|---|---|
-| go.yaml.in/yaml/v3 | MIT and Apache-2.0 | `config` |
+| go.yaml.in/yaml/v4 | MIT and Apache-2.0 | `config` |
 | github.com/stretchr/testify | MIT | tests only |
 | github.com/santhosh-tekuri/jsonschema/v6 | Apache-2.0 | tests only (the schemas) |
 

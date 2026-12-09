@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
@@ -30,7 +30,9 @@ type Panel struct {
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (ps *Panels) UnmarshalYAML(n *yaml.Node) error {
+func (ps *Panels) UnmarshalYAML(n *yaml.Node) error { return own(ps.unmarshal(n)) }
+
+func (ps *Panels) unmarshal(n *yaml.Node) error {
 	switch n.Kind {
 	case yaml.SequenceNode:
 		return n.Decode(&ps.Unnamed)

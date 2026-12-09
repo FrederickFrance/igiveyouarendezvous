@@ -1314,7 +1314,7 @@ régler Pages sur « GitHub Actions », dans Settings > Pages.
 
 | Module | Licence | Utilisé par |
 |---|---|---|
-| go.yaml.in/yaml/v3 | MIT et Apache-2.0 | `config` |
+| go.yaml.in/yaml/v4 | MIT et Apache-2.0 | `config` |
 | github.com/stretchr/testify | MIT | tests seulement |
 | github.com/santhosh-tekuri/jsonschema/v6 | Apache-2.0 | tests seulement (les schémas) |
 
