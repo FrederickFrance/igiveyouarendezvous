@@ -1151,7 +1151,27 @@ golangci-lint run           # strict linter (.golangci.yml), version 2.15 or lat
 
 The tests check the examples and the files the command writes against the
 JSON schemas, and that the schemas know the same keys and objectives as the
-code. To contribute, report a problem or a vulnerability: the
+code. Three fuzz targets (`config/fuzz_test.go`) feed the readers with
+files bent at random, from the examples on: a problem file, followed to the
+schedule and the file of the rest, which must read back; a plan file
+(`-start`); each kind of value on its own. `go test` plays the cases kept in
+`config/testdata/fuzz`; to look for new ones, one target at a time:
+
+```sh
+go test ./config -run '^$' -fuzz '^FuzzProblemFile$' -fuzztime 10m   # or FuzzPlanFile, FuzzValues
+```
+
+The command is built with profile-guided optimisation: `go build` and `go
+install` pick up `cmd/igiveyouarendezvous/default.pgo`, a CPU profile of
+the search on the examples, and the same moves take a few percent to about
+ten percent less time; the schedules are the same. After a change to the
+search, write the profile again and compare with `go build -pgo=off`:
+
+```sh
+go run scripts/pgo.go . cmd/igiveyouarendezvous/default.pgo
+```
+
+To contribute, report a problem or a vulnerability: the
 [contributing guide](CONTRIBUTING.md) and the [security policy](SECURITY.md).
 
 The GitHub CI (`.github/workflows/ci.yml`) runs the tests with the coverage,

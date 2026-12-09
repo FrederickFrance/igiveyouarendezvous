@@ -7,6 +7,39 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.32.0] - 2026-12-07 "Pennywise" 🎈
+
+### Fixed
+
+- **A file written back reads back.** Recruiters or candidates written on
+  one line, with nothing after a name (`recruiters: {Bob, Chloe}`), were
+  read, but written back with an empty string in place of nothing: the
+  file of the rest (`-rest`) did not read again the next day. Nothing is
+  now written `~`, as YAML has it.
+- **A key given twice in one mapping is refused**, in YAML as it was in
+  JSON, with the line of the first one: `meet: {Ada, Ada}` was read, and
+  written back in JSON as a file that did not read again.
+- **A candidate written without anything is refused**, as one written
+  `Alice: {}` was: both lack the recruiters to meet, which the schema
+  already asked for. An empty list (`meet: []`) is still accepted.
+
+### Changed
+
+- **Profile-guided optimisation.** The command is built with a CPU profile
+  of the search on the examples (`cmd/igiveyouarendezvous/default.pgo`,
+  written by `scripts/pgo.go`), which `go build` and `go install` pick up by
+  themselves: the same moves take a few percent to about ten percent less
+  time, depending on the problem, and the schedules are the same, seed for
+  seed.
+
+### Added
+
+- **Fuzz targets** for the readers (`config/fuzz_test.go`): a problem file
+  followed to the schedule and the file of the rest, a plan file, every
+  kind of value on its own. The first defect above was found by one of
+  them, and the key given twice too; the cases are kept with the tests. See
+  Development in the README.
+
 ## [0.31.0] - 2026-12-07 "Nyota Uhura" 🖖
 
 ### Changed

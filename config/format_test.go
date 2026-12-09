@@ -161,3 +161,65 @@ func TestNodeBuilders(t *testing.T) {
 	require.NoError(t, write(&b, n, YAML))
 	require.Equal(t, "name: \"true\"\nn: 3\nok: true\ndate: 2026-11-03\nwho: [a, \"1\"]\ndeep:\n  - {}\n", b.String())
 }
+
+// An empty value on one line, such as Bob in "recruiters: {Bob, Chloe}",
+// reads as a recruiter with nothing set; written back as an empty string
+// between quotes, it read as a string, and the file of the rest (-rest) did
+// not read back. Found by
+// FuzzProblemFile with "candidates: {0}".
+func TestAnEmptyValueOnOneLineIsWrittenSoItReadsBack(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{
+		"recruiters: {Bob, Chloe}\ncandidates:\n  Alice:\n    meet: [Bob, Chloe]\n",
+		"recruiters: {Bob: , Chloe: }\ncandidates:\n  Alice:\n    meet: [Bob]\n",
+		"recruiters:\n  Bob:\ncandidates: {Alice: {meet: [Bob]}, Dan: {meet: [Bob], availability: [09:00-10:00, ]}}\n",
+	} {
+		f, err := Parse([]byte(text))
+		require.NoError(t, err, text)
+
+		var b bytes.Buffer
+		require.NoError(t, f.Write(&b, YAML))
+
+		_, err = Parse(b.Bytes())
+		require.NoError(t, err, "written:\n%s", b.String())
+	}
+
+	// The tree read stays as it was: only what is written changes.
+	f, err := Parse([]byte("recruiters: {Bob}\ncandidates:\n  Alice:\n    meet: [Bob]\n"))
+	require.NoError(t, err)
+
+	var written bytes.Buffer
+	require.NoError(t, f.Write(&written, YAML))
+	require.Empty(t, value(f.doc.Content[0], "recruiters").Content[1].Value)
+
+	// A block keeps its empty values as they were written.
+	text := "recruiters:\n  Bob:\ncandidates:\n  Alice:\n    meet: [Bob]\n"
+	f, err = Parse([]byte(text))
+	require.NoError(t, err)
+
+	var b bytes.Buffer
+	require.NoError(t, f.Write(&b, YAML))
+	require.Equal(t, text, b.String())
+}
+
+// A key given twice in one mapping is refused in YAML as in JSON. The YAML
+// reader kept both: "meet: {Ada, Ada}" was read, and written back in JSON
+// as a file that did not read again. Found by FuzzProblemFile.
+func TestAKeyGivenTwiceIsRefused(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]string{
+		"recruiters:\n  Ada:\ncandidates:\n  Bo:\n    meet: {Ada, Ada}\n":                                `line 5: "Ada" is already given line 5`,
+		"recruiters:\n  Ada:\n    duration: 1h\n    duration: 2h\ncandidates:\n  Bo:\n    meet: [Ada]\n": `line 4: "duration" is already given line 3`,
+		"day: 09:00-12:00\nday: 14:00-17:00\nrecruiters:\n  Ada:\ncandidates:\n  Bo:\n    meet: [Ada]\n": `line 2: "day" is already given line 1`,
+		`{"recruiters": {"Ada": null}, "candidates": {"Bo": {"meet": {"Ada": 1, "Ada": 2}}}}`:            `line 1: "Ada" is given twice`,
+	} {
+		_, err := Parse([]byte(text))
+		require.EqualError(t, err, want, text)
+	}
+
+	// The same name in two mappings is no repetition.
+	_, err := Parse([]byte("recruiters:\n  Ada:\n  Bo:\ncandidates:\n  Cy:\n    meet: {Ada: 1}\n  Di:\n    meet: {Ada: 1, Bo: 2}\n"))
+	require.NoError(t, err)
+}
