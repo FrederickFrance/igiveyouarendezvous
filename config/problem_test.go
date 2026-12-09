@@ -237,6 +237,35 @@ candidates:
 	}
 }
 
+// A mistake of indentation is reported on its own line. With yaml v3, the
+// error named the line before, often an empty one, or a comment, sometimes
+// ten lines above; the key that is out of place is on line 6 here.
+func TestASyntaxErrorNamesTheLineOfTheMistake(t *testing.T) {
+	t.Parallel()
+
+	text := "day: 09:00-17:00\nduration: 45m\n\nobjectives: [meetings]\n\n  Marc:\n    duration: 30m\ncandidates:\n  Ann: {meet: [Marc]}\n"
+
+	_, err := Parse([]byte(text))
+	require.EqualError(t, err, "yaml: line 6: did not find expected key")
+}
+
+// An error of yaml about a value is given on its line, once; an error of
+// this package, which names its line itself, is given as it is written,
+// even nested in names (see ownError).
+func TestTheErrorsOfTheFileNameTheirLineOnce(t *testing.T) {
+	t.Parallel()
+
+	for text, msg := range map[string]string{
+		"recruiters: {R: }\ncandidates:\n  A: {meet: [R], priority: maybe}":               "A: line 3: cannot construct !!str `maybe` into int",
+		"recruiters:\n  R: {duration: soon}\ncandidates: {}":                              `R: line 2: invalid duration "soon" (examples: 45m, 1h30, 90)`,
+		"recruiters: {R: }\ncandidates:\n  A: {}":                                         `A: line 3: "meet" is missing: the recruiters to meet (or "meetings")`,
+		"recruiters: {R: }\ncandidates: {}\ntravel:\n  journeys: [[Paris, ' Paris', 2h]]": "line 4: a journey from Paris to itself",
+	} {
+		_, err := Parse([]byte(text))
+		require.EqualError(t, err, msg, text)
+	}
+}
+
 func TestProblemFileErrors(t *testing.T) {
 	t.Parallel()
 
@@ -250,6 +279,9 @@ func TestProblemFileErrors(t *testing.T) {
 		"recruiters: {R: }\ncandidates:\n  A: {}":                               `A: line 3: "meet" is missing`,
 		"recruiters: {R: }\ncandidates:\n  A:\n    meet:":                       `A: line 4: "meet" is missing`,
 		"recruiters: {R: }\ncandidates:\n  A: {meet: [R], priority: 0}":         "the priority is 1 or more",
+		"recruiters: {R: }\ncandidates:\n  A: {meet: {{}: 1}}":                  "A: line 3: the name of a recruiter is expected before the colon, such as {Ada: 1}",
+		"recruiters: {R: }\ncandidates:\n  A: {meet: {[R]: 1}}":                 "A: line 3: the name of a recruiter is expected before the colon",
+		"recruiters: {R: }\ncandidates:\n  A: {meet: {' ': 1}}":                 "A: line 3: an empty name",
 		"recruiters: {R: }\ncandidates:\n  A: {meet: {R: 15m}, together: true}": "line 3: together, everybody meets at once: no durations in meet",
 		"recruiters: [R]\ncandidates: {}":                                       "line 1: names are expected",
 		"recruiters:\n  R:\n  ' R ':\ncandidates: {}":                           `line 3: "R" is already given line 2`,

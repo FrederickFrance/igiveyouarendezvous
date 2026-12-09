@@ -70,7 +70,7 @@ import (
 	"strings"
 	"time"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
@@ -165,7 +165,9 @@ type Candidate struct {
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (c *Candidate) UnmarshalYAML(n *yaml.Node) error {
+func (c *Candidate) UnmarshalYAML(n *yaml.Node) error { return own(c.unmarshal(n)) }
+
+func (c *Candidate) unmarshal(n *yaml.Node) error {
 	var raw struct {
 		Meet         *Meets       `yaml:"meet"`
 		Meetings     []Meeting    `yaml:"meetings"`
@@ -223,7 +225,9 @@ type Entry[T any] struct {
 
 // UnmarshalYAML implements yaml.Unmarshaler. A name without value takes the
 // default values.
-func (nm *Named[T]) UnmarshalYAML(n *yaml.Node) error {
+func (nm *Named[T]) UnmarshalYAML(n *yaml.Node) error { return own(nm.unmarshal(n)) }
+
+func (nm *Named[T]) unmarshal(n *yaml.Node) error {
 	if n.Kind != yaml.MappingNode {
 		return fmt.Errorf("line %d: names are expected, each followed by a colon", n.Line)
 	}
@@ -863,7 +867,7 @@ func (f *File) Next(p *planning.Problem, s *planning.Schedule) (*File, error) {
 
 		cands.Content = kept
 
-		if len(kept) == 0 { // "candidates: {}", with the comment of the key after it: yaml.v3 would put {} on the next line, unreadable
+		if len(kept) == 0 { // "candidates: {}", with the comment of the key after it: yaml would put {} on the next line, unreadable
 			cands.Style |= yaml.FlowStyle
 
 			for i := 0; i+1 < len(root.Content); i += 2 {
@@ -887,14 +891,50 @@ func (f *File) Write(w io.Writer, fm Format) error {
 	return write(w, f.doc, fm)
 }
 
-// typeError shortens the errors of yaml about types to their lines, such as
-// "line 3: cannot unmarshal !!str `maybe` into bool".
-func typeError(err error) error {
-	if te, ok := errors.AsType[*yaml.TypeError](err); ok {
-		return errors.New(strings.Join(te.Errors, "; "))
+// ownError is an error of an UnmarshalYAML of this package, which names its
+// line itself. yaml puts the line of the node in front of such an error, so
+// that a mistake nested in two names reads "line 4: Alice: line 4: line 4:
+// ..."; typeError takes it back as it was written.
+type ownError struct{ error }
+
+// own marks err as an error of this package (see ownError). The errors yaml
+// returns for the nodes below, already one by one, are left as they are.
+func own(err error) error {
+	if err == nil {
+		return nil
 	}
 
-	return err
+	if _, ok := errors.AsType[*yaml.LoadErrors](err); ok {
+		return err
+	}
+
+	if _, ok := errors.AsType[ownError](err); ok {
+		return err
+	}
+
+	return ownError{err}
+}
+
+// typeError shortens the errors of yaml to their lines, such as
+// "line 3: cannot construct !!str `maybe` into bool", and gives the errors
+// of this package as they were written (see ownError).
+func typeError(err error) error {
+	errs, ok := errors.AsType[*yaml.LoadErrors](err)
+	if !ok {
+		return err
+	}
+
+	messages := make([]string, 0, len(errs.Errors))
+
+	for _, e := range errs.Errors {
+		if mine, ok := errors.AsType[ownError](e); ok {
+			messages = append(messages, mine.Error())
+		} else {
+			messages = append(messages, fmt.Sprintf("line %d: %s", e.Mark.Line, e.Message))
+		}
+	}
+
+	return errors.New(strings.Join(messages, "; "))
 }
 
 // value returns the value of key in mapping m, or nil.
