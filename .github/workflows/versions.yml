@@ -1,6 +1,8 @@
-# Weekly watch over the versions Dependabot does not see: the Go of go.mod
-# and the golangci-lint of ci.yml. It opens an issue when a newer one is out,
-# and closes it once all is up to date; see scripts/versions.sh.
+# Weekly watch over the versions Dependabot does not see: the Go of go.mod,
+# the golangci-lint of ci.yml, and the new major versions of the modules we
+# depend on (a new major version is a module of another name, which
+# Dependabot never offers). It opens an issue when a newer one is out, and
+# closes it once all is up to date; see scripts/versions.sh.
 name: Versions
 
 on:
@@ -8,15 +10,18 @@ on:
     - cron: "41 6 * * 1" # Mondays, after the CI's weekly scan
   workflow_dispatch: # "Run workflow" button, to try it
 
-permissions:
-  contents: read
-  issues: write # to open, update and close its one issue
+permissions: {} # each job says what it needs
 
 jobs:
   versions:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write # to open, update and close its one issue
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # gh uses GH_TOKEN, not the token of .git
       - name: Compare with the latest releases
         env:
           GH_TOKEN: ${{ github.token }}

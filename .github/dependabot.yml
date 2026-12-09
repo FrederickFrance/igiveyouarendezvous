@@ -1,5 +1,8 @@
 # Dependabot opens a pull request when a dependency (Go module or GitHub
 # action) has a new version; the CI then tells whether it can be merged.
+# The actions are pinned by commit with their version beside (see ci.yml):
+# Dependabot raises both. It waits a week after a release (cooldown): a
+# version published to do harm is most often found and withdrawn by then.
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -7,8 +10,12 @@ updates:
     target-branch: dev # the work goes through dev, then main
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7

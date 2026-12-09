@@ -34,7 +34,7 @@ golangci-lint run
 `-short` leaves out the comparisons with an exhaustive search: they share
 nothing between goroutines, so the race detector has nothing to find there,
 and they take most of the time of the suite. The CI runs them too, with
-`osv-scanner`, and the tests compiled to
+`osv-scanner`, zizmor on the workflows, and the tests compiled to
 WebAssembly for the online demo (`.github/workflows/ci.yml`). A test that
 draws random problems takes its seeds from `planning.DeepSeeds`: the weekly
 deep run (`scripts/deep.sh`) then plays it on thousands of other problems.
@@ -47,6 +47,10 @@ The conventions of the project:
 - A new key of the problem file goes into the JSON schema
   (`schema/problem.schema.json`) too: the tests check that the schema and
   the code know the same keys. Every file of `example/` is run by the tests.
+- An action in a workflow is pinned by the commit of its version, with the
+  version in a comment (`uses: actions/checkout@<commit> # v7.0.1`), and
+  asks only for the permissions it needs, in its job: zizmor fails the CI
+  otherwise.
 - A change of behaviour is described in `README.md` and `README.fr.md` (the
   other READMEs are short and do not need it), and gets a line under
   "Unreleased" in [CHANGELOG.md](CHANGELOG.md).
