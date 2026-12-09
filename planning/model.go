@@ -166,23 +166,7 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 		}
 	}
 
-	for _, r := range p.Recruiters { // a gap shifts the next interview by as much
-		if r.MinGap > 0 {
-			values = append(values, r.MinGap)
-		}
-	}
-
-	// The journeys too, rounded up to journeyRounding: an estimate of 2h07
-	// counts as 2h10 rather than making a grid of one minute. An explicit
-	// step leaves them out: the interview after a journey then starts at the
-	// next step.
-	if o.Step == 0 {
-		for _, d := range p.Travel.durations() {
-			values = append(values, (d+journeyRounding-1)/journeyRounding*journeyRounding)
-		}
-	}
-
-	step, err := chooseStep(o.Step, values)
+	step, err := chooseStep(o.Step, append(values, p.shifts(o)...))
 	if err != nil {
 		return nil, err
 	}
@@ -261,6 +245,72 @@ func removeBreaks(available, pause []bool) {
 			available[t] = false
 		}
 	}
+}
+
+// shifts returns the times that shift the next interview and that the grid
+// must hold too: the pauses and the journeys.
+func (p *Problem) shifts(o Options) []time.Duration {
+	var values []time.Duration
+
+	for _, r := range p.Recruiters { // a gap shifts the next interview by as much
+		if r.MinGap > 0 {
+			values = append(values, r.MinGap)
+		}
+	}
+
+	// An explicit step leaves the rest out. A candidate's gap: on a grid of
+	// ten minutes, a pause of two minutes after an interview of ten pushed
+	// the next one ten minutes on, a whole slot lost; Problem.Doubts says
+	// what an explicit step costs. The journeys, rounded up to
+	// journeyRounding: an estimate of 2h07 counts as 2h10 rather than making
+	// a grid of one minute; with an explicit step, the interview after a
+	// journey starts at the next step.
+	if o.Step > 0 {
+		return values
+	}
+
+	if o.MinGap.Days == 0 && o.MinGap.Duration > 0 {
+		values = append(values, o.MinGap.Duration)
+	}
+
+	for _, d := range p.Travel.durations() {
+		values = append(values, (d+journeyRounding-1)/journeyRounding*journeyRounding)
+	}
+
+	return values
+}
+
+// coarse returns the problem with the pause of the candidates (Options.MinGap,
+// when a duration) rounded up to the grid the rest of the problem sets, and
+// the fine step, when that pause alone makes the grid finer: interviews of
+// ten minutes and a pause of two make a grid of two minutes, five times as
+// many starts to try. A schedule of the coarse problem holds in the fine
+// one, where its pauses are only longer. The pauses of the recruiters stay
+// as they are: rounded up, they would take away half the interviews of a
+// recruiter whose pause of two minutes follows interviews of ten. A written
+// step is kept, and so is its grid.
+func (p *Problem) coarse(o Options) (*Problem, Options, time.Duration, bool) {
+	if o.Step > 0 || o.MinGap.Days > 0 || o.MinGap.Duration == 0 {
+		return nil, o, 0, false
+	}
+
+	fine, err := newInstance(p, o)
+	if err != nil {
+		return nil, o, 0, false
+	}
+
+	bo := o
+	bo.MinGap.Duration = 0
+
+	in, err := newInstance(p, bo)
+	if err != nil || in.g.step <= fine.g.step {
+		return nil, o, 0, false
+	}
+
+	step := in.g.step
+	bo.MinGap.Duration = (o.MinGap.Duration + step - 1) / step * step
+
+	return p, bo, fine.g.step, true
 }
 
 // chooseStep returns the explicit step after checking that it divides every

@@ -7,6 +7,32 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.33.0] - 2026-12-07 "Piper Halliwell" ⏸️
+
+### Changed
+
+- **A pause costs only the pause.** The time grid chosen when `step` is
+  left out now holds the `min-gap` of the candidates, as it held the one of
+  the recruiters: with interviews of ten minutes and `min-gap: 2m`, the next
+  interview of a candidate starts twelve minutes after the first one, where
+  it started twenty minutes after, a whole slot lost. A `step` written in
+  the file is kept as it is.
+- **A finer grid is searched in two times.** When the pause of the
+  candidates alone makes the grid finer, five times as many starts to try,
+  the search spends the first half of its time on the coarser grid, with
+  the pause rounded up, then goes on from there on the fine grid, with the
+  exact pause. The progress counts the time and the moves of both, and
+  proves nothing while on the coarse grid.
+
+### Added
+
+- **`-check` warns about the gaps a written `step` does not hold**: a
+  `min-gap` of the candidates that is not a multiple of it, with what it
+  costs and a step that divides both, and a `max-gap` that is not a
+  multiple of it either, or that the grid cuts down to nothing.
+- **Pauses** in the README: a `min-gap` for the candidates, a
+  `recruiter-min-gap` for the recruiters.
+
 ## [0.32.0] - 2026-12-07 "Pennywise" 🎈
 
 ### Fixed

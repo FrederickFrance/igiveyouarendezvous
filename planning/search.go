@@ -208,6 +208,12 @@ type Progress struct {
 // moves, after SearchOptions.Patience without improvement, or when every
 // objective is proven optimal; set at least one of them.
 //
+// When the pause of the candidates (Options.MinGap) alone makes the time
+// grid finer, Search spends the first half of its time, or of its moves, on
+// the grid without it, the pause rounded up, then goes on from there on the
+// fine grid, where a schedule of the coarse grid holds: five times as many
+// starts to try slow the search down.
+//
 // Whatever stops it, Search returns the best schedule found so far: to stop
 // it on demand, give it a context created with context.WithCancel and call
 // the cancel function; Search returns within a few milliseconds.
@@ -237,38 +243,110 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 		return nil, errNoStop
 	}
 
+	var before phase
+
+	// When the pause of the candidates alone makes the grid finer, the first
+	// half of the budget goes to the coarse grid, where the search finds its
+	// way among five times fewer starts, and the second half to the fine one,
+	// from where the first stopped: the pauses are then cut down to what
+	// they are.
+	if cp, co, fine, ok := p.coarse(o); ok && so.Start == nil && so.Iterations != 1 {
+		first, cancel := so, context.CancelFunc(func() {})
+		ctx1 := ctx
+
+		deadline, timed := ctx.Deadline()
+		if timed {
+			ctx1, cancel = context.WithDeadline(ctx, time.Now().Add(time.Until(deadline)/2))
+		}
+
+		if so.Iterations > 0 {
+			first.Iterations = so.Iterations / 2
+			so.Iterations -= first.Iterations
+		}
+
+		// With nothing but a cancellation to stop it, the first search
+		// would take the whole of the time.
+		if timed || first.Iterations > 0 || so.Patience > 0 {
+			if s, p1, err := search(ctx1, cp, co, first, phase{}, fine); err == nil {
+				so.Start, before = s, p1
+			}
+		}
+
+		cancel()
+	}
+
+	sched, _, err := search(ctx, p, o, so, before, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := requiredHeld(p, sched); err != nil {
+		return nil, err
+	}
+
+	return sched, nil
+}
+
+// cutFrom checks the settings of the moves and returns the interviews a
+// candidate needs for the cuts.
+func (so SearchOptions) cutFrom() (int, error) {
 	// Written so that NaN, which compares false with everything, is refused
 	// too.
 	if so.Retime != nil && !(*so.Retime >= 0 && *so.Retime <= 1) {
-		return nil, errRetime
+		return 0, errRetime
 	}
 
 	if !(so.Exact >= 0 && so.Exact <= 1) {
-		return nil, errExact
+		return 0, errExact
 	}
 
 	cutFrom := DefaultCutFrom
 	if so.CutFrom != nil {
 		if cutFrom = *so.CutFrom; cutFrom < 0 || cutFrom == 1 {
-			return nil, errCutFrom
+			return 0, errCutFrom
 		}
+	}
+
+	return cutFrom, nil
+}
+
+// phase is what a search on the coarse grid hands to the search on the fine
+// one that follows it (see Problem.coarse): its time and the moves of each
+// worker, which the progress of the second adds to its own, and the last
+// scores it reported, which the second does not report again.
+type phase struct {
+	elapsed time.Duration
+	moves   []int
+	last    []Score
+}
+
+// search is Search on one grid, after the phase before when there was one.
+// A fine step makes it the first of two searches, on the coarse grid: its
+// progress is then written on the fine grid, without the proofs and bounds
+// of the coarse one, which do not hold on the fine.
+func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before phase, fine time.Duration) (*Schedule, phase, error) {
+	cutFrom, err := so.cutFrom()
+	if err != nil {
+		return nil, phase{}, err
 	}
 
 	in, err := newInstance(p, o)
 	if err != nil {
-		return nil, err
+		return nil, phase{}, err
 	}
 
 	prep, err := prepare(in, so.Start)
 	if err != nil {
-		return nil, err
+		return nil, phase{}, err
 	}
 
 	searchers := make([]*searcher, max(1, so.Workers))
 	for i := range searchers {
 		if searchers[i], err = newSearcher(in, so.Seed+uint64(i)); err != nil {
-			return nil, err
+			return nil, phase{}, err
 		}
+
+		searchers[i].worker = i
 
 		if so.Retime != nil {
 			searchers[i].retime = *so.Retime
@@ -286,6 +364,7 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 		mu       sync.Mutex
 		reported []int
 		reporter *searcher // the one whose best was reported last
+		last     []Score   // the scores reported last
 		wg       sync.WaitGroup
 	)
 
@@ -308,8 +387,30 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 			return
 		}
 
+		if fine > 0 {
+			sched.Step = fine
+
+			for i := range sched.Scores {
+				sched.Scores[i].Proven, sched.Scores[i].Bound = false, 0
+			}
+		}
+
+		// The search on the fine grid starts from where the coarse one
+		// stopped, and says it once.
+		if before.last != nil && slices.EqualFunc(sched.Scores, before.last, func(a, b Score) bool {
+			return a.Value == b.Value && a.Proven == b.Proven
+		}) {
+			return
+		}
+
+		if s.worker < len(before.moves) {
+			iterations += before.moves[s.worker]
+		}
+
+		last = slices.Clone(sched.Scores)
+
 		so.Progress(Progress{
-			Elapsed:    time.Since(start),
+			Elapsed:    before.elapsed + time.Since(start),
 			Iterations: iterations,
 			Scores:     slices.Clone(sched.Scores),
 			Schedule:   sched,
@@ -321,6 +422,11 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 	}
 
 	wg.Wait()
+
+	done := phase{elapsed: before.elapsed + time.Since(start), last: last}
+	for _, s := range searchers {
+		done.moves = append(done.moves, s.moves)
+	}
 
 	s := searchers[0]
 	for _, other := range searchers[1:] {
@@ -338,18 +444,14 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 
 	sched := s.schedule()
 	if err := Check(p, o, sched); err != nil {
-		return nil, fmt.Errorf("planning: the search built an invalid schedule: %w", err)
+		return nil, phase{}, fmt.Errorf("planning: the search built an invalid schedule: %w", err)
 	}
 
 	if err := s.evaluate(sched, s.best.score); err != nil {
-		return nil, err
+		return nil, phase{}, err
 	}
 
-	if err := requiredHeld(p, sched); err != nil {
-		return nil, err
-	}
-
-	return sched, nil
+	return sched, done, nil
 }
 
 // requiredHeld reports an error naming the candidates marked Required that
@@ -417,11 +519,15 @@ type searcher struct {
 
 	// candEndAt is the index of MinCandidateDayEnds in crit, or -1.
 	candEndAt int
-	idleCount []int
-	idleTop   int
-	returnsAt int     // index of the guests' returns in crit, or -1
-	brokenAt  int     // index of the continuous guests' returns in crit, or -1
-	invited   [][]int // [recruiter]: for a guest somewhere, the candidates who meet them
+
+	// worker is the index of the searcher among those of Search, and moves
+	// the moves it made, which the search on the fine grid adds to its own.
+	worker, moves int
+	idleCount     []int
+	idleTop       int
+	returnsAt     int     // index of the guests' returns in crit, or -1
+	brokenAt      int     // index of the continuous guests' returns in crit, or -1
+	invited       [][]int // [recruiter]: for a guest somewhere, the candidates who meet them
 	// fixedVisits[recruiter]: for a guest, the fixed interviews of the
 	// candidates who meet them, which no plan holds (see guestReturns). Nil
 	// without a fixed interview.
@@ -1265,7 +1371,10 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 
 	onBest(s, 0)
 
-	for it := 1; so.Iterations == 0 || it <= so.Iterations; it++ {
+	it := 1
+	defer func() { s.moves = it - 1 }()
+
+	for ; so.Iterations == 0 || it <= so.Iterations; it++ {
 		if ctx.Err() != nil || so.Patience > 0 && time.Since(improved) > so.Patience {
 			return
 		}

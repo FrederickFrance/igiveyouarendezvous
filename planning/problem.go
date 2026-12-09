@@ -360,8 +360,11 @@ type Options struct {
 	// Duration is the default interview length; zero means DefaultDuration.
 	Duration time.Duration
 	// Step is the time grid: interviews start on multiples of it. Zero picks
-	// the coarsest grid on which every duration and availability falls, the
-	// journeys rounded up to 5 minutes (2h07 counts as 2h10).
+	// the coarsest grid on which every duration, availability and pause
+	// (the MinGap of the recruiters and of the candidates) falls, the
+	// journeys rounded up to 5 minutes (2h07 counts as 2h10). A MinGap of a
+	// candidate that a written step does not divide is rounded up to it,
+	// and Problem.Doubts says so.
 	Step time.Duration
 	// MinGap and MaxGap bound the gap between two consecutive interviews of
 	// a candidate. Both zero (the default): the interviews follow each other
