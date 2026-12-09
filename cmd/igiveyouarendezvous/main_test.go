@@ -699,8 +699,8 @@ func TestTheOrderOfTheObjectivesIsAChoice(t *testing.T) {
 
 // The candidates leave earlier when the order asks for them first (README,
 // "An order for your case"): on the recruiting session by half-days, the
-// default order lets them leave at 13:20 on average and its recruiters stay
-// 19 h 30 between them; the order of the example, 13:02 and 21 h 30; with
+// default order lets them leave at 13:22 on average and its recruiters stay
+// 19 h 30 between them; the order of the example, 13:03 and 21 h 15; with
 // the earliest interviews in place of the ends of the candidates' days,
 // 13:05.
 func TestTheCandidatesLeaveEarlierWhenAskedFirst(t *testing.T) {
@@ -712,9 +712,9 @@ func TestTheCandidatesLeaveEarlierWhenAskedFirst(t *testing.T) {
 	}{
 		{
 			"priorities,urgency,meetings,recruiters,recruiter-half-days,interviews,recruiter-span,candidate-day-end",
-			[]string{"meetings 28/28", "recruiter-span 19h30", "candidate-day-end leave at 13:20 on average"},
+			[]string{"meetings 28/28", "recruiter-span 19h30", "candidate-day-end leave at 13:22 on average"},
 		},
-		{"", []string{"meetings 28/28", "candidate-day-end leave at 13:02 on average", "recruiter-span 21h30", "All meetings are planned."}},
+		{"", []string{"meetings 28/28", "candidate-day-end leave at 13:03 on average", "recruiter-span 21h15", "All meetings are planned."}},
 		{"meetings,earliest,candidate-day-end", []string{"meetings 28/28", "candidate-day-end leave at 13:05 on average"}},
 	} {
 		for _, name := range []string{"session.yaml", filepath.Join("fr", "session.yaml")} {

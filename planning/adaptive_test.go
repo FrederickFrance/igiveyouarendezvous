@@ -88,9 +88,33 @@ func TestEveryKindOfMoveKeepsAShare(t *testing.T) {
 }
 
 // A move is charged to every kind drawn for it, each from the moment it
-// was drawn: a retiming that changed nothing and left the move to a ruin
-// pays for the ruin too, and gets the improvement the ruin brought.
+// was drawn: a rebuild carried out by a ruin pays for the ruin too, and
+// gets the improvement the ruin brought.
 func TestAMoveIsChargedToTheKindsDrawnForIt(t *testing.T) {
+	t.Parallel()
+
+	s := forumSearcher(t, 1)
+	s.yields = [moveKinds]yield{}
+
+	s.work = 100
+	s.open(moveRebuild)
+
+	s.work = 130
+	s.open(moveRuin)
+
+	s.work = 180
+	s.credit(true)
+
+	require.Equal(t, yield{gains: 1, work: 80}, s.yields[moveRebuild])
+	require.Equal(t, yield{gains: 1, work: 50}, s.yields[moveRuin])
+	require.Equal(t, yield{}, s.yields[moveWave], "not drawn, not charged")
+	require.Empty(t, s.charges)
+}
+
+// An attempt that changed nothing pays for its own work and gets nothing
+// of what the move that replaced it brought: a retiming that found nothing
+// to do leaves the rest of the move to a rebuild.
+func TestAnAttemptThatChangedNothingEarnsNothing(t *testing.T) {
 	t.Parallel()
 
 	s := forumSearcher(t, 1)
@@ -100,15 +124,71 @@ func TestAMoveIsChargedToTheKindsDrawnForIt(t *testing.T) {
 	s.open(moveRetime)
 
 	s.work = 130
+	s.giveUp(moveRebuild)
 	s.open(moveRuin)
 
 	s.work = 180
 	s.credit(true)
 
-	require.Equal(t, yield{gains: 1, work: 80}, s.yields[moveRetime])
+	// Counted when it gave up, the attempt's work fades with the rest.
+	require.Zero(t, s.yields[moveRetime].gains)
+	require.InDelta(t, 30*yieldDecay, s.yields[moveRetime].work, 1e-9)
+	require.Equal(t, yield{gains: 1, work: 50}, s.yields[moveRebuild])
 	require.Equal(t, yield{gains: 1, work: 50}, s.yields[moveRuin])
-	require.Equal(t, yield{}, s.yields[moveWave], "not drawn, not charged")
 	require.Empty(t, s.charges)
+}
+
+// Whatever the moves do, a retiming, a wave or a cut that changed nothing
+// pays for its attempt and gets no improvement, even when the ruin that
+// took over improved the schedule; and each of them does fail now and then.
+func TestAFailedAttemptIsNotPaidForTheMoveThatReplacedIt(t *testing.T) {
+	t.Parallel()
+
+	kinds := []int{moveRetime, moveWave, moveCut}
+	failed := map[int]int{}
+
+	for seed := range uint64(3) {
+		p, o := randomForum(rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15)))
+		forum := gatherer(t, p, o, seed)
+		deep := hero(t, seed)
+		deep.cutAt(2) // cuts nearly every time
+
+		for _, s := range []*searcher{forum, deep} {
+			s.greedy()
+
+			for range 400 {
+				s.resetYields()
+
+				for _, kind := range kinds {
+					s.yields[kind].gains = 100 // drawn often, so that they fail often
+				}
+
+				before := s.yields
+				counts := [3]int{s.retimed, s.waved, s.cuts}
+
+				s.log = s.log[:0]
+				s.move()
+				s.credit(true) // as if the move had improved the schedule
+
+				for i, kind := range kinds {
+					drawn := s.yields[kind].work > float64(before[kind].work*yieldDecay)
+					if !drawn || [3]int{s.retimed, s.waved, s.cuts}[i] != counts[i] {
+						continue
+					}
+
+					failed[kind]++
+					require.InDelta(t, before[kind].gains*yieldDecay, s.yields[kind].gains, 1e-9,
+						"seed %d: kind %d changed nothing and was paid for the move", seed, kind)
+				}
+			}
+		}
+	}
+
+	t.Logf("failed attempts by kind: %v", failed)
+
+	for _, kind := range kinds {
+		require.Positive(t, failed[kind], "kind %d never failed", kind)
+	}
 }
 
 // A move that improved nothing costs its work and brings nothing, and what

@@ -910,16 +910,16 @@ not what there is to spare; the candidates come for one half-day and all
 arrive when it opens, so what each of them spends there runs from the
 opening to the end of their last interview. On
 [example/session.yaml](example/session.yaml), the default order holds the
-28 meetings and the candidates leave at 13:20 on average, morning and
+28 meetings and the candidates leave at 13:22 on average, morning and
 afternoon together. Ask for them first,
 
 ```yaml
 objectives: [meetings, candidate-day-end, recruiter-span]
 ```
 
-and they leave at 13:02, 18 minutes sooner each, while the recruiters
-spend two hours more between them from their first interview to their
-last, 21 h 30 instead of 19 h 30. `earliest` is not the same request: it
+and they leave at 13:03, 19 minutes sooner each, while the recruiters
+spend an hour and three quarters more between them from their first
+interview to their last, 21 h 15 instead of 19 h 30. `earliest` is not the same request: it
 counts the end of every interview, a candidate's last like the others,
 where `candidate-day-end` only counts when each candidate is through; in
 its place, the candidates leave at 13:05. And when each candidate is asked

@@ -955,16 +955,16 @@ leurs journées qu'il y a à ménager. Les candidats viennent pour une
 demi-journée et arrivent tous à l'ouverture : le temps que chacun passe
 sur place va de l'ouverture à la fin de son dernier entretien. Sur
 [example/fr/session.yaml](example/fr/session.yaml), l'ordre par défaut
-tient les 28 rencontres et les candidats repartent à 13 h 20 en moyenne,
+tient les 28 rencontres et les candidats repartent à 13 h 22 en moyenne,
 matin et après-midi confondus. Demandez-les d'abord,
 
 ```yaml
 objectives: [meetings, candidate-day-end, recruiter-span]
 ```
 
-et ils repartent à 13 h 02, 18 minutes plus tôt chacun, tandis que les
-recruteurs passent à eux tous deux heures de plus entre leur premier
-entretien et leur dernier, 21 h 30 au lieu de 19 h 30. `earliest` n'est pas
+et ils repartent à 13 h 03, 19 minutes plus tôt chacun, tandis que les
+recruteurs passent à eux tous une heure trois quarts de plus entre leur
+premier entretien et leur dernier, 21 h 15 au lieu de 19 h 30. `earliest` n'est pas
 la même demande : il compte la fin de chaque entretien, le dernier d'un
 candidat comme les autres, alors que `candidate-day-end` ne compte que le
 moment où chaque candidat a fini ; à sa place, les candidats repartent à

@@ -857,9 +857,21 @@ func (s *searcher) open(kind int) {
 	s.charges = append(s.charges, charge{kind, s.work})
 }
 
-// credit settles the current move: every yield decays, and each kind drawn
-// for the move gets its work and, when the move improved the current
-// schedule, one improvement.
+// giveUp closes the charge of the kind drawn last, whose attempt changed
+// nothing: that kind pays for its attempt and gets no improvement, and the
+// rest of the move is charged to other, as if other had been drawn. Without
+// it, a kind that always fails would be paid for the moves that replace it,
+// and drawn ever more often.
+func (s *searcher) giveUp(other int) {
+	ch := s.charges[len(s.charges)-1]
+	s.charges = s.charges[:len(s.charges)-1]
+	s.yields[ch.kind].work += float64(s.work - ch.from)
+	s.open(other)
+}
+
+// credit settles the current move: every yield decays, and each kind still
+// charged for the move gets its work and, when the move improved the
+// current schedule, one improvement.
 func (s *searcher) credit(gain bool) {
 	for k := range s.yields {
 		y := &s.yields[k]
@@ -2039,28 +2051,42 @@ func (s *searcher) move() {
 	// Re-timing a whole day packs it tighter than any insertion can; when
 	// it changes nothing, or when the draw goes to a rebuild, a wave or a
 	// ruin and recreate takes over. The yields choose between them.
-	if s.retiming() && s.resequence() {
-		s.retimed++
+	if s.retiming() {
+		if s.resequence() {
+			s.retimed++
 
-		if !s.fair() {
-			s.undo()
+			if !s.fair() {
+				s.undo()
+			}
+
+			return
 		}
 
-		return
+		if s.retime < 0 { // drawn by the yields, so it answers for itself
+			s.giveUp(moveRebuild)
+		}
 	}
 
-	if s.draw(moveWave, moveRuin) == moveWave && s.wave() {
-		s.waved++
+	if s.draw(moveWave, moveRuin) == moveWave {
+		if s.wave() {
+			s.waved++
 
-		return
+			return
+		}
+
+		s.giveUp(moveRuin)
 	}
 
 	// Nothing is drawn unless some candidate has enough interviews for a
 	// cut, so that the moves of the other problems stay what they were.
-	if s.cuttable() && s.draw(moveCut, moveRuin) == moveCut && s.cutEither() {
-		s.cuts++
+	if s.cuttable() && s.draw(moveCut, moveRuin) == moveCut {
+		if s.cutEither() {
+			s.cuts++
 
-		return
+			return
+		}
+
+		s.giveUp(moveRuin)
 	}
 
 	s.ruined++
