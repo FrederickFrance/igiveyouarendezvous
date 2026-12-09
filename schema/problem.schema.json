@@ -225,6 +225,7 @@
           "candidate-wait",
           "candidate-breaks",
           "candidate-day-end",
+          "candidate-stay",
           "earliest",
           "day-end",
           "span"

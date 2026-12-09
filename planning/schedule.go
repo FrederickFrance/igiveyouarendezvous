@@ -1097,6 +1097,94 @@ func candidateDayEndMinutes(s *Schedule) int {
 	return int(total / time.Minute)
 }
 
+// candidateStayMinutes is the time each candidate stays, day by day, from
+// their arrival to the end of their last interview (see MinCandidateStays),
+// added over the candidates and the days they come.
+func candidateStayMinutes(p *Problem, o Options, s *Schedule) int {
+	type stay struct{ first, last time.Duration }
+
+	days := map[[2]int]stay{} // by candidate and day
+
+	for _, iv := range s.Interviews {
+		k := [2]int{iv.Candidate, dayOf(iv.Start)}
+		if d, ok := days[k]; ok {
+			days[k] = stay{min(d.first, iv.Start), max(d.last, iv.End)}
+		} else {
+			days[k] = stay{iv.Start, iv.End}
+		}
+	}
+
+	free := map[int][]Interval{}
+	total := time.Duration(0)
+
+	for k, d := range days {
+		parts, ok := free[k[0]]
+		if !ok {
+			parts = p.freeParts(k[0], o)
+			free[k[0]] = parts
+		}
+
+		total += d.last - arrival(parts, d.first)
+	}
+
+	return int(total / time.Minute)
+}
+
+// freeParts returns the times candidate c is free as the search sees them,
+// in the order of time: their availability on the open days from
+// Options.NotBefore, without the breaks. The availability and the hours of
+// the day come joined where they touch (see normalize), and so do the parts.
+func (p *Problem) freeParts(c int, o Options) []Interval {
+	from := time.Duration(o.NotBefore) * DayLength
+
+	return slices.DeleteFunc(without(availability(p.Candidates[c].Availability, o), o.everyDay(o.Breaks)),
+		func(iv Interval) bool { return iv.Start < from })
+}
+
+// without returns the parts of the intervals of a outside every interval of
+// b.
+func without(a, b []Interval) []Interval {
+	out := slices.Clone(a)
+
+	for _, cut := range b {
+		var next []Interval
+
+		for _, iv := range out {
+			if cut.End <= iv.Start || cut.Start >= iv.End {
+				next = append(next, iv)
+
+				continue
+			}
+
+			if iv.Start < cut.Start {
+				next = append(next, Interval{Start: iv.Start, End: cut.Start})
+			}
+
+			if cut.End < iv.End {
+				next = append(next, Interval{Start: cut.End, End: iv.End})
+			}
+		}
+
+		out = next
+	}
+
+	return out
+}
+
+// arrival returns when a candidate who is free in parts arrives for an
+// interview at t: the start of the part that holds it, or t itself for an
+// interview kept where they are not free (a fixed one).
+func arrival(parts []Interval, t time.Duration) time.Duration {
+	i, _ := slices.BinarySearchFunc(parts, t, func(iv Interval, t time.Duration) int {
+		return cmp.Compare(iv.End, t+1)
+	})
+	if i < len(parts) && parts[i].Start <= t {
+		return parts[i].Start
+	}
+
+	return t
+}
+
 // spanMinutes is the time from the start of the first interview to the end
 // of the last one, over the whole period, nights included.
 func spanMinutes(s *Schedule) int {
@@ -1177,6 +1265,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return dayEndMinutes(s)
 	case MinCandidateDayEnds:
 		return candidateDayEndMinutes(s)
+	case MinCandidateStays:
+		return candidateStayMinutes(p, o, s)
 	}
 
 	return 0

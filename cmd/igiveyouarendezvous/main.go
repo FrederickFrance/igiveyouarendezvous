@@ -354,7 +354,9 @@ func loadProblem(o *options, stdin io.Reader, stderr io.Writer) (*config.File, *
 		}
 	}
 
-	return f, p, opts, period{dates: dates, open: max(1, len(dates)) - len(opts.Closed), notBefore: opts.NotBefore}, nil
+	morningEnd, _ := opts.HalfDays()
+
+	return f, p, opts, period{dates: dates, open: max(1, len(dates)) - len(opts.Closed), notBefore: opts.NotBefore, morningEnd: morningEnd}, nil
 }
 
 // rejected is a fixed plan that no longer holds: the candidate is planned

@@ -824,7 +824,8 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `panel-spread` | minimise the difference between the jury that holds the most interviews and the one that holds the least, among the juries by name (`panels`): days of the same length; a jury nobody meets holds none |
 | `candidate-wait` | minimise the time candidates wait between two interviews of a day (useful when `max-gap` is not `0`) |
 | `candidate-breaks` | minimise the times a candidate is left waiting between two interviews of a day, counting each wait once however long it lasts |
-| `candidate-day-end` | let the candidates leave as early as possible: minimise the end of each candidate's last interview of the day, summed over the candidates and the days they come (for candidates who all arrive at the opening) |
+| `candidate-day-end` | let the candidates leave as early as possible: minimise the end of each candidate's last interview of the day, as a time of day, summed over the candidates and the days they come; it favours the morning when a candidate could come either half-day |
+| `candidate-stay` | let the candidates stay as short a time as possible: minimise the time from their arrival, at the opening of their half-day or later when they are free later, to the end of their last interview, summed over the candidates and the days they come (for candidates who all arrive at the opening) |
 | `earliest` | hold the interviews as early as possible in the period |
 | `day-end` | finish each day as early as possible: minimise the end of the last interview of the day, summed over the days with interviews |
 | `span` | be over as soon as possible: minimise the time from the start of the first interview to the end of the last one, over the whole period, nights included |
@@ -949,6 +950,18 @@ its place, the candidates leave at 13:05. And when each candidate is asked
 to come for their first interview rather than for the opening, the time
 between two interviews is what they spend waiting: `candidate-wait` is
 then the one to put there.
+
+Here each candidate's half-day is set. When a candidate could come in the
+morning or in the afternoon, `candidate-day-end` reads the end of their
+day on the clock, and the morning wins: leaving at half past ten counts
+four hours less than leaving at half past two, though both stayed as
+long. `candidate-stay` counts what they stay, from their arrival (the
+opening of their half-day, or later when they are free later) to the end
+of their last interview: `[meetings, candidate-stay, recruiter-span]`. On
+the example, where it changes nothing, the candidates stay 2h03 on
+average and the recruiters still 21 h 15 between them. With the
+half-days, the output says when the candidates of each leave: `leave at
+13:03 on average (morning 10:35, afternoon 15:32)`.
 
 ## Following, stopping and resuming
 

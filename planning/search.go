@@ -517,8 +517,9 @@ type searcher struct {
 	// guide of a placement walks the days (see idleMaxIncrease).
 	idleMaxAt int
 
-	// candEndAt is the index of MinCandidateDayEnds in crit, or -1.
-	candEndAt int
+	// candEndAt is the index of MinCandidateDayEnds in crit, or -1, and
+	// stayAt that of MinCandidateStays.
+	candEndAt, stayAt int
 
 	// worker is the index of the searcher among those of Search, and moves
 	// the moves it made, which the search on the fine grid adds to its own.
@@ -736,6 +737,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 		idleSpreadAt:  indexOf(in.crit, MinRecruiterIdleSpread),
 		idleMaxAt:     indexOf(in.crit, MinRecruiterIdleMax),
 		candEndAt:     indexOf(in.crit, MinCandidateDayEnds),
+		stayAt:        indexOf(in.crit, MinCandidateStays),
 		returnsAt:     slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.returns }),
 		brokenAt:      slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.broken }),
 		invited:       make([][]int, nR),
@@ -2889,6 +2891,7 @@ type node struct {
 	placeDelta int // places new to a recruiter's day
 	halfDelta  int // recruiters' half-days that had no interview
 	lastEnds   int // ends of the candidate's days so far, as times of day in minutes
+	stays      int // the candidate's stays so far, from arrival to the last end, in minutes
 }
 
 // indexJuries sets the tables of MinRecruiterPlaces and MinPanelSpread,
@@ -2970,6 +2973,18 @@ func (s *searcher) then(n node, o, t int) node {
 		}
 
 		n.lastEnds += s.clockEnd(t, opt.length)
+	}
+
+	// The stay runs from the arrival before the first interview of the day
+	// to the end of this one, which takes the place of the end before.
+	if s.stayAt >= 0 {
+		if n.blocks > 0 && s.in.day[t] == s.in.day[n.start] {
+			n.stays -= s.clockEnd(n.start, n.end-n.start)
+		} else {
+			n.stays -= s.in.minute[s.in.arrival(opt.candidate, t)] - s.in.day[t]*int(DayLength/time.Minute)
+		}
+
+		n.stays += s.clockEnd(t, opt.length)
 	}
 
 	n.mask |= s.optMask[o]
@@ -3487,6 +3502,8 @@ func (s *searcher) vector(dst []int, c int, n node) {
 			dst[i] = n.endDelta
 		case MinCandidateDayEnds:
 			dst[i] = n.lastEnds
+		case MinCandidateStays:
+			dst[i] = n.stays
 		case MinSpan:
 			dst[i] = n.wholeDelta
 		case MinCandidateWait:

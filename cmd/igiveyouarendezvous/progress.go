@@ -64,7 +64,7 @@ func progressJSON(pr planning.Progress) (string, error) {
 func scoreUnit(obj planning.Objective) string {
 	switch obj {
 	case planning.MinRecruiterSpan, planning.MinCandidateWait, planning.MinEndTimes,
-		planning.MinDayEnds, planning.MinCandidateDayEnds, planning.MinSpan, planning.MaxGuestTime:
+		planning.MinDayEnds, planning.MinCandidateDayEnds, planning.MinCandidateStays, planning.MinSpan, planning.MaxGuestTime:
 		return "minutes"
 	default:
 		return "count"

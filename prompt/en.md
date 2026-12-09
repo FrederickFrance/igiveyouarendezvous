@@ -114,10 +114,13 @@ has defaults):
   recruiter-idle]`. Unless the waits must be equal, prefer it to the
   spread, which makes those who wait little wait more. "The candidates
   all arrive at the opening and should leave as soon as they can" is
-  `candidate-day-end`, the end of each candidate's last interview, with
-  the recruiters after it: `[meetings, candidate-day-end, recruiter-span]`;
-  when each candidate comes for their first interview instead, it is
-  `candidate-wait`.
+  `candidate-stay`, the time from the opening of their half-day (or from
+  when they are free, if later) to the end of their last interview, with
+  the recruiters after it: `[meetings, candidate-stay, recruiter-span]`;
+  `candidate-day-end`, the end as a time of day, favours the morning when
+  a candidate could come either half-day, so keep it for "everybody gone
+  as early as possible". When each candidate comes for their first
+  interview instead, it is `candidate-wait`.
 
 Some keys serve one use only: leave them out unless my rules call for them.
 
