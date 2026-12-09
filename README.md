@@ -144,7 +144,11 @@ It starts with a greedy schedule, built in a millisecond with additions
 only: the candidates of the highest priority first and, within a priority,
 the most urgent, then the ones with the fewest meetings (ties broken at
 random), each at the first
-place found. Then it repeats "ruin and recreate" moves: it removes a few
+place found. It goes over that schedule once: each candidate, in the same
+order, is taken out and put back at their best place, the others staying
+where they are, and each candidate left out is tried again at their best
+place; a change is kept when the schedule is no worse (not where a recruiter
+receives several candidates at once). Then it repeats "ruin and recreate" moves: it removes a few
 candidates (at random, those sharing a recruiter, those of a time window,
 those who could do better…) and puts them back in the best place, trying the
 possible groupings and orders of their interviews. Now and then it first
@@ -941,9 +945,9 @@ afternoon together. Ask for them first,
 objectives: [meetings, candidate-day-end, recruiter-span]
 ```
 
-and they leave at 13:03, 19 minutes sooner each, while the recruiters
-spend an hour and three quarters more between them from their first
-interview to their last, 21 h 15 instead of 19 h 30. `earliest` is not the same request: it
+and they leave at 13:02, 20 minutes sooner each, while the recruiters
+spend two hours more between them from their first
+interview to their last, 21 h 30 instead of 19 h 30. `earliest` is not the same request: it
 counts the end of every interview, a candidate's last like the others,
 where `candidate-day-end` only counts when each candidate is through; in
 its place, the candidates leave at 13:05. And when each candidate is asked
@@ -958,10 +962,10 @@ four hours less than leaving at half past two, though both stayed as
 long. `candidate-stay` counts what they stay, from their arrival (the
 opening of their half-day, or later when they are free later) to the end
 of their last interview: `[meetings, candidate-stay, recruiter-span]`. On
-the example, where it changes nothing, the candidates stay 2h03 on
-average and the recruiters still 21 h 15 between them. With the
+the example, where both come to the same, the candidates stay 2h03 on
+average and the recruiters 21 h 15 between them. With the
 half-days, the output says when the candidates of each leave: `leave at
-13:03 on average (morning 10:35, afternoon 15:32)`.
+13:02 on average (morning 10:32, afternoon 15:32)`.
 
 ## Following, stopping and resuming
 
