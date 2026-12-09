@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -84,6 +85,7 @@ func (s *Schedule) Remaining(p *Problem) *Problem {
 		Candidates:  slices.Clone(p.Candidates),
 		JointGroups: p.JointGroups,
 		Panels:      p.Panels,
+		Teams:       p.Teams,
 		Travel:      p.Travel,
 		Precedences: p.Precedences,
 	}
@@ -97,13 +99,14 @@ func (s *Schedule) Remaining(p *Problem) *Problem {
 
 	unit, n := p.units()
 	chosen := make([]bool, n) // a choice made: its other alternatives are not to plan
+	spare := p.spares()
 
 	for r, h := range held {
 		chosen[unit[r]] = chosen[unit[r]] || h
 	}
 
 	for _, r := range s.Unscheduled {
-		if req := p.Requests[r]; !chosen[unit[r]] && (!req.Optional || !complete[req.Candidate]) {
+		if req := p.Requests[r]; !chosen[unit[r]] && (!spare[r] || !complete[req.Candidate]) {
 			next.Requests = append(next.Requests, req)
 		}
 	}
@@ -124,7 +127,7 @@ func sortInterviews(interviews []Interview) {
 // Check verifies, independently of the search, that the schedule satisfies
 // every rule of the problem and options.
 func Check(p *Problem, opts Options, s *Schedule) error {
-	o, err := opts.withDefaults()
+	o, err := p.withDefaults(opts)
 	if err != nil {
 		return err
 	}
@@ -210,7 +213,8 @@ func checkContinuous(p *Problem, s *Schedule) error {
 func comesBack(p *Problem, interviews []Interview, g int) (int, bool) {
 	inviting := map[int]bool{}
 
-	for _, r := range p.Requests {
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		if r.Recruiter == g {
 			inviting[r.Candidate] = true
 		}
@@ -373,7 +377,7 @@ func checkRooms(p *Problem, o Options, s *Schedule) error {
 	}
 
 	type sitting struct {
-		recruiter  int
+		recruiters string
 		start, end time.Duration
 	}
 
@@ -387,8 +391,8 @@ func checkRooms(p *Problem, o Options, s *Schedule) error {
 	events := make([]event, 0, 2*len(s.Interviews))
 
 	for _, iv := range s.Interviews {
-		if len(iv.Recruiters) == 1 && p.sits(iv.Recruiters[0]) {
-			key := sitting{iv.Recruiters[0], iv.Start, iv.End}
+		if seatsOf(p, iv) > 1 {
+			key := sitting{fmt.Sprint(iv.Recruiters), iv.Start, iv.End}
 			if seen[key] {
 				continue
 			}
@@ -567,6 +571,8 @@ func checkSittings(p *Problem, s *Schedule) error {
 				switch {
 				case a.Start != b.Start || a.End != b.End:
 					return fmt.Errorf("%s has two sittings at once (%s and %s)", r.Name, Interval{b.Start, b.End}, Interval{a.Start, a.End})
+				case !slices.Equal(a.Recruiters, b.Recruiters) || teamOf(p, a) != teamOf(p, b):
+					return fmt.Errorf("%s receives %s and %s at once, with others each time", r.Name, ca.Name, cb.Name)
 				case ca.Track != cb.Track:
 					return fmt.Errorf("%s receives %s and %s together, who are not of the same track", r.Name, ca.Name, cb.Name)
 				case j.placeOfInterview(p, a) != j.placeOfInterview(p, b):
@@ -576,13 +582,38 @@ func checkSittings(p *Problem, s *Schedule) error {
 				seated++
 			}
 
-			if seated > r.Capacity {
-				return fmt.Errorf("%s receives %d candidates at %s, and has room for %d", r.Name, seated, Clock(a.Start), r.Capacity)
+			if seats := seatsOf(p, a); seated > seats && len(a.Recruiters) > 1 {
+				return fmt.Errorf("%s receive %d candidates at %s, and have room for %d together",
+					recruiterNames(p, a.Recruiters), seated, Clock(a.Start), seats)
+			} else if seated > seats {
+				return fmt.Errorf("%s receives %d candidates at %s, and has room for %d", r.Name, seated, Clock(a.Start), seats)
 			}
 		}
 	}
 
 	return nil
+}
+
+// seatsOf returns how many candidates interview iv may hold at once: the
+// least of the capacities of its recruiters, which is the capacity of a
+// recruiter who interviews alone, and of the members of a team present
+// (see Problem.Teams).
+func seatsOf(p *Problem, iv Interview) int {
+	seats := math.MaxInt
+	for _, h := range iv.Recruiters {
+		seats = min(seats, max(1, p.Recruiters[h].Capacity))
+	}
+
+	return seats
+}
+
+// teamOf returns the team (from 1) that interview iv meets, or 0.
+func teamOf(p *Problem, iv Interview) int {
+	if len(iv.Requests) == 0 {
+		return 0
+	}
+
+	return p.Requests[iv.Requests[0]].Team
 }
 
 // checkRecruiterGaps verifies the time between any two interviews of each
@@ -667,7 +698,8 @@ func checkGathering(p *Problem, o Options, iv Interview, recruiters []int, meeti
 	if meeting > 0 {
 		var all []int
 
-		for r, req := range p.Requests {
+		for r := range p.Requests {
+			req := &p.Requests[r]
 			if req.Candidate == c && req.Meeting == meeting {
 				all = append(all, r)
 			}
@@ -696,7 +728,8 @@ func checkGathering(p *Problem, o Options, iv Interview, recruiters []int, meeti
 	if p.Candidates[c].Together {
 		var all []int
 
-		for r, req := range p.Requests {
+		for r := range p.Requests {
+			req := &p.Requests[r]
 			if req.Candidate == c {
 				all = append(all, r)
 			}
@@ -800,9 +833,12 @@ func checkCandidates(p *Problem, o Options, s *Schedule, held []int, breaks []In
 		first[u] = -1
 	}
 
-	for r, req := range p.Requests {
+	spare := p.spares()
+
+	for r := range p.Requests {
+		req := &p.Requests[r]
 		u := unit[r]
-		if !counted[u] && !req.Optional { // a guest may be missing without the rest failing
+		if !counted[u] && !spare[r] { // a guest may be missing without the rest failing
 			counted[u] = true
 			needed[req.Candidate]++
 		}
@@ -813,15 +849,20 @@ func checkCandidates(p *Problem, o Options, s *Schedule, held []int, breaks []In
 
 		got[req.Candidate]++
 
-		if q := first[u]; q >= 0 { // one alternative is enough, and two are one too many
+		// One alternative is enough, and two are one too many; the
+		// members of a team met by any one of them may all come.
+		q := first[u]
+		if q >= 0 && req.Team == 0 {
 			return fmt.Errorf("%s meets %s and %s, one choice of which is enough",
 				p.Candidates[req.Candidate].Name, recruiterOf(p, q), recruiterOf(p, r))
 		}
 
-		first[u] = r
+		if q < 0 {
+			first[u] = r
 
-		if !req.Optional {
-			kept[req.Candidate]++
+			if !spare[r] {
+				kept[req.Candidate]++
+			}
 		}
 	}
 
@@ -1037,7 +1078,7 @@ func candidateBreaks(s *Schedule, c int) int {
 // schedule, MaxPriorities and MaxUrgency giving one score per level. Proven
 // is left false.
 func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
-	o, err := opts.withDefaults()
+	o, err := p.withDefaults(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1234,19 +1275,29 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 
 		return n
 	case MaxMeetings:
-		return count(held)
+		return meetingsHeld(p, held)
 	case MaxGuestTime:
 		total := time.Duration(0)
 
 		for _, iv := range s.Interviews {
 			for _, r := range iv.Requests {
-				if p.Requests[r].Optional {
+				if p.guest(r) {
 					total += iv.End - iv.Start
 				}
 			}
 		}
 
 		return int(total / time.Minute)
+	case MaxTeamMembers:
+		n := 0
+
+		for r, h := range held {
+			if h && p.Requests[r].Team > 0 {
+				n++
+			}
+		}
+
+		return n
 	case MinInterviews:
 		return len(s.Interviews)
 	case MinRecruiterSpan, MinCandidateWait, MinRecruiterBreaks, MinCandidateBreaks,
@@ -1388,6 +1439,34 @@ func waitScore(p *Problem, s *Schedule, obj Objective) int {
 	}
 }
 
+// meetingsHeld counts the requests held, as MaxMeetings does: a team counts
+// one, whichever of its members came (see Request.Team).
+func meetingsHeld(p *Problem, held []bool) int {
+	type key struct{ candidate, meeting int }
+
+	teams := map[key]bool{}
+	n := 0
+
+	for r, h := range held {
+		if !h {
+			continue
+		}
+
+		if req := p.Requests[r]; req.Team > 0 {
+			k := key{req.Candidate, req.Meeting}
+			if teams[k] {
+				continue
+			}
+
+			teams[k] = true
+		}
+
+		n++
+	}
+
+	return n
+}
+
 // completeCandidates tells which candidates have all their mandatory
 // requests held. A guest invited with Request.Optional and unable to come
 // does not make the candidate incomplete — that is the whole point of the
@@ -1407,9 +1486,11 @@ func completeCandidates(p *Problem, held []bool) []bool {
 
 	missing := make([]int, len(p.Candidates))
 	needs := make([]bool, len(p.Candidates))
+	spare := p.spares()
 
-	for r, req := range p.Requests {
-		if req.Optional {
+	for r := range p.Requests {
+		req := &p.Requests[r]
+		if spare[r] {
 			continue
 		}
 

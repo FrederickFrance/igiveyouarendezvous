@@ -67,6 +67,7 @@ dates et les horaires :
 | Une journée, chaque candidat voit un ou deux recruteurs | Une journée d'entretiens |
 | Une semaine, des disponibilités par date, des priorités | Une semaine d'entretiens |
 | Un jury : ses membres reçoivent ensemble | Une commission de recrutement |
+| Une équipe : un membre toujours, les autres quand ils sont libres | Une équipe de recrutement, deux candidats à la fois |
 | Des enregistrements avec des invités difficiles à réunir | Les enregistrements d'une émission |
 | Chaque candidat voit l'un ou l'autre de plusieurs recruteurs | Un évaluateur parmi trois |
 | Des soutenances, chacune devant l'un des jurys de la semaine | Des soutenances devant l'un de trois jurys |

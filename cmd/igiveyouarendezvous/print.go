@@ -212,20 +212,24 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		}
 	}
 
-	var later, guests []planning.Request
+	var later, guests, members []planning.Request
 
 	for _, r := range s.Unscheduled {
 		switch req := p.Requests[r]; {
 		case len(rest) > 0 && reflect.DeepEqual(rest[0], req):
 			later, rest = append(later, req), rest[1:]
 		case req.Choice > 0 && made[choiceOfRequest(p, r)]:
+		case req.Team > 0:
+			members = append(members, req)
 		default:
 			guests = append(guests, req)
 		}
 	}
 
+	// A team is one meeting, held whoever came: the members who did not
+	// are said apart, and take nothing from the meetings planned.
 	switch {
-	case len(later) == 0 && len(guests) == 0: // only the alternatives passed over
+	case len(later) == 0 && len(guests) == 0: // only the alternatives passed over, or members of teams
 		fmt.Fprintln(w, "\nAll meetings are planned.")
 	case len(later) == 0:
 		fmt.Fprintln(w, "\nAll the meetings that were needed are planned.")
@@ -237,11 +241,16 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		fmt.Fprintf(w, "Guests who are not there: %s\n", byCandidate(p, guests))
 	}
 
+	if len(members) > 0 {
+		fmt.Fprintf(w, "Team members who are not there: %s\n", byCandidate(p, members))
+	}
+
 	printImpossible(w, p, s)
 }
 
 // meetingsAsked returns the number of meetings problem p asks for: one per
-// request, a choice counting once, whoever holds it.
+// request, a choice counting once, whoever holds it, and so does a team,
+// whoever comes.
 func meetingsAsked(p *planning.Problem) int {
 	asked := map[choiceOf]bool{}
 
@@ -252,13 +261,16 @@ func meetingsAsked(p *planning.Problem) int {
 	return len(asked)
 }
 
-// choiceOf is what a request stands for in a count of meetings: itself, or
-// the choice it is one alternative of (see planning.Request.Choice).
+// choiceOf is what a request stands for in a count of meetings: itself, the
+// choice it is one alternative of (see planning.Request.Choice), or the team
+// it is a member of (see planning.Request.Team).
 type choiceOf struct{ candidate, meeting, choice, request int }
 
 func choiceOfRequest(p *planning.Problem, r int) choiceOf {
 	if req := p.Requests[r]; req.Choice > 0 {
 		return choiceOf{req.Candidate, req.Meeting, req.Choice, -1}
+	} else if req.Team > 0 {
+		return choiceOf{req.Candidate, req.Meeting, 0, -1}
 	}
 
 	return choiceOf{p.Requests[r].Candidate, p.Requests[r].Meeting, 0, r}
@@ -277,12 +289,13 @@ func byCandidate(p *planning.Problem, requests []planning.Request) string {
 
 	var order []int
 
-	for _, req := range requests {
+	for i := range requests {
+		req := &requests[i]
 		if _, ok := groups[req.Candidate]; !ok {
 			order = append(order, req.Candidate)
 		}
 
-		name := requestName(p, req)
+		name := requestName(p, *req)
 
 		key := req.Choice*1000 + req.Meeting // a choice of a meeting is not one outside it
 
@@ -413,7 +426,8 @@ func printImpossible(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 // with an absent recruiter: in a meeting of everybody at once (together),
 // in one of the meetings of the candidate, or in a panel.
 func withAbsent(p *planning.Problem, req planning.Request, absent map[int]bool) bool {
-	for _, q := range p.Requests {
+	for i := range p.Requests {
+		q := &p.Requests[i]
 		if q.Candidate != req.Candidate || !absent[q.Recruiter] {
 			continue
 		}
@@ -454,8 +468,9 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 		// and never among the candidates served.
 		asked := map[int]bool{}
 
-		for _, req := range p.Requests {
-			if !req.Optional && counted(p.Candidates[req.Candidate], sc) {
+		for i := range p.Requests {
+			// A team is needed, even when any one of its members will do.
+			if req := &p.Requests[i]; (!req.Optional || req.Team > 0) && counted(p.Candidates[req.Candidate], sc) {
 				asked[req.Candidate] = true
 			}
 		}
@@ -469,6 +484,17 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 		return fmt.Sprintf("%d/%d", sc.Value, len(asked))
 	case planning.MaxMeetings:
 		return fmt.Sprintf("%d/%d", sc.Value, meetingsAsked(p))
+	case planning.MaxTeamMembers: // of the members of the teams asked for
+		asked := 0
+
+		for i := range p.Requests {
+			req := &p.Requests[i]
+			if req.Team > 0 {
+				asked++
+			}
+		}
+
+		return fmt.Sprintf("%d/%d", sc.Value, asked)
 	case planning.MinRecruiters: // recruiters and days
 		return fmt.Sprintf("%d/%d", sc.Value, len(p.Recruiters)*max(1, pe.open))
 	case planning.MinRecruiterHalfDays:

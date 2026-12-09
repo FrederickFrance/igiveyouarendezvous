@@ -93,9 +93,11 @@ type instance struct {
 	sessions   int      // number of sessions
 	requestsOf [][]int  // requests of each candidate
 	options    []option
-	crit       []criterion // the objectives, MaxPriorities and MaxUrgency expanded by level
-	trips      journeys    // the journeys between the places of the candidates
-	travel     bool        // some journey takes time
+	comps      map[string]int32 // the compositions of the team interviews, by team and recruiters (see compOf)
+	compCap    []int            // [composition]: how many candidates it seats at once; 0 for none, outside the teams
+	crit       []criterion      // the objectives, MaxPriorities and MaxUrgency expanded by level
+	trips      journeys         // the journeys between the places of the candidates
+	travel     bool             // some journey takes time
 }
 
 // option is one possible interview: some requests of a candidate held
@@ -107,11 +109,54 @@ type option struct {
 	length     int   // slots
 	starts     []int // slots where everybody involved is available
 	place      int   // where it is held (see journeys.placeOfRequests), -1 nowhere in particular
-	guests     int   // its optional requests (see MaxGuestTime)
+	guests     int   // its guests (see MaxGuestTime): optional requests outside the teams
+	members    int   // the members of a team it holds (see MaxTeamMembers)
+	comp       int32 // its composition, for a team (see compOf); 0 outside the teams
+}
+
+// meetings returns what MaxMeetings counts of the option: its requests, a
+// team counting one, whoever came.
+func (o *option) meetings() int {
+	if o.members == 0 {
+		return len(o.requests)
+	}
+
+	return len(o.requests) - o.members + 1
+}
+
+// compOf returns the composition of an interview with team k (from 1)
+// made of recruiters, sorted: the number its sittings share, so that only
+// the same members of the same team sit together. It is numbered from 1 on
+// first sight, and seats the least of the capacities of its members (see
+// Problem.Teams). Outside the teams (k = 0), it is 0.
+func (in *instance) compOf(k int, recruiters []int) int32 {
+	if k == 0 {
+		return 0
+	}
+
+	key := fmt.Sprint(k, recruiters)
+	if c, ok := in.comps[key]; ok {
+		return c
+	}
+
+	if in.comps == nil {
+		in.comps, in.compCap = map[string]int32{}, []int{0}
+	}
+
+	seats := math.MaxInt
+	for _, h := range recruiters {
+		seats = min(seats, max(1, in.p.Recruiters[h].Capacity))
+	}
+
+	c := int32(len(in.compCap)) //nolint:gosec // as many compositions as options at most
+	in.comps[key] = c
+	in.compCap = append(in.compCap, seats)
+
+	return c
 }
 
 func newInstance(p *Problem, opts Options) (*instance, error) {
-	o, err := opts.withDefaults()
+	o, err := p.withDefaults(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +202,8 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 	}
 
 	reqAvail := make([][]Interval, len(p.Requests))
-	for i, r := range p.Requests {
+	for i := range p.Requests {
+		r := &p.Requests[i]
 		if r.Duration > 0 {
 			values = append(values, r.Duration)
 		}
@@ -232,8 +278,9 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 	}
 
 	in.requestsOf = make([][]int, len(p.Candidates))
-	for r, req := range p.Requests {
-		in.requestsOf[req.Candidate] = append(in.requestsOf[req.Candidate], r)
+	for r := range p.Requests {
+		c := p.Requests[r].Candidate
+		in.requestsOf[c] = append(in.requestsOf[c], r)
 	}
 
 	for c := range p.Candidates {
@@ -548,7 +595,10 @@ func (in *instance) addOptions(c int) error {
 // without those who are not; each choice is made by one of its
 // alternatives, or by nobody for a choice of guests. The most people come
 // first, and the interview without any guest last. An interview made of
-// guests only has nobody to be held around: it is offered whole.
+// guests only has nobody to be held around: it is offered whole. A team
+// is the exception: its optional members are guests here, and when every
+// member is optional, every gathering of one of them at least is offered
+// (see Request.Team).
 func (in *instance) withGuests(c int, requests []int) ([][]int, error) {
 	// The places of the interview: a request, or the alternatives of a
 	// choice, which fill one place between them.
@@ -560,6 +610,7 @@ func (in *instance) withGuests(c int, requests []int) ([][]int, error) {
 	var places []place
 
 	guests := true
+	team := in.p.Requests[requests[0]].Team > 0 // a meeting with a team holds its members only
 
 	for _, r := range requests {
 		req := in.p.Requests[r]
@@ -585,7 +636,7 @@ func (in *instance) withGuests(c int, requests []int) ([][]int, error) {
 	total := 1
 
 	for i := range places {
-		places[i].guest = places[i].guest && !guests
+		places[i].guest = places[i].guest && (!guests || team)
 
 		ways := len(places[i].requests)
 		if places[i].guest {
@@ -621,6 +672,10 @@ func (in *instance) withGuests(c int, requests []int) ([][]int, error) {
 			}
 
 			n /= ways
+		}
+
+		if g.present == 0 { // a team met by any one of its members, with none of them
+			continue
 		}
 
 		slices.Sort(g.requests)
@@ -680,14 +735,24 @@ func forEachSubset(items []int, limit int, fn func([]int)) {
 func (in *instance) addOption(c int, requests []int) {
 	opt := option{candidate: c, requests: requests, place: in.trips.placeOfRequests(in.p, c, requests)}
 
+	team := false
+
 	for _, r := range requests {
-		if in.p.Requests[r].Optional {
+		switch {
+		case in.p.guest(r):
 			opt.guests++
+		case in.p.Requests[r].Team > 0:
+			opt.members++
+			team = true
 		}
 	}
 
 	opt.recruiters = in.p.gather(requests)
 	opt.length = int(in.p.length(requests, in.o) / in.g.step)
+
+	if team {
+		opt.comp = in.compOf(in.p.Requests[requests[0]].Team, opt.recruiters)
+	}
 
 	for t := 0; t+opt.length <= in.g.slots; t++ {
 		if t%in.g.perDay+opt.length <= in.g.perDay && in.free(c, opt.recruiters, t, opt.length) && in.within(requests, t, opt.length) {

@@ -39,6 +39,11 @@
 // A recruiter may be invited without being needed ([Request.Optional]): the
 // candidate is complete without them, and such a guest comes along when
 // they are free and the meetings held ([MaxMeetings]) are worth their time.
+// A team ([Problem.Teams], [Request.Team]) is met as one, with the members
+// it cannot do without and those of the others who are free: one meeting,
+// whoever comes, and [MaxTeamMembers] counts the members present. A team
+// whose members have a capacity seats as many candidates at once as all its
+// members present can receive.
 // A candidate may also be what the period is built around
 // ([Candidate.Required]), a train or a room to give back: [Search] then
 // refuses to return a schedule without them.

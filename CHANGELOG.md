@@ -7,6 +7,34 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.39.0] - 2026-12-09 "Hannibal Smith" 🚐
+
+### Added
+
+- **Teams: recruiters met as one, with whoever among them can come.**
+  `teams: {Hiring: {members: [Inès, Jules, Kenza], required: [Inès]}}`,
+  and a candidate names the team in `meet`. They meet in one interview the
+  members the team cannot do without, all of them when `required` is left
+  out, and the others who are free then; with `required: []`, any one
+  member is enough. A team counts as one meeting in `meetings`, whoever
+  comes.
+- **The objective `team-members`**: the members of the teams present at the
+  meetings with them. It comes last by default when a candidate meets a
+  team, so that a member who is not required comes only where nothing that
+  comes before is the worse for it; put it earlier to bring the members
+  along at that price.
+- **A team receives several candidates at once** when its members have a
+  `capacity`: as many as all its members present can receive. Only the same
+  members of the same team sit together. A new move of the search brings a
+  free member into a sitting, or sends one away, for all its candidates at
+  once.
+- The output says which team members are not there; the demo, the schema,
+  the prompt for an AI and the guides know the teams, and a new example
+  shows a hiring team receiving the candidates two at a time
+  (`example/team.yaml`).
+- In the library, `Problem.Teams`, `Request.Team`, `MaxTeamMembers` and
+  `Objective.Maximised`.
+
 ## [0.38.0] - 2026-12-09 "Molly Jensen" 🏺
 
 ### Changed

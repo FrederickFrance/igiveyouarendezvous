@@ -515,3 +515,10 @@ func TestRecruiterHalfDays(t *testing.T) {
 		})
 	}
 }
+
+// withoutTeams leaves out the objective of the teams, which counts nothing
+// on a problem without them: the problems drawn at random stay those they
+// were before the teams.
+func withoutTeams(all []planning.Objective) []planning.Objective {
+	return slices.DeleteFunc(all, func(o planning.Objective) bool { return o == planning.MaxTeamMembers })
+}

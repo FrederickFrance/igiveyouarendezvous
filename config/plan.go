@@ -235,7 +235,8 @@ func matchRequests(p *planning.Problem, c int, recruiters []int, taken map[int]b
 
 	var order []int
 
-	for r, req := range p.Requests {
+	for r := range p.Requests {
+		req := &p.Requests[r]
 		if req.Candidate == c && req.Meeting > 0 && !taken[r] {
 			if meetings[req.Meeting] == nil {
 				order = append(order, req.Meeting)
@@ -268,7 +269,8 @@ func matchRequests(p *planning.Problem, c int, recruiters []int, taken map[int]b
 
 	var out []int
 
-	for r, req := range p.Requests {
+	for r := range p.Requests {
+		req := &p.Requests[r]
 		if req.Candidate == c && req.Meeting == 0 && !taken[r] && slices.Contains(recruiters, req.Recruiter) {
 			out = append(out, r)
 		}

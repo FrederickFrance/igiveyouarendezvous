@@ -53,7 +53,8 @@ func randomBigOf(rnd *rand.Rand, parts int) (*planning.Problem, planning.Options
 		p.JointGroups = append(p.JointGroups, shift(q.JointGroups)...)
 		p.Panels = append(p.Panels, shift(q.Panels)...)
 
-		for _, r := range q.Requests {
+		for i := range q.Requests {
+			r := q.Requests[i] // a copy, shifted
 			r.Candidate += nC
 			r.Recruiter += nR
 			p.Requests = append(p.Requests, r)

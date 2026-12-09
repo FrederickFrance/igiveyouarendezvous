@@ -117,6 +117,7 @@ func fixedProblem(p *Problem, o Options, accepted []Interview, c int, plan []Int
 	// another one of the same choice (see Request.Choice).
 	unit, n := p.units()
 	chosen := make([]bool, n)
+	spare := p.spares()
 
 	for r := range held {
 		chosen[unit[r]] = true
@@ -124,8 +125,9 @@ func fixedProblem(p *Problem, o Options, accepted []Interview, c int, plan []Int
 
 	var missing []string
 
-	for r, req := range p.Requests {
-		if req.Candidate == c && !held[r] && !req.Optional && !chosen[unit[r]] {
+	for r := range p.Requests {
+		req := &p.Requests[r]
+		if req.Candidate == c && !held[r] && !spare[r] && !chosen[unit[r]] {
 			missing = append(missing, p.Recruiters[req.Recruiter].Name)
 		}
 	}

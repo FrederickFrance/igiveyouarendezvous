@@ -132,6 +132,9 @@ Ogni punto è descritto nella documentazione in inglese:
 - **Ricevere più candidati insieme:** un selezionatore con `capacity` tiene
   sessioni di gruppo, per esempio una prova collettiva
   ([esempio](example/sitting.yaml)).
+- **Una squadra:** selezionatori incontrati come uno solo, con quelli che
+  sono liberi; chi è indispensabile c'è sempre (`teams`,
+  [esempio](example/team.yaml)).
 - **Uno tra più selezionatori:** il candidato ne incontra uno a scelta,
   quello che conviene al calendario ([esempio](example/assessors.yaml)).
 - **Una giornata a mezze giornate:** i candidati vengono per una mattina o

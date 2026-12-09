@@ -173,6 +173,29 @@
         }
       ]
     },
+    "teams": {
+      "description": "Recruiters met as one, by naming the team in a candidate's meet, with whoever among them the search brings along: the required members always, the others when they are free and nothing that comes before team-members among the objectives is the worse for it. A team seats as many candidates at once as all its members present can receive. A recruiter may be in several teams, and keeps their other meetings.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["members"],
+        "properties": {
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/name" }
+          },
+          "required": {
+            "description": "The members the team cannot do without. Left out: all of them. Empty, []: any one of them is enough.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/name" }
+          }
+        }
+      }
+    },
     "max-joint-size": {
       "type": "integer",
       "minimum": 0,
@@ -211,6 +234,7 @@
           "complete-candidates",
           "guest-time",
           "meetings",
+          "team-members",
           "recruiters",
           "recruiter-half-days",
           "recruiter-places",

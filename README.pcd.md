@@ -120,6 +120,9 @@ Tout cha, ch'est espliqué in [français](README.fr.md) :
 - **Vir plusieurs candidats in même temps :** un recruteu avec eune
   `capacity` i fait des séances à plusieurs
   ([exempe](example/fr/sitting.yaml)).
+- **Eune équipe :** des recruteus qu'on vot comme un seul, avec ches cheux
+  qui sont libes ; ch'ti qu'on n'peut point s'in passer, i est toudis là
+  (`teams`, [exempe](example/fr/team.yaml)).
 - **Un recruteu parmi plusieurs :** ch'candidat i n'in vot qu'un, ch'ti qui
   arrinche l'mieux ch'planning ([exempe](example/fr/assessors.yaml)).
 - **Eune journée par d'mi-journées :** ches candidats is viennent l'matin ou
