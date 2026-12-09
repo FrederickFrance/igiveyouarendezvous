@@ -119,3 +119,56 @@ func TestDoubtsReportGuestsNothingPaysFor(t *testing.T) {
 	p.Requests[2].Optional, p.Requests[3].Optional = false, false
 	require.Empty(t, p.Doubts(o))
 }
+
+// The gaps of the candidates the grid does not hold (Piper Halliwell): a
+// step written in the file keeps its grid, and -check says what a pause or
+// a longest wait loses on it; without a step the grid divides the pause,
+// and a longest wait cut by a minute or two is no news.
+func TestDoubtsReportTheGapsTheGridDoesNotHold(t *testing.T) {
+	t.Parallel()
+
+	p := table(t, "| | Ada | Bo |\n| Cy | X | X |\n")
+	morning := []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}
+	gap := func(d time.Duration) planning.Gap { return planning.Gap{Duration: d} }
+
+	for _, tc := range []struct {
+		name string
+		o    planning.Options
+		want []planning.Doubt
+	}{{
+		name: "a written step and a pause of two minutes",
+		o:    planning.Options{Day: morning, Duration: 10 * time.Minute, Step: 10 * time.Minute, MinGap: gap(2 * time.Minute), MaxGap: gap(planning.NoLimit)},
+		want: []planning.Doubt{{About: "min-gap", Text: "2 min is not a multiple of the step, 10 min: two interviews " +
+			"of a candidate are then 10 min apart at least, not 2 min — leave the step out, or write one that divides both, such as 2 min"}},
+	}, {
+		name: "a written step and a longest wait of 25 minutes",
+		o:    planning.Options{Day: morning, Duration: 10 * time.Minute, Step: 10 * time.Minute, MaxGap: gap(25 * time.Minute)},
+		want: []planning.Doubt{{About: "max-gap", Text: "25 min is not a multiple of the step, 10 min: a candidate " +
+			"waits 20 min at most between two interviews, not up to 25 min"}},
+	}, {
+		name: "a longest wait shorter than the grid",
+		o:    planning.Options{Day: morning, Duration: 30 * time.Minute, MaxGap: gap(20 * time.Minute)},
+		want: []planning.Doubt{{About: "max-gap", Text: "20 min is not a multiple of the step, 30 min: a candidate " +
+			"has their interviews one after the other, with no wait at all, not up to 20 min"}},
+	}, {
+		name: "the grid divides the pause",
+		o:    planning.Options{Day: morning, Duration: 10 * time.Minute, MinGap: gap(2 * time.Minute), MaxGap: gap(25 * time.Minute)},
+	}, {
+		name: "a pause in days",
+		o:    planning.Options{Day: morning, Duration: 10 * time.Minute, Step: 10 * time.Minute, MinGap: planning.Gap{Days: 1}, MaxGap: gap(planning.NoLimit)},
+	}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var got []planning.Doubt
+
+			for _, d := range p.Doubts(tc.o) {
+				if d.About == "min-gap" || d.About == "max-gap" {
+					got = append(got, d)
+				}
+			}
+
+			require.Equal(t, tc.want, got)
+		})
+	}
+}

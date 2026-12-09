@@ -289,7 +289,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `day` | `08:00-12:00` | disponibilité par défaut de tout le monde, chaque jour ; plusieurs plages possibles : `08:00-12:00, 14:00-17:00` |
 | `breaks` | aucune | pauses comme le déjeuner (`12:00-13:30`) : pas d'entretien pendant, et jamais deux entretiens d'un candidat d'une même journée de part et d'autre |
 | `duration` | `1h` | durée d'entretien par défaut (`45m`, `1h30`, `90`) |
-| `step` | automatique | grille horaire ; par défaut la plus grossière sur laquelle tombent toutes les durées et heures |
+| `step` | automatique | grille horaire ; par défaut la plus grossière sur laquelle tombent toutes les durées, heures et pauses |
 | `min-gap` | `0` | le temps minimal entre deux entretiens d'un candidat : une durée (`30m`, `2h`) ou des jours calendaires (`3d`) |
 | `max-gap` | `0` | le temps maximal entre deux entretiens d'un candidat : une durée, des jours calendaires (`1d` : le lendemain au plus tard) ou `unlimited` ; `0` et `0` : enchaînés |
 | `joint-groups` | aucun | groupes de recruteurs qui peuvent recevoir ensemble (voir plus bas) |
@@ -365,6 +365,30 @@ max-gap: unlimited
 min-gap: 30m        # le même jour, avec 30 minutes à 2 heures entre deux
 max-gap: 2h
 ```
+
+**Les pauses.** Une pause de quelques minutes après chaque entretien est un
+`min-gap` pour les candidats et un `recruiter-min-gap`, ou un `min-gap` qui
+leur est propre, pour les recruteurs :
+
+```yaml
+duration: 10m
+min-gap: 2m             # les candidats reprennent leur souffle
+recruiter-min-gap: 2m   # les recruteurs écrivent leurs notes
+max-gap: unlimited
+```
+
+La grille du temps tient compte des pauses : avec des entretiens de dix
+minutes et une pause de deux, l'entretien suivant commence douze minutes
+après le premier, pas vingt. Quand la pause des candidats rend la grille
+cinq fois plus fine, la recherche passe d'abord la moitié de son temps sur
+la grille plus grossière, la pause arrondie au-dessus, puis repart de là
+avec la pause exacte, pour que la grille plus fine ne la ralentisse pas. Un `step` écrit dans le fichier est gardé tel
+quel ; quand le `min-gap` ou le `max-gap` des candidats n'en est pas un
+multiple, `-check` dit ce que cela coûte (avec `step: 10m` et `min-gap: 2m`,
+deux entretiens d'un candidat sont à vingt minutes d'écart au moins), et un
+`recruiter-min-gap` qui n'en est pas un multiple est refusé. Un `max-gap` ne
+fixe pas la grille : il est arrondi en dessous, et `-check` prévient quand
+il n'en reste rien.
 
 **Les salles.** `rooms` limite le nombre d'entretiens tenus en même temps,
 quels qu'en soient les participants : les salles, les tables ou les stands

@@ -274,7 +274,7 @@ candidates:
 | `day` | `08:00-12:00` | default availability of everybody, every day; several spans allowed: `08:00-12:00, 14:00-17:00` |
 | `breaks` | none | breaks such as lunch (`12:00-13:30`): no interview then, and two interviews of a candidate on a day never lie on both sides |
 | `duration` | `1h` | default interview length (`45m`, `1h30`, `90`) |
-| `step` | automatic | time grid; by default the coarsest one on which every duration and time falls |
+| `step` | automatic | time grid; by default the coarsest one on which every duration, time and pause falls |
 | `min-gap` | `0` | the least time between two interviews of a candidate: a duration (`30m`, `2h`) or calendar days (`3d`) |
 | `max-gap` | `0` | the most time between two interviews of a candidate: a duration, calendar days (`1d`: the next day at the latest) or `unlimited`; `0` and `0`: back to back |
 | `joint-groups` | none | groups of recruiters who may interview together (see below) |
@@ -351,6 +351,29 @@ max-gap: unlimited
 min-gap: 30m        # the same day, with 30 minutes to 2 hours between
 max-gap: 2h
 ```
+
+**Pauses.** A pause of a few minutes after every interview is a `min-gap`
+for the candidates and a `recruiter-min-gap`, or a `min-gap` of their own,
+for the recruiters:
+
+```yaml
+duration: 10m
+min-gap: 2m             # the candidates catch their breath
+recruiter-min-gap: 2m   # the recruiters write their notes
+max-gap: unlimited
+```
+
+The time grid holds the pauses: with interviews of ten minutes and a pause
+of two, the next interview starts twelve minutes after the first one, not
+twenty. When the pause of the candidates makes the grid five times finer,
+the search first spends half of its time on the coarser one, with the
+pause rounded up, then goes on from there with the exact pause, so that
+the finer grid does not slow it down. A `step` written in the file is kept as it is; when the `min-gap`
+or the `max-gap` of the candidates is not a multiple of it, `-check` says
+what it costs (with `step: 10m` and `min-gap: 2m`, two interviews of a
+candidate are twenty minutes apart at least), and a `recruiter-min-gap` that
+is not a multiple of it is refused. A `max-gap` does not set the grid: it
+is rounded down to it, and `-check` warns when nothing is left of it.
 
 **The rooms.** `rooms` caps the interviews held at the same time, whoever
 attends them: the rooms, tables or booths there are. Nothing else bounds

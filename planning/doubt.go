@@ -48,7 +48,7 @@ func (d Doubt) String() string {
 
 // Doubts returns what looks like a mistake in the problem without being
 // one, in a stable order: the journeys first, then the availabilities, then
-// the people, then the guests. It returns nothing for a problem that does
+// the people, then the guests, then the gaps the grid does not hold. It returns nothing for a problem that does
 // not hold together — that is what [Problem.Validate] is for, and it comes
 // first.
 //
@@ -67,6 +67,54 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.precedenceDoubts(o)...)
 	out = append(out, p.peopleDoubts()...)
 	out = append(out, p.guestDoubts(o)...)
+	out = append(out, p.gridDoubts(o)...)
+
+	return out
+}
+
+// gridDoubts reports the gaps of the candidates the grid does not hold.
+// The grid divides a minimum gap unless a step is written; then a gap that
+// is not a multiple of the step pushes the next interview to the next start
+// of the grid, and a pause of two minutes after an interview of ten costs
+// ten. A maximum gap that is not a multiple is cut down to the one below:
+// said when the step is written, or when nothing is left of it.
+func (p *Problem) gridDoubts(o Options) []Doubt {
+	in, err := newInstance(p, o)
+	if err != nil {
+		return nil
+	}
+
+	step := in.g.step
+
+	var out []Doubt
+
+	if g := o.MinGap; g.Days == 0 && g.Duration > 0 && g.Duration%step != 0 {
+		taken := (g.Duration + step - 1) / step * step
+		out = append(out, Doubt{
+			About: "min-gap",
+			Text: fmt.Sprintf("%s is not a multiple of the step, %s: two interviews of a candidate are then %s apart "+
+				"at least, not %s — leave the step out, or write one that divides both, such as %s",
+				Length(g.Duration), Length(step), Length(taken), Length(g.Duration),
+				Length(time.Duration(gcd(int(g.Duration/time.Minute), int(step/time.Minute)))*time.Minute)),
+		})
+	}
+
+	// A maximum gap cut by a minute or two on a fine grid is no news; one
+	// cut by a step written in the file, or cut to nothing, is.
+	if g := o.MaxGap; g.Days == 0 && g.Duration > 0 && g.Duration%step != 0 {
+		if cut := g.Duration / step * step; o.Step > 0 || cut == 0 {
+			wait := "waits " + Length(cut) + " at most between two interviews"
+			if cut == 0 {
+				wait = "has their interviews one after the other, with no wait at all"
+			}
+
+			out = append(out, Doubt{
+				About: "max-gap",
+				Text: fmt.Sprintf("%s is not a multiple of the step, %s: a candidate %s, not up to %s",
+					Length(g.Duration), Length(step), wait, Length(g.Duration)),
+			})
+		}
+	}
 
 	return out
 }

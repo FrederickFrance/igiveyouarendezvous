@@ -1,6 +1,7 @@
 package planning_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -74,4 +75,54 @@ func TestRecruiterGapOverNights(t *testing.T) {
 	o.Days = 1
 	s = searchPeriod(t, p, o)
 	require.Equal(t, 1, s.Scores[0].Value)
+}
+
+// A candidate's pause sets the grid as a recruiter's does (Piper
+// Halliwell): two interviews of ten minutes and a pause of two fit between
+// 9:00 and 9:22. On a grid of ten minutes, the second one could only start
+// at 9:20, past the end of the morning, and the candidate went unplanned.
+func TestACandidatesPauseCostsOnlyThePause(t *testing.T) {
+	t.Parallel()
+
+	p := table(t, "| | Ada | Bo |\n| Cy | X | X |\n")
+	o := planning.Options{
+		Day:      []planning.Interval{{Start: clock(9, 0), End: clock(9, 22)}},
+		Duration: 10 * time.Minute,
+		MinGap:   planning.Gap{Duration: 2 * time.Minute},
+		MaxGap:   planning.Gap{Duration: planning.NoLimit},
+	}
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200})
+	require.NoError(t, err)
+	require.NoError(t, planning.Check(p, o, s))
+	require.Len(t, s.Interviews, 2, "both interviews fit")
+	require.Empty(t, s.Unscheduled)
+
+	starts := []time.Duration{s.Interviews[0].Start, s.Interviews[1].Start}
+	slices.Sort(starts)
+	require.Equal(t, 12*time.Minute, starts[1]-starts[0], "ten minutes, then the pause")
+}
+
+// A written step is kept, even when the pause is not a multiple of it: the
+// file says so, and -check says what it costs (see TestDoubtsReportTheGapsTheGridDoesNotHold).
+func TestAWrittenStepIsKeptWithAPause(t *testing.T) {
+	t.Parallel()
+
+	p := table(t, "| | Ada | Bo |\n| Cy | X | X |\n")
+	o := planning.Options{
+		Day:      []planning.Interval{{Start: clock(9, 0), End: clock(9, 40)}},
+		Duration: 10 * time.Minute,
+		Step:     10 * time.Minute,
+		MinGap:   planning.Gap{Duration: 2 * time.Minute},
+		MaxGap:   planning.Gap{Duration: planning.NoLimit},
+	}
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200})
+	require.NoError(t, err)
+	require.NoError(t, planning.Check(p, o, s))
+	require.Len(t, s.Interviews, 2)
+
+	starts := []time.Duration{s.Interviews[0].Start, s.Interviews[1].Start}
+	slices.Sort(starts)
+	require.Equal(t, 20*time.Minute, starts[1]-starts[0], "the next start on a grid of ten minutes")
 }
