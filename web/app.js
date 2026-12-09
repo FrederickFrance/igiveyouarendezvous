@@ -98,6 +98,10 @@ const texts = {
     errorLine: "The line is selected in the editor.",
     alerts: "Some fixed appointments no longer hold: the details are at the top of the text output.",
     legend: "One row per person, one colour per candidate. Hatched: a fixed appointment.",
+    legendCandidates: "One row per candidate, one colour per person: the gaps of a row are the waits. Hatched: a fixed appointment.",
+    viewsLabel: "Rows",
+    viewRecruiters: "By recruiter",
+    viewCandidates: "By candidate",
     oneDay: "The day",
     allPlanned: "All meetings are planned.",
     allNeeded: "All the meetings that were needed are planned.",
@@ -184,6 +188,10 @@ const texts = {
     errorLine: "La ligne est sélectionnée dans l'éditeur.",
     alerts: "Des rendez-vous figés ne tiennent plus : le détail est en tête de la sortie texte.",
     legend: "Une ligne par personne, une couleur par candidat. Hachuré : un rendez-vous figé.",
+    legendCandidates: "Une ligne par candidat, une couleur par personne : les trous d'une ligne sont les attentes. Hachuré : un rendez-vous figé.",
+    viewsLabel: "Lignes",
+    viewRecruiters: "Par recruteur",
+    viewCandidates: "Par candidat",
     oneDay: "La journée",
     allPlanned: "Toutes les rencontres sont planifiées.",
     allNeeded: "Toutes les rencontres nécessaires sont planifiées.",
@@ -281,6 +289,9 @@ function applyTexts() {
   }
   for (const button of document.querySelectorAll("[data-lang]")) {
     button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
+  }
+  for (const element of document.querySelectorAll("[data-i18n-label]")) {
+    element.setAttribute("aria-label", t(element.dataset.i18nLabel));
   }
   renderExamples();
   renderObjectives();
@@ -824,7 +835,7 @@ function clearResult() {
 
 function clearSchedule() {
   $("board").replaceChildren();
-  $("legend").hidden = true;
+  $("board-head").hidden = true;
   $("summary").hidden = true;
   $("downloads").hidden = true;
   $("output-box").hidden = true;
@@ -908,12 +919,19 @@ function showSchedule(result) {
   renderDownloads(result);
 }
 
-// ---------- the board: one row per person, a strip per interview
+// ---------- the board: one row per recruiter or per candidate, a strip per
+// interview (see board.js)
 
-const minutes = (clock) => {
-  const [h, m] = clock.split(":").map(Number);
-  return h * 60 + m;
-};
+// boardView is how the board is drawn: "recruiters" or "candidates".
+let boardView = store.get("igy.board") === "candidates" ? "candidates" : "recruiters";
+
+function setBoardView(next) {
+  boardView = next;
+  store.set("igy.board", next);
+  if (best) {
+    renderBoard(best.plan);
+  }
+}
 
 function formatDay(date) {
   if (!date) {
@@ -934,23 +952,27 @@ function renderBoard(planText) {
     return;
   }
 
-  const candidates = Object.keys(plan.candidates || {});
-  const days = new Map();
+  const days = boardDays(plan, boardView);
 
-  for (const [candidate, entry] of Object.entries(plan.candidates || {})) {
-    for (const interview of entry.interviews || []) {
-      const [start, end] = interview.time.split("-").map(minutes);
-      const key = interview.date || "";
-      if (!days.has(key)) {
-        days.set(key, []);
-      }
-      days.get(key).push({ candidate, start, end, recruiters: interview.recruiters, fixed: entry.fixed });
-    }
+  for (const button of document.querySelectorAll("[data-view]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.view === boardView));
   }
+  $("legend").textContent = t(boardView === "candidates" ? "legendCandidates" : "legend");
+  $("board-head").hidden = days.length === 0;
 
-  $("legend").hidden = days.size === 0;
+  // By candidate, the colours of the people, whose names a short strip cuts.
+  const key = $("key");
+  key.replaceChildren(
+    ...boardPeople(plan).map(({ name, colour }) => {
+      const item = document.createElement("li");
+      item.style.setProperty("--strip", `var(--candidate-${colour})`);
+      item.textContent = name;
+      return item;
+    }),
+  );
+  key.hidden = boardView !== "candidates" || days.length === 0;
 
-  if (days.size === 0) {
+  if (days.length === 0) {
     const empty = document.createElement("p");
     empty.className = "empty";
     empty.textContent = t("empty");
@@ -958,33 +980,21 @@ function renderBoard(planText) {
     return;
   }
 
-  for (const key of [...days.keys()].sort()) {
-    board.append(renderDay(key, days.get(key), candidates));
+  for (const day of days) {
+    board.append(renderDay(day));
   }
 }
 
-function renderDay(key, interviews, candidates) {
+function renderDay({ date, from, to, rows }) {
   const section = document.createElement("section");
   section.className = "day";
 
   const heading = document.createElement("h3");
-  heading.textContent = formatDay(key);
+  heading.textContent = formatDay(date);
   section.append(heading);
 
-  const from = Math.floor(Math.min(...interviews.map((iv) => iv.start)) / 60) * 60;
-  const to = Math.ceil(Math.max(...interviews.map((iv) => iv.end)) / 60) * 60;
-  const span = Math.max(60, to - from);
+  const span = to - from;
   const position = (m) => `${((m - from) / span) * 100}%`;
-
-  // The people of the day, the earliest first.
-  const people = [];
-  for (const iv of [...interviews].sort((a, b) => a.start - b.start)) {
-    for (const person of iv.recruiters) {
-      if (!people.includes(person)) {
-        people.push(person);
-      }
-    }
-  }
 
   const grid = document.createElement("div");
   grid.className = "day-grid";
@@ -993,32 +1003,30 @@ function renderDay(key, interviews, candidates) {
   const scale = document.createElement("div");
   scale.className = "scale";
   scale.setAttribute("aria-hidden", "true");
-  for (let m = from; m <= from + span; m += 60) {
+  for (let m = from; m <= to; m += 60) {
     const tick = document.createElement("span");
     tick.style.left = position(m);
-    tick.textContent = `${String(Math.floor(m / 60)).padStart(2, "0")}:00`;
+    tick.textContent = clockText(m);
     scale.append(tick);
   }
   grid.append(document.createElement("span"), scale);
 
-  for (const person of people) {
+  for (const row of rows) {
     const name = document.createElement("div");
     name.className = "person";
-    name.textContent = person;
+    name.textContent = row.name;
 
     const track = document.createElement("div");
     track.className = "track";
 
-    for (const iv of interviews.filter((i) => i.recruiters.includes(person))) {
+    for (const s of row.strips) {
       const strip = document.createElement("div");
-      strip.className = iv.fixed ? "strip is-fixed" : "strip";
-      strip.style.left = position(iv.start);
-      strip.style.width = `${((iv.end - iv.start) / span) * 100}%`;
-      strip.style.setProperty("--strip", `var(--candidate-${candidates.indexOf(iv.candidate) % 8})`);
-      strip.textContent = iv.candidate;
-
-      const clock = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-      strip.title = `${iv.candidate}, ${clock(iv.start)}-${clock(iv.end)}, ${iv.recruiters.join(" + ")}`;
+      strip.className = s.fixed ? "strip is-fixed" : "strip";
+      strip.style.left = position(s.start);
+      strip.style.width = `${((s.end - s.start) / span) * 100}%`;
+      strip.style.setProperty("--strip", `var(--candidate-${s.colour})`);
+      strip.textContent = s.label;
+      strip.title = s.title;
       track.append(strip);
     }
 
@@ -1218,6 +1226,9 @@ async function loadCaseFromLink() {
 document.addEventListener("DOMContentLoaded", async () => {
   for (const button of document.querySelectorAll("[data-lang]")) {
     button.addEventListener("click", () => setLanguage(button.dataset.lang));
+  }
+  for (const button of document.querySelectorAll("[data-view]")) {
+    button.addEventListener("click", () => setBoardView(button.dataset.view));
   }
 
   const editor = $("problem");

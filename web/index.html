@@ -6,6 +6,7 @@
 <title>igiveyouarendezvous demo</title>
 <meta name="description" content="You have everybody's availabilities: this makes the schedule of interviews, recordings, a colloquium or a tour, in your browser; nothing you type leaves it.">
 <link rel="stylesheet" href="style.css">
+<script src="board.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -93,7 +94,14 @@
       <div class="chart-list" id="charts"></div>
     </details>
     <ul class="notes" id="notes" hidden></ul>
-    <p class="legend" id="legend" data-i18n="legend" hidden></p>
+    <div class="board-head" id="board-head" hidden>
+      <div class="views" role="group" data-i18n-label="viewsLabel">
+        <button type="button" data-view="recruiters" data-i18n="viewRecruiters"></button>
+        <button type="button" data-view="candidates" data-i18n="viewCandidates"></button>
+      </div>
+      <p class="legend" id="legend"></p>
+      <ul class="key" id="key" hidden></ul>
+    </div>
     <div class="board" id="board"></div>
     <p class="summary" id="summary" hidden></p>
     <div class="downloads" id="downloads" hidden></div>

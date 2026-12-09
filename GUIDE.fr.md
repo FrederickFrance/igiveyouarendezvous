@@ -125,7 +125,10 @@ Toutes les clés sont dans le [README](README.fr.md#le-fichier-problème).
   disponibilité, un lieu qu'aucun trajet ne nomme… Ce ne sont pas des
   erreurs, mais vérifiez qu'elles sont voulues.
 - **Le planning** : une ligne par personne, une couleur par candidat, jour
-  par jour. Hachuré : un rendez-vous figé (voir plus bas).
+  par jour. Hachuré : un rendez-vous figé (voir plus bas). **Par
+  candidat**, au-dessus, retourne les lignes : une par candidat, une
+  couleur par personne, avec la légende des couleurs ; les trous d'une
+  ligne sont les attentes du candidat. La page retient ce choix.
 - **Sous le planning** : « Toutes les rencontres sont planifiées », ou
   « À planifier plus tard », les candidats qui ne tiennent pas dans la
   période, pour la suivante. « Invités absents » nomme ceux qui étaient

@@ -447,10 +447,69 @@ button.primary.is-stop {
   font-size: 0.9rem;
 }
 
-.legend {
+/* A display of their own would show them hidden. */
+.board-head[hidden],
+.key[hidden],
+.downloads[hidden] {
+  display: none;
+}
+
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
   margin: 0 0 0.75rem;
+}
+
+.views {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.views button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.views button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.legend {
+  margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.key li::before {
+  content: "";
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  background-color: var(--strip);
 }
 
 .day + .day {

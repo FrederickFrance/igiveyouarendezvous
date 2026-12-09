@@ -122,7 +122,10 @@ Every key is in the [README](README.md#the-problem-file).
   that no journey names… They are not errors, but check that they are
   intended.
 - **The schedule**: one row per person, one colour per candidate, day by
-  day. Hatched: a fixed appointment (see below).
+  day. Hatched: a fixed appointment (see below). **By candidate**, above
+  it, turns the rows round: one per candidate, one colour per person, with
+  the key of the colours; the gaps of a row are the candidate's waits.
+  The page remembers the choice.
 - **Under the schedule**: "All meetings are planned", or "To plan later",
   the candidates who do not fit in the period, for the next one. "Guests
   who are not there" names those invited with `optional` who missed an
