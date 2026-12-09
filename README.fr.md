@@ -1266,12 +1266,16 @@ français), et la [politique de sécurité](SECURITY.md).
 
 La CI GitHub (`.github/workflows/ci.yml`) lance les tests avec la
 couverture, de nouveau les tests avec le détecteur de concurrence à côté
-(sans les comparaisons exhaustives, `-short`), le linter et `osv-scanner` à
-chaque push et pull request, et l'analyse à nouveau chaque semaine. Dependabot propose les
+(sans les comparaisons exhaustives, `-short`), le linter, `osv-scanner` et
+zizmor, qui vérifie les workflows eux-mêmes, à chaque push et pull request,
+et l'analyse à nouveau chaque semaine. Les actions de tous les workflows sont
+épinglées par le commit de leur version, écrite à côté. Dependabot propose les
 mises à jour des modules Go et des actions ; ce qu'il ne voit pas, le Go de
-`go.mod` et la version de golangci-lint, un workflow hebdomadaire
+`go.mod`, la version de golangci-lint et les nouvelles versions majeures des
+modules (un module d'un autre nom : `go.yaml.in/yaml/v4` après
+`go.yaml.in/yaml/v3`), un workflow hebdomadaire
 (`.github/workflows/versions.yml`) le surveille : il ouvre une issue quand une
-version plus récente sort, et la ferme une fois les deux montées. Chaque
+version plus récente sort, et la ferme une fois tout monté. Chaque
 dimanche soir, un passage profond (`.github/workflows/deep.yml`,
 `scripts/deep.sh`) rejoue les comparaisons avec une recherche exhaustive et
 les marches sur des problèmes aléatoires sur des milliers de problèmes,
@@ -1281,7 +1285,11 @@ planning n'est connu mais où chaque règle doit tenir, et ouvre une issue qui
 nomme la graine de celui qui échoue : `DEEP_FROM=<graine> DEEP_SEEDS=1 go test -run <test> ./planning/`
 le rejoue. Un tag de version (`git tag
 v0.1.0 && git push origin v0.1.0`) publie une version avec les zips prêts à
-l'emploi du tutoriel (`.github/workflows/release.yml`, `scripts/package.sh`).
+l'emploi du tutoriel (`.github/workflows/release.yml`, `scripts/package.sh`),
+chacun avec une attestation de sa provenance, depuis la 0.36.0 : `gh
+attestation verify igiveyouarendezvous-linux.zip --repo FrederickFrance/igiveyouarendezvous`
+vérifie que le zip a été construit par ce workflow, à partir des sources du
+dépôt.
 
 Les changements de chaque version sont dans le [journal des
 modifications](CHANGELOG.md) (en anglais) : avant de pousser un tag, ajoutez-y

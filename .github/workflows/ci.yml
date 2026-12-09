@@ -1,12 +1,17 @@
 # Continuous integration: the GitHub equivalent of a .gitlab-ci.yml.
 # Jobs run in parallel on every push and pull request, and every Monday for
 # the vulnerability scan (new vulnerabilities appear without code changes).
+#
+# Every action is pinned by the commit of its version, written beside it: a
+# tag can be moved to other code, a commit cannot. Dependabot raises both
+# (see dependabot.yml), and the workflows job below checks that they stay so.
 name: CI
 
 on:
   push:
+    # Not on version tags: a tag is put on a commit of main, which the CI
+    # has already passed on dev, and the release runs its tests anyway.
     branches: [main, dev]
-    tags: ["v*"] # path filters never apply to tags
     paths-ignore: # documentation only: nothing to test
       - "**.md"
       - "prompt/**"
@@ -33,8 +38,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no job pushes: the token stays out of .git
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod # the Go of the build is the one of go.mod
       - run: go build ./...
@@ -52,8 +59,10 @@ jobs:
   race:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Tests, with the race detector
@@ -62,13 +71,31 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.15.0 # 2.13 cannot read the export data of Go 1.27
+
+  # zizmor, the linter of GitHub Actions: it reads the workflows and
+  # dependabot.yml for what lets a stranger run code or take a token here
+  # (code injected through a title, a token left in .git, a cache shared with
+  # the release, write permissions where none is needed, an action that can
+  # change under us). Any finding fails the job, as the lint does. The zizmor
+  # it runs comes with the pinned action, which locks its wheels by hash.
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false # print the findings and fail, rather than fill the Security tab
 
   # osv-scanner, which runs govulncheck on Go code. The official reusable
   # workflow runs a scanner that is already built, which matters more than it
@@ -85,19 +112,21 @@ jobs:
   # security-events: write uploads the findings to the Security tab, which is
   # free on a public repository. The default arguments are --recursive ./.
   security:
-    uses: "google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1"
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     permissions:
-      actions: read
+      actions: read # asked by the reusable workflow, to read its own run
       contents: read
-      security-events: write
+      security-events: write # to upload the findings to the Security tab
 
   # The online demo (web/) runs the program compiled to WebAssembly: its
   # tests run the same way, by Node.js, and the demo must build.
   wasm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Tests compiled to WebAssembly, run by Node.js

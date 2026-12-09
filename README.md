@@ -1212,12 +1212,16 @@ To contribute, report a problem or a vulnerability: the
 
 The GitHub CI (`.github/workflows/ci.yml`) runs the tests with the coverage,
 the tests again with the race detector beside them (without the exhaustive
-comparisons, `-short`), the linter and `osv-scanner` on every push and pull
-request, and the scan again every week. Dependabot proposes the
+comparisons, `-short`), the linter, `osv-scanner` and zizmor, which checks
+the workflows themselves, on every push and pull request, and the scan again
+every week. The actions of every workflow are pinned by the commit of their
+version, written beside it. Dependabot proposes the
 updates of the Go modules and of the actions; what it does not see, the Go
-of `go.mod` and the version of golangci-lint, a weekly workflow
+of `go.mod`, the version of golangci-lint and the new major versions of the
+modules (a module of another name: `go.yaml.in/yaml/v4` after
+`go.yaml.in/yaml/v3`), a weekly workflow
 (`.github/workflows/versions.yml`) watches, opening an issue when a newer one
-is out and closing it once both are raised. Every Sunday night, a deep run
+is out and closing it once all are raised. Every Sunday night, a deep run
 (`.github/workflows/deep.yml`, `scripts/deep.sh`) plays the comparisons with
 an exhaustive search and the walks over random problems on thousands of
 problems, new ones each week, searches a hundred big ones, of up to two
@@ -1226,7 +1230,11 @@ is known but every rule must hold, and opens an issue naming the seed of
 any that fails: `DEEP_FROM=<seed> DEEP_SEEDS=1 go test -run <test> ./planning/`
 plays it again. A version tag (`git tag v0.1.0
 && git push origin v0.1.0`) publishes a release with the ready-to-use zips of
-the tutorial (`.github/workflows/release.yml`, `scripts/package.sh`).
+the tutorial (`.github/workflows/release.yml`, `scripts/package.sh`), each
+with an attestation of where it comes from, from 0.36.0 on: `gh attestation
+verify igiveyouarendezvous-linux.zip --repo FrederickFrance/igiveyouarendezvous`
+checks that the zip was built by that workflow, from the sources of the
+repository.
 
 The changes of each version are in the [changelog](CHANGELOG.md): before
 pushing a tag, add the section of the version there; the release takes it as

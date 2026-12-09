@@ -7,6 +7,34 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.36.0] - 2026-12-08 "Hermes Conrad" 🗃️
+
+### Added
+
+- **Each zip of a release comes with an attestation of where it was
+  built**: `gh attestation verify igiveyouarendezvous-linux.zip --repo
+  FrederickFrance/igiveyouarendezvous` checks that the release workflow of
+  this repository built it, from the commit of its tag (see
+  [SECURITY.md](SECURITY.md)).
+- **zizmor checks the workflows** in the CI (job `workflows`): code a pull
+  request or an issue could inject, a token left within reach, a cache
+  shared with the release, a permission no job needs, an action that can
+  change under us. A finding fails the pull request, as the linter does.
+- **The weekly watch of the versions reports the new major versions** of
+  the modules `go.mod` requires (`scripts/versions.sh`): a new major
+  version is a module of another name, which Dependabot never offers. Its
+  first find: `go.yaml.in/yaml/v4`.
+
+### Changed
+
+- Every action is pinned by the commit of its version, written beside it;
+  Dependabot raises both, a week after a release. The checkouts leave no
+  token in `.git`, and each job asks for the permissions it needs, and no
+  more.
+- The CI no longer runs on version tags: the commit of a tag has passed it
+  on `dev`. The release runs the tests without the exhaustive comparisons
+  (`-short`), and builds the zips without the cache of Go.
+
 ## [0.35.0] - 2026-12-08 "Kinpatsu Sakamochi" 📇
 
 ### Added
