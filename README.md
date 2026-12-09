@@ -128,7 +128,7 @@ them in French.
 
 ## Install
 
-Go 1.27.3 or later, no C dependency:
+Go 1.27.4 or later, no C dependency:
 
 ```sh
 go install github.com/FrederickFrance/igiveyouarendezvous/cmd/igiveyouarendezvous@latest

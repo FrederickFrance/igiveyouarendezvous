@@ -7,6 +7,24 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.31.0] - 2026-12-07 "Nyota Uhura" 🖖
+
+### Changed
+
+- **The short READMEs catch up.** The German, Italian, Thai, Picard and
+  Klingon READMEs open on what the program is for, as the English one does:
+  you have everybody's availabilities, it makes the schedule. They point to
+  the guide, name the other examples of the zip, and list what the program
+  has learnt since they were written, each with its example: checking the
+  file with `-check`, the order of the objectives, sittings of several
+  candidates, one recruiter among several, a session by half-days, places
+  and journeys, resuming a schedule. They remain short: the whole
+  documentation is in English and in French.
+
+### Fixed
+
+- The READMEs asked for Go 1.27.3; the module needs Go 1.27.4.
+
 ## [0.30.0] - 2026-12-07 "ミスター・サタン" 🥋
 
 Misutā Satan, the champion cheered for the fights that others won.
