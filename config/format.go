@@ -64,7 +64,42 @@ func parse(data []byte) (*yaml.Node, error) {
 		return &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{mapping()}, Line: 1}, nil
 	}
 
+	if err := once(&doc); err != nil {
+		return nil, err
+	}
+
 	return &doc, nil
+}
+
+// once refuses a key given twice in one mapping, as JSON is: the YAML reader
+// keeps both, and a file such as "meet: {Ada, Ada}" was read, then written
+// back in JSON (-rest) as a file that did not read again. Found by
+// FuzzProblemFile.
+func once(n *yaml.Node) error {
+	if n.Kind == yaml.MappingNode {
+		seen := map[string]int{}
+
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key := n.Content[i]
+			if key.Kind != yaml.ScalarNode {
+				continue
+			}
+
+			if first, ok := seen[key.Value]; ok {
+				return fmt.Errorf("line %d: %q is already given line %d", key.Line, key.Value, first)
+			}
+
+			seen[key.Value] = key.Line
+		}
+	}
+
+	for _, c := range n.Content {
+		if err := once(c); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // parseJSON converts JSON into a YAML node, keeping the order of the keys.
@@ -240,6 +275,9 @@ func checkKeys(n *yaml.Node, sh shape, where string) error {
 // write writes n in format f.
 func write(w io.Writer, n *yaml.Node, f Format) error {
 	if f == YAML {
+		n = clone(n)
+		nullsShown(n, false)
+
 		enc := yaml.NewEncoder(w)
 		enc.SetIndent(2)
 
@@ -264,6 +302,22 @@ func write(w io.Writer, n *yaml.Node, f Format) error {
 	_, err := w.Write(b.Bytes())
 
 	return err
+}
+
+// nullsShown writes "~" for every empty value of a collection written on
+// one line, such as Bob in "recruiters: {Bob, Chloe}": the encoder would
+// write it as an empty string between quotes, and the file written would
+// not read back, a recruiter or a candidate being no string.
+func nullsShown(n *yaml.Node, flow bool) {
+	flow = flow || n.Style&yaml.FlowStyle != 0
+
+	for _, c := range n.Content {
+		if flow && c.Kind == yaml.ScalarNode && c.Tag == "!!null" && c.Value == "" {
+			c.Value = "~"
+		}
+
+		nullsShown(c, flow)
+	}
 }
 
 // writeJSON writes n as indented JSON, keeping the order of the keys; lists

@@ -1199,7 +1199,30 @@ golangci-lint run           # linter strict (.golangci.yml), version 2.15 ou plu
 
 Les tests vérifient les exemples et les fichiers écrits par la commande face
 aux schémas JSON, et que les schémas connaissent les mêmes clés et objectifs
-que le code. Pour contribuer, signaler un problème ou une vulnérabilité : le
+que le code. Trois cibles de fuzzing (`config/fuzz_test.go`) donnent aux
+lecteurs des fichiers tordus au hasard, à partir des exemples : un fichier
+problème, suivi jusqu'au planning et au fichier du reste, qui doit se
+relire ; un fichier de planning (`-start`) ; chaque sorte de valeur seule.
+`go test` rejoue les cas gardés dans `config/testdata/fuzz` ; pour en
+chercher de nouveaux, une cible à la fois :
+
+```sh
+go test ./config -run '^$' -fuzz '^FuzzProblemFile$' -fuzztime 10m   # ou FuzzPlanFile, FuzzValues
+```
+
+La commande est compilée avec une optimisation guidée par profil : `go
+build` et `go install` prennent d'eux-mêmes
+`cmd/igiveyouarendezvous/default.pgo`, un profil processeur de la recherche
+sur les exemples, et les mêmes coups prennent de quelques pour cent à une
+dizaine de pour cent de temps en moins ; les plannings sont les mêmes. Après
+un changement de la recherche, réécrire le profil et comparer avec `go build
+-pgo=off` :
+
+```sh
+go run scripts/pgo.go . cmd/igiveyouarendezvous/default.pgo
+```
+
+Pour contribuer, signaler un problème ou une vulnérabilité : le
 [guide de contribution](CONTRIBUTING.md), en anglais (on peut écrire en
 français), et la [politique de sécurité](SECURITY.md).
 

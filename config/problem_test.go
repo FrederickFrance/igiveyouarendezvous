@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -825,4 +826,31 @@ candidates:
     meet: {Us: {}, Bistro: {place: [Old town]}}
 `))
 	require.ErrorContains(t, err, "place names where the candidate is met with this one of a choice")
+}
+
+// A candidate written without anything is refused as one written with an
+// empty mapping: both lack the recruiters to meet. An empty list of them is
+// still a choice the file may make.
+func TestACandidateWithoutAnythingIsRefused(t *testing.T) {
+	t.Parallel()
+
+	const missing = `"meet" is missing: the recruiters to meet (or "meetings")`
+
+	for text, line := range map[string]int{
+		"recruiters:\n  Bob:\ncandidates:\n  Alice:\n":                 4,
+		"recruiters:\n  Bob:\ncandidates:\n  Alice: {}\n":              4,
+		"recruiters: {Bob}\ncandidates: {Alice}\n":                     2,
+		`{"recruiters": {"Bob": null}, "candidates": {"Alice": null}}`: 1,
+	} {
+		_, err := Parse([]byte(text))
+		require.EqualError(t, err, fmt.Sprintf("Alice: line %d: %s", line, missing), text)
+	}
+
+	for _, text := range []string{
+		"recruiters:\n  Bob:\ncandidates:\n  Alice:\n    meet: []\n",
+		"recruiters:\n  Bob:\ncandidates:\n  Alice:\n    meetings: [{with: [Bob]}]\n",
+	} {
+		_, err := Parse([]byte(text))
+		require.NoError(t, err, text)
+	}
 }

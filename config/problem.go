@@ -323,6 +323,14 @@ func decode(doc *yaml.Node) (*File, error) {
 		return nil, typeError(err)
 	}
 
+	// A candidate written without anything ("Alice:") is never decoded, so
+	// it is told here what one written "Alice: {}" is told when decoded.
+	for _, c := range f.Candidates {
+		if c.Value.Meet == nil && c.Value.Meetings == nil {
+			return nil, fmt.Errorf(`%s: line %d: "meet" is missing: the recruiters to meet (or "meetings")`, c.Name, c.Line)
+		}
+	}
+
 	f.doc = doc
 
 	return &f, nil
