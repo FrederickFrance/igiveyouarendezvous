@@ -512,7 +512,16 @@ candidates at once, as many as all its members present can receive: with
 Noah, who has room for two, a sitting holds two at most; Mia and Olga alone
 hold three. Only the same members of the same team sit together, and a
 member keeps their other meetings and may be in several teams. A team takes
-no `optional`, choice or place of its own. Full example: [a hiring team, two
+no choice or place of its own.
+
+The meeting with a team may itself be optional,
+`meet: {Farah: {}, Hiring: {optional: true}}`: the candidate is served
+without it, and it takes place, or not at all, with the members the team
+cannot do without and those of the others who are free — the whole team
+for a candidate who would only gain by meeting it, when their day allows.
+Held, it counts one meeting in `meetings` and its members in
+`team-members`: one of the two must be among the `objectives` for it to
+take place, which `-check` reports. Full example: [a hiring team, two
 candidates at a time](example/team.yaml).
 
 When candidates choose among several panels and each brings people of their

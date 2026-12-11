@@ -188,9 +188,11 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 }
 
 // printLeft says what the schedule leaves: the meetings still to hold, for
-// another period, and apart from them the guests who are not there. A guest
-// (optional: true) who missed an interview that took place is not to plan
-// later: the interview is over, and the candidate served.
+// another period, and apart from them the guests who are not there and the
+// optional meetings with a team that did not take place. A guest (optional:
+// true) who missed an interview that took place is not to plan later: the
+// interview is over, and the candidate served; so is a candidate served
+// without their optional meeting with a team.
 func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 	if len(s.Unscheduled) == 0 {
 		fmt.Fprintln(w, "\nAll meetings are planned.")
@@ -204,7 +206,7 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 	// not invited, and is nobody missing.
 	rest := s.Remaining(p).Requests
 
-	made := map[choiceOf]bool{}
+	made := map[choiceOf]bool{} // the choices made, and the meetings with a team held
 
 	for _, iv := range s.Interviews {
 		for _, r := range iv.Requests {
@@ -212,13 +214,15 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		}
 	}
 
-	var later, guests, members []planning.Request
+	var later, guests, members, teams []planning.Request
 
 	for _, r := range s.Unscheduled {
 		switch req := p.Requests[r]; {
 		case len(rest) > 0 && reflect.DeepEqual(rest[0], req):
 			later, rest = append(later, req), rest[1:]
 		case req.Choice > 0 && made[choiceOfRequest(p, r)]:
+		case req.Team > 0 && req.OptionalMeeting && !made[choiceOfRequest(p, r)]:
+			teams = append(teams, req)
 		case req.Team > 0:
 			members = append(members, req)
 		default:
@@ -229,7 +233,7 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 	// A team is one meeting, held whoever came: the members who did not
 	// are said apart, and take nothing from the meetings planned.
 	switch {
-	case len(later) == 0 && len(guests) == 0: // only the alternatives passed over, or members of teams
+	case len(later) == 0 && len(guests) == 0 && len(teams) == 0: // only the alternatives passed over, or members of teams
 		fmt.Fprintln(w, "\nAll meetings are planned.")
 	case len(later) == 0:
 		fmt.Fprintln(w, "\nAll the meetings that were needed are planned.")
@@ -239,6 +243,10 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 
 	if len(guests) > 0 {
 		fmt.Fprintf(w, "Guests who are not there: %s\n", byCandidate(p, guests))
+	}
+
+	if len(teams) > 0 {
+		fmt.Fprintf(w, "Optional meetings with a team, not held: %s\n", byCandidate(p, teams))
 	}
 
 	if len(members) > 0 {
@@ -469,8 +477,9 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 		asked := map[int]bool{}
 
 		for i := range p.Requests {
-			// A team is needed, even when any one of its members will do.
-			if req := &p.Requests[i]; (!req.Optional || req.Team > 0) && counted(p.Candidates[req.Candidate], sc) {
+			// A team is needed, even when any one of its members will do,
+			// unless the meeting with it is optional as a whole.
+			if req := &p.Requests[i]; (!req.Optional || req.Team > 0) && !req.OptionalMeeting && counted(p.Candidates[req.Candidate], sc) {
 				asked[req.Candidate] = true
 			}
 		}

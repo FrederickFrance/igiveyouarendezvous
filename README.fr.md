@@ -538,9 +538,17 @@ que tous ses membres présents peuvent en recevoir : avec Noah, qui a de la
 place pour deux, une séance en tient deux au plus ; Mia et Olga seules en
 tiennent trois. Seuls les mêmes membres de la même équipe partagent une
 séance, et un membre garde ses autres rendez-vous et peut être dans
-plusieurs équipes. Une équipe ne prend ni `optional`, ni choix, ni salle à
-elle. Exemple complet : [une équipe de recrutement, deux candidats à la
-fois](example/fr/team.yaml).
+plusieurs équipes. Une équipe ne prend ni choix ni salle à elle.
+
+La rencontre avec une équipe peut elle-même être facultative,
+`meet: {Farah: {}, Recrutement: {optional: true}}` : le candidat est servi
+sans elle, et elle a lieu, ou pas du tout, avec les membres dont l'équipe ne
+peut pas se passer et ceux des autres qui sont libres — l'équipe au complet
+pour un candidat qui n'aurait qu'à gagner à la rencontrer, quand sa journée
+le permet. Tenue, elle compte une rencontre dans `meetings` et ses membres
+dans `team-members` : l'un des deux doit figurer dans les `objectives` pour
+qu'elle ait lieu, ce que signale `-check`. Exemple complet : [une équipe de
+recrutement, deux candidats à la fois](example/fr/team.yaml).
 
 Quand les candidats choisissent entre plusieurs jurys et que chacun amène
 ses propres personnes (un directeur, un rapporteur), mettez

@@ -43,7 +43,9 @@
 // it cannot do without and those of the others who are free: one meeting,
 // whoever comes, and [MaxTeamMembers] counts the members present. A team
 // whose members have a capacity seats as many candidates at once as all its
-// members present can receive.
+// members present can receive. The meeting with a team may itself be
+// optional ([Request.OptionalMeeting]): held with the members it cannot do
+// without, or not at all.
 // A candidate may also be what the period is built around
 // ([Candidate.Required]), a train or a room to give back: [Search] then
 // refuses to return a schedule without them.

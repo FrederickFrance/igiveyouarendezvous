@@ -160,7 +160,9 @@ func TestTheDemoLinksThePromptForAnAI(t *testing.T) {
 // The demo shows the conclusion of the program in the language of the
 // page, by recognising its lines: a line worded otherwise on either side
 // simply disappears from the page, and nothing says so. Each conclusion
-// the program prints is therefore looked for in both.
+// the program prints is therefore looked for where the demo recognises
+// it, with a text in both languages: present in the texts alone, the line
+// was shown nowhere.
 func TestTheDemoKnowsEveryConclusion(t *testing.T) {
 	t.Parallel()
 
@@ -175,11 +177,13 @@ func TestTheDemoKnowsEveryConclusion(t *testing.T) {
 		"All the meetings that were needed are planned.",
 		"To plan later:",
 		"Guests who are not there:",
+		"Optional meetings with a team, not held:",
+		"Team members who are not there:",
 		"Impossible, available at no time of the period:",
 		"Impossible, never free together long enough:",
 	} {
 		require.Contains(t, string(program), line, "the program no longer prints this: the test is out of date")
-		require.Contains(t, string(demo), `"`+line+`"`, "the demo does not recognise this line of the program")
+		requireRecognised(t, string(demo), line)
 	}
 
 	// And nothing else is printed after the objectives without the demo
@@ -195,8 +199,30 @@ func TestTheDemoKnowsEveryConclusion(t *testing.T) {
 			continue // a note, shown with the text output
 		}
 
-		require.Contains(t, string(demo), `"`+string(m[1])+`"`, "a conclusion the demo does not know")
+		requireRecognised(t, string(demo), string(m[1]))
 	}
+}
+
+// requireRecognised fails unless the demo recognises line, a line of the
+// conclusion of the program, whole or as the start of one, and has a text
+// for it in English and in French.
+func requireRecognised(t *testing.T, demo, line string) {
+	t.Helper()
+
+	q := regexp.QuoteMeta(line)
+
+	var key string
+
+	for _, re := range []string{`line === "` + q + `"\) \{\s*return t\("(\w+)"\)`, `\["(\w+)", "` + q + `"\]`} {
+		if m := regexp.MustCompile(re).FindStringSubmatch(demo); m != nil {
+			key = m[1]
+
+			break
+		}
+	}
+
+	require.NotEmpty(t, key, "the demo does not recognise this line of the program: %q", line)
+	require.Equal(t, 2, strings.Count(demo, "\n    "+key+":"), "the demo has no text for %q (%s) in both languages", line, key)
 }
 
 // A choice is named "one of A, B or C" in the lists of the conclusion, and

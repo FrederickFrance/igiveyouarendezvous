@@ -77,8 +77,10 @@ func (s *Schedule) Proven() bool {
 // requests that were not held, but for the optional ones (see
 // Request.Optional) of the candidates who are complete — their interviews
 // took place, and a guest who missed one is not asked again to an interview
-// that is over — and for the alternatives of a choice made (see
-// Request.Choice).
+// that is over — for the alternatives of a choice made (see
+// Request.Choice), and for the members who missed a meeting with their
+// team that took place (see Request.Team): it is over too, and a member
+// asked again on their own would be no team.
 func (s *Schedule) Remaining(p *Problem) *Problem {
 	next := &Problem{
 		Recruiters:  slices.Clone(p.Recruiters),
@@ -101,12 +103,25 @@ func (s *Schedule) Remaining(p *Problem) *Problem {
 	chosen := make([]bool, n) // a choice made: its other alternatives are not to plan
 	spare := p.spares()
 
+	type meeting struct{ candidate, meeting int }
+
+	met := map[meeting]bool{} // the meetings with a team that took place
+
 	for r, h := range held {
 		chosen[unit[r]] = chosen[unit[r]] || h
+
+		if req := &p.Requests[r]; h && req.Team > 0 {
+			met[meeting{req.Candidate, req.Meeting}] = true
+		}
 	}
 
 	for _, r := range s.Unscheduled {
-		if req := p.Requests[r]; !chosen[unit[r]] && (!spare[r] || !complete[req.Candidate]) {
+		req := p.Requests[r]
+		if req.Team > 0 && met[meeting{req.Candidate, req.Meeting}] {
+			continue
+		}
+
+		if !chosen[unit[r]] && (!spare[r] || !complete[req.Candidate]) {
 			next.Requests = append(next.Requests, req)
 		}
 	}
