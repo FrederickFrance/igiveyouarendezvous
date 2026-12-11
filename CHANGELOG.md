@@ -7,6 +7,20 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.43.0] - 2026-12-11 "Andromeda Shun" 🌌
+
+### Changed
+
+- **The search exchanges two times along a chain by default.** One move in
+  ten (`-kempe 0.1`, `DefaultKempe` in the library) now exchanges two times
+  of a day along a chain of interviews, which was off unless asked for:
+  only the ends of the chain change time, which carries a wait from one end
+  to the other, or closes two at once. The moves drawn change with it: the
+  same seed may give another schedule than before. `-kempe 0` turns
+  the exchanges off, and the search then goes as it did.
+  `SearchOptions.Kempe` is now a pointer, as `Retime` and `CutFrom` are:
+  nil is the default.
+
 ## [0.42.0] - 2026-12-10 "Anpanman" 🍞
 
 ### Added

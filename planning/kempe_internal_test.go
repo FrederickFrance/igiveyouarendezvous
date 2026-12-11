@@ -357,3 +357,30 @@ func TestNoughtSharesDrawNothing(t *testing.T) {
 
 	require.NotPanics(t, func() { require.False(t, s.drawnApart()) })
 }
+
+// TestAShareOfNoughtDrawsNothing: deciding whether a move is drawn apart
+// takes nothing from the random numbers when the share of Kempe exchanges
+// is nought, so that the moves of a seed stay what they were before the
+// exchanges existed; at the default, it takes at least one.
+func TestAShareOfNoughtDrawsNothing(t *testing.T) {
+	t.Parallel()
+
+	for seed := range uint64(10) {
+		p, o := randomForum(rand.New(rand.NewPCG(seed, 0x6e6f75676874)))
+
+		for _, tc := range []struct {
+			share float64
+			draws bool
+		}{{0, false}, {DefaultKempe, true}} {
+			moved, kept := gatherer(t, p, o, seed), gatherer(t, p, o, seed)
+			require.False(t, moved.recomposing, "seed %d: no team to recompose", seed)
+
+			moved.kempe = tc.share
+			moved.greedy()
+			kept.greedy()
+			moved.drawnApart()
+
+			require.Equal(t, tc.draws, moved.rnd.Uint64() != kept.rnd.Uint64(), "seed %d, share %v", seed, tc.share)
+		}
+	}
+}

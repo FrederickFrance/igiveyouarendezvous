@@ -190,7 +190,7 @@ certains mouvements prennent aussi la journée d'un recruteur qui a un trou et
 replacent ses entretiens là où ils laissent le moins de trous possible, pour
 lui et pour tous ceux qu'il rencontre : sur des journées de rencontres d'un
 créneau, comme dans un forum d'affaires, ce placement est calculé et non
-essayé. Avec `-kempe`, certains mouvements échangent deux heures du planning
+essayé. Un mouvement sur dix (`-kempe`) échange deux heures du planning
 le long d'une chaîne d'entretiens, chacun partageant quelqu'un avec le
 suivant : seuls les bouts de la chaîne changent d'heure, ce qui déplace une
 attente d'un bout à l'autre, ou en ferme deux d'un coup, là où déplacer un
@@ -237,7 +237,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-iterations N` | nombre maximal de mouvements de chaque recherche (0 : sans limite) |
 | `-retime S` | pour les mesures : la part des mouvements qui re-horodatent une journée entière, de `0` à `1` ; la recherche choisit quand il est omis |
 | `-exact S` | pour les mesures, expérimental : la part des mouvements qui re-horodatent la journée d'un recruteur au moins de trous possible, de `0` (par défaut : jamais) à `1` |
-| `-kempe S` | pour les mesures, expérimental : la part des mouvements qui échangent deux heures du planning le long d'une chaîne d'entretiens de même durée, de `0` (par défaut : jamais) à `1` |
+| `-kempe S` | pour les mesures : la part des mouvements qui échangent deux heures du planning le long d'une chaîne d'entretiens de même durée, de `0` à `1` (par défaut `0.1` ; `0` : jamais) |
 | `-cut-from N` | pour les mesures : le nombre d'entretiens qu'il faut à un candidat pour les mouvements qui coupent un morceau de son planning (son début, sa fin, ou autour du premier ou du dernier entretien de la journée d'un recruteur) et le reconstruisent (par défaut `8` ; `0` : jamais) |
 | `-list-objectives` | liste les objectifs |
 
@@ -1060,14 +1060,14 @@ leurs journées qu'il y a à ménager. Les candidats viennent pour une
 demi-journée et arrivent tous à l'ouverture : le temps que chacun passe
 sur place va de l'ouverture à la fin de son dernier entretien. Sur
 [example/fr/session.yaml](example/fr/session.yaml), l'ordre par défaut
-tient les 28 rencontres et les candidats repartent à 13 h 22 en moyenne,
+tient les 28 rencontres et les candidats repartent à 13 h 20 en moyenne,
 matin et après-midi confondus. Demandez-les d'abord,
 
 ```yaml
 objectives: [meetings, candidate-day-end, recruiter-span]
 ```
 
-et ils repartent à 13 h 02, 20 minutes plus tôt chacun, tandis que les
+et ils repartent à 13 h 02, 18 minutes plus tôt chacun, tandis que les
 recruteurs passent à eux tous deux heures de plus entre leur
 premier entretien et leur dernier, 21 h 30 au lieu de 19 h 30. `earliest` n'est pas
 la même demande : il compte la fin de chaque entretien, le dernier d'un
@@ -1085,8 +1085,8 @@ alors que les deux sont restés aussi longtemps. `candidate-stay` compte ce
 qu'ils restent, depuis leur arrivée (l'ouverture de leur demi-journée, ou
 plus tard s'ils ne sont libres que plus tard) jusqu'à la fin de leur
 dernier entretien : `[meetings, candidate-stay, recruiter-span]`. Sur
-l'exemple, où les deux reviennent au même, les candidats restent 2h03 en
-moyenne et les recruteurs 21 h 15 à eux tous. Avec les demi-journées, la
+l'exemple, où les deux reviennent au même, les candidats restent 2h02 en
+moyenne et les recruteurs 21 h 30 à eux tous. Avec les demi-journées, la
 sortie dit quand repartent les candidats de chacune : `leave at 13:02 on
 average (morning 10:32, afternoon 15:32)`.
 

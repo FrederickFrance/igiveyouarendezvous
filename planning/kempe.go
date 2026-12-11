@@ -2,6 +2,10 @@ package planning
 
 import "slices"
 
+// DefaultKempe is the share of the moves that exchange two times along a
+// chain when SearchOptions.Kempe is nil: one move in ten.
+const DefaultKempe = 0.1
+
 // kempeExchange exchanges two times of the schedule along a chain, when the
 // draw falls to it (SearchOptions.Kempe): it draws an interview and exchanges
 // its time with the best other time of its day (see kempeBest). It tells

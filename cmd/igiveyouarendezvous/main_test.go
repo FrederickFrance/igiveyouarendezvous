@@ -701,12 +701,12 @@ func TestTheOrderOfTheObjectivesIsAChoice(t *testing.T) {
 
 // The candidates leave earlier when the order asks for them first (README,
 // "An order for your case"): on the recruiting session by half-days, the
-// default order lets them leave at 13:22 on average and its recruiters stay
+// default order lets them leave at 13:20 on average and its recruiters stay
 // 19 h 30 between them; the order of the example, 13:02 and 21 h 30; with
 // the earliest interviews in place of the ends of the candidates' days,
 // 13:05. Each half-day leaves at its own time, and with the stays in place
-// of the ends, where the half-days are set, the recruiters stay 21 h 15 and
-// the candidates 2h03 on average.
+// of the ends, where the half-days are set, the recruiters stay 21 h 30 and
+// the candidates 2h02 on average.
 func TestTheCandidatesLeaveEarlierWhenAskedFirst(t *testing.T) {
 	t.Parallel()
 
@@ -716,11 +716,11 @@ func TestTheCandidatesLeaveEarlierWhenAskedFirst(t *testing.T) {
 	}{
 		{
 			"priorities,urgency,meetings,recruiters,recruiter-half-days,interviews,recruiter-span,candidate-day-end",
-			[]string{"meetings 28/28", "recruiter-span 19h30", "candidate-day-end leave at 13:22 on average"},
+			[]string{"meetings 28/28", "recruiter-span 19h30", "candidate-day-end leave at 13:20 on average"},
 		},
 		{"", []string{"meetings 28/28", "candidate-day-end leave at 13:02 on average (morning 10:32, afternoon 15:32)", "recruiter-span 21h30", "All meetings are planned."}},
 		{"meetings,earliest,candidate-day-end", []string{"meetings 28/28", "candidate-day-end leave at 13:05 on average"}},
-		{"meetings,candidate-stay,recruiter-span", []string{"meetings 28/28", "candidate-stay stay 2h03 on average", "recruiter-span 21h15"}},
+		{"meetings,candidate-stay,recruiter-span", []string{"meetings 28/28", "candidate-stay stay 2h02 on average", "recruiter-span 21h30"}},
 	} {
 		for _, name := range []string{"session.yaml", filepath.Join("fr", "session.yaml")} {
 			args := []string{"-iterations", "20000", "-patience", "0", "-workers", "1"}
@@ -881,8 +881,9 @@ func TestCutFrom(t *testing.T) {
 	require.ErrorContains(t, err, "for a cut")
 }
 
-// TestKempe passes the share of Kempe exchanges to the search, nought when
-// it is left out, and lets the search refuse one that is no share.
+// TestKempe passes the share of Kempe exchanges to the search, the default
+// when it is left out, nought when asked, and lets the search refuse one
+// that is no share.
 func TestKempe(t *testing.T) {
 	t.Parallel()
 
@@ -890,11 +891,15 @@ func TestKempe(t *testing.T) {
 
 	opts, err := parseFlags(nil, &errs)
 	require.NoError(t, err)
-	require.Zero(t, searchOptions(opts, nil, &errs).Kempe)
+	require.InDelta(t, planning.DefaultKempe, *searchOptions(opts, nil, &errs).Kempe, 1e-12)
+
+	opts, err = parseFlags([]string{"-kempe", "0"}, &errs)
+	require.NoError(t, err)
+	require.Zero(t, *searchOptions(opts, nil, &errs).Kempe)
 
 	opts, err = parseFlags([]string{"-kempe", "0.3"}, &errs)
 	require.NoError(t, err)
-	require.InDelta(t, 0.3, searchOptions(opts, nil, &errs).Kempe, 1e-12)
+	require.InDelta(t, 0.3, *searchOptions(opts, nil, &errs).Kempe, 1e-12)
 
 	simple := filepath.Join("..", "..", "example", "simple.yaml")
 	require.NoError(t, run(t.Context(), []string{"-iterations", "200", "-workers", "1", "-kempe", "0.5", simple}, nil, &bytes.Buffer{}, &bytes.Buffer{}))

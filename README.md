@@ -177,8 +177,8 @@ timed, so the same seed gives the same schedule on every machine. With `-exact`,
 some moves also take the day of one recruiter that has a break and put its
 interviews back where they leave the fewest breaks there can be, for the
 recruiter and for everybody they meet: on days of one-slot meetings, as at a
-business forum, that placement is worked out rather than tried. With
-`-kempe`, some moves exchange two times of the schedule along a chain of
+business forum, that placement is worked out rather than tried. One move
+in ten (`-kempe`) exchanges two times of the schedule along a chain of
 interviews, each sharing somebody with the next: only the ends of the chain
 change time, which carries a wait from one end to the other, or closes two
 at once, where moving any one interview would open a wait for each it
@@ -223,7 +223,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-iterations N` | maximum moves of each search (0: no limit) |
 | `-retime S` | for measurements: the share of the moves that re-time a whole day, from `0` to `1`; the search chooses when it is left out |
 | `-exact S` | for measurements, experimental: the share of the moves that re-time one recruiter's day to the fewest breaks there can be, from `0` (default: never) to `1` |
-| `-kempe S` | for measurements, experimental: the share of the moves that exchange two times of the schedule along a chain of interviews of the same length, from `0` (default: never) to `1` |
+| `-kempe S` | for measurements: the share of the moves that exchange two times of the schedule along a chain of interviews of the same length, from `0` to `1` (default `0.1`; `0`: never) |
 | `-cut-from N` | for measurements: the interviews a candidate needs for the moves that cut a piece of their plan (its beginning, its end, or around the first or last interview of a recruiter's day) and rebuild it (default `8`; `0`: never) |
 | `-list-objectives` | list the objectives |
 
@@ -1008,14 +1008,14 @@ not what there is to spare; the candidates come for one half-day and all
 arrive when it opens, so what each of them spends there runs from the
 opening to the end of their last interview. On
 [example/session.yaml](example/session.yaml), the default order holds the
-28 meetings and the candidates leave at 13:22 on average, morning and
+28 meetings and the candidates leave at 13:20 on average, morning and
 afternoon together. Ask for them first,
 
 ```yaml
 objectives: [meetings, candidate-day-end, recruiter-span]
 ```
 
-and they leave at 13:02, 20 minutes sooner each, while the recruiters
+and they leave at 13:02, 18 minutes sooner each, while the recruiters
 spend two hours more between them from their first
 interview to their last, 21 h 30 instead of 19 h 30. `earliest` is not the same request: it
 counts the end of every interview, a candidate's last like the others,
@@ -1032,8 +1032,8 @@ four hours less than leaving at half past two, though both stayed as
 long. `candidate-stay` counts what they stay, from their arrival (the
 opening of their half-day, or later when they are free later) to the end
 of their last interview: `[meetings, candidate-stay, recruiter-span]`. On
-the example, where both come to the same, the candidates stay 2h03 on
-average and the recruiters 21 h 15 between them. With the
+the example, where both come to the same, the candidates stay 2h02 on
+average and the recruiters 21 h 30 between them. With the
 half-days, the output says when the candidates of each leave: `leave at
 13:02 on average (morning 10:32, afternoon 15:32)`.
 

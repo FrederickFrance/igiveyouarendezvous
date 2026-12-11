@@ -169,8 +169,8 @@ type SearchOptions struct {
 	// no move of one interview can do, when each one moved opens a wait for
 	// the wait it closes. It applies to interviews of one length, two times
 	// of one day apart; one that cannot come back, by any rule, undoes it.
-	// Nought, the default, never tries it and leaves the search as it was:
-	// the same seed gives the same schedule.
+	// Nil is DefaultKempe; nought never tries it, and leaves the moves of
+	// each seed what they were before it existed.
 	//
 	// The chain is an alternating path of an edge colouring (Gabow & Kariv,
 	// 1982), as in the scheduling of a job fair (Bartholdi & McCroan, 1990).
@@ -185,7 +185,7 @@ type SearchOptions struct {
 	//   - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring
 	//     bipartite graphs and multigraphs. SIAM Journal on Computing, 11(1),
 	//     117–129. https://doi.org/10.1137/0211009
-	Kempe float64
+	Kempe *float64
 	// CutFrom is the interviews a candidate needs for the moves that take a
 	// piece of their plan out, one to half of their interviews, and put back
 	// the best they find there, the rest kept: its beginning, its end, or the
@@ -223,10 +223,12 @@ type Progress struct {
 // interview out and puts it back with its neighbours pushed apart (a wave),
 // or removes some candidates, at random or among related ones, and inserts
 // them back in the best place (ruin and recreate; Schrimpf et al., 2000;
-// Shaw, 1998). The search gives more moves to the kind that lately improved
-// the schedule most for the work it took (Ropke & Pisinger, 2006). The
-// objectives are compared lexicographically (Ehrgott, 2005): the first one
-// decides, the next one only breaks ties, and so on.
+// Shaw, 1998), or, one in ten, exchanges two times of a day along a chain
+// of interviews (see SearchOptions.Kempe). The search gives more moves to
+// the kind that lately improved the schedule most for the work it took
+// (Ropke & Pisinger, 2006). The objectives are compared lexicographically
+// (Ehrgott, 2005): the first one decides, the next one only breaks ties,
+// and so on.
 //
 // The schedule improves with time but its optimality is not proven, except
 // for objectives that reach an obvious bound (everybody served, for
@@ -326,7 +328,7 @@ func (so SearchOptions) cutFrom() (int, error) {
 		return 0, errExact
 	}
 
-	if !(so.Kempe >= 0 && so.Kempe <= 1) {
+	if so.Kempe != nil && !(*so.Kempe >= 0 && *so.Kempe <= 1) {
 		return 0, errKempe
 	}
 
@@ -383,7 +385,12 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		}
 
 		searchers[i].exact = so.Exact
-		searchers[i].kempe = so.Kempe
+		searchers[i].kempe = DefaultKempe
+
+		if so.Kempe != nil {
+			searchers[i].kempe = *so.Kempe
+		}
+
 		searchers[i].cutAt(cutFrom)
 
 		searchers[i].apply(prep)
