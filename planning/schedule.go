@@ -29,8 +29,13 @@ type Score struct {
 	Priority int
 	// DaysLeft is the number of days left counted, for MaxUrgency.
 	DaysLeft int
+	// Held and Asked are the share counted, for MaxFairShare: the
+	// candidates who get Held of every Asked meetings they asked for, in
+	// lowest terms (0 and 1 for those who get none).
+	Held, Asked int
 	// Value is a count for MaxPriorities and MaxUrgency (the complete
-	// candidates of the level), MaxCompleteCandidates, MaxMeetings, MinInterviews,
+	// candidates of the level), MaxFairShare (the candidates with the share),
+	// MaxCompleteCandidates, MaxMeetings, MinInterviews,
 	// MinRecruiters, MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits
 	// and MinPanelSpread, and minutes for the other
 	// objectives (for MinEndTimes: the sum of the end times, in minutes after
@@ -1090,8 +1095,8 @@ func candidateBreaks(s *Schedule, c int) int {
 }
 
 // Evaluate computes the value of each objective of the options on the
-// schedule, MaxPriorities and MaxUrgency giving one score per level. Proven
-// is left false.
+// schedule, MaxPriorities, MaxUrgency and MaxFairShare giving one score per
+// level. Proven is left false.
 func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 	o, err := p.withDefaults(opts)
 	if err != nil {
@@ -1109,7 +1114,19 @@ func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 	crit := criteria(p, o.Objectives)
 	scores := make([]Score, len(crit))
 
+	var fair map[share]int // counted once for all the shares
+
 	for i, cr := range crit {
+		if cr.obj == MaxFairShare {
+			if fair == nil {
+				fair = fairShares(p, held)
+			}
+
+			scores[i] = cr.score(fair[cr.share])
+
+			continue
+		}
+
 		scores[i] = cr.score(evaluate(p, o, s, cr, held))
 	}
 
@@ -1291,6 +1308,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return n
 	case MaxMeetings:
 		return meetingsHeld(p, held)
+	case MaxFairShare:
+		return fairShares(p, held)[cr.share]
 	case MaxGuestTime:
 		total := time.Duration(0)
 
@@ -1457,10 +1476,22 @@ func waitScore(p *Problem, s *Schedule, obj Objective) int {
 // meetingsHeld counts the requests held, as MaxMeetings does: a team counts
 // one, whichever of its members came (see Request.Team).
 func meetingsHeld(p *Problem, held []bool) int {
+	n := 0
+
+	for _, k := range meetingsHeldBy(p, held) {
+		n += k
+	}
+
+	return n
+}
+
+// meetingsHeldBy counts the requests held of each candidate, as
+// meetingsHeld does.
+func meetingsHeldBy(p *Problem, held []bool) []int {
 	type key struct{ candidate, meeting int }
 
 	teams := map[key]bool{}
-	n := 0
+	out := make([]int, len(p.Candidates))
 
 	for r, h := range held {
 		if !h {
@@ -1476,10 +1507,25 @@ func meetingsHeld(p *Problem, held []bool) int {
 			teams[k] = true
 		}
 
-		n++
+		out[p.Requests[r].Candidate]++
 	}
 
-	return n
+	return out
+}
+
+// fairShares counts the candidates who ask for meetings by the share of
+// them they get, as MaxFairShare does.
+func fairShares(p *Problem, held []bool) map[share]int {
+	got, asked := meetingsHeldBy(p, held), p.meetingsAsked()
+	out := map[share]int{}
+
+	for c, n := range asked {
+		if n > 0 {
+			out[shareOf(got[c], n)]++
+		}
+	}
+
+	return out
 }
 
 // completeCandidates tells which candidates have all their mandatory

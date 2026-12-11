@@ -105,6 +105,20 @@ func TestLineWriter(t *testing.T) {
 	require.Equal(t, []string{"one", "two", "three", "four"}, lines)
 }
 
+// The demo writes the values of its curves by their unit: the minutes as
+// hours, the percents with their sign. A unit it does not know is written
+// as a bare number, a share of 50 among counts of 50.
+func TestTheDemoKnowsEveryUnit(t *testing.T) {
+	t.Parallel()
+
+	demo, err := os.ReadFile(filepath.Join("..", "..", "web", "app.js"))
+	require.NoError(t, err)
+
+	for _, unit := range []string{"minutes", "percent"} {
+		require.Regexp(t, `score\.unit [!=]== "`+unit+`"`, string(demo), "the demo does not write the unit %s", unit)
+	}
+}
+
 // The demo lists the objectives by hand, in the order of AllObjectives, to
 // give each a name in both languages. An objective the program knows and
 // the demo does not cannot be ticked there, and nothing else would say so:

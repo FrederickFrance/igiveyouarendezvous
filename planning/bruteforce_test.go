@@ -159,7 +159,7 @@ func randomProblem(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 	}
 
 	// Start with an objective that schedules something, then any order.
-	all := withoutTeams(planning.AllObjectives())
+	all := withoutFairShare(withoutTeams(planning.AllObjectives()))
 	rnd.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
 
 	for i, obj := range all {

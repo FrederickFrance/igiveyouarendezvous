@@ -171,13 +171,26 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 
 	tw = tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
 
-	for i, sc := range s.Scores {
+	n := 0 // the lines, the shares of fair-share making one
+
+	for i := 0; i < len(s.Scores); i++ {
+		sc := s.Scores[i]
+		n++
+
+		text, proven := scoreText(p, s, pe, sc), sc.Proven
+
+		if sc.Objective == planning.MaxFairShare {
+			j := fairRun(s.Scores, i)
+			text, proven = fairText(p, s.Scores[i:j]), fairProven(s.Scores[i:j])
+			i = j - 1
+		}
+
 		status := "proven optimal"
-		if !sc.Proven {
+		if !proven {
 			status = "not proven"
 		}
 
-		fmt.Fprintf(tw, "  %d. %s\t%s\t%s\n", i+1, label(sc), scoreText(p, s, pe, sc), status)
+		fmt.Fprintf(tw, "  %d. %s\t%s\t%s\n", n, label(sc), text, status)
 	}
 
 	_ = tw.Flush() // to the terminal: nothing sensible to do on failure
@@ -568,9 +581,20 @@ func counted(c planning.Candidate, sc planning.Score) bool {
 
 // progressText summarises scores on one line.
 func progressText(scores []planning.Score) string {
-	parts := make([]string, len(scores))
+	parts := make([]string, 0, len(scores))
 
-	for i, sc := range scores {
+	for i := 0; i < len(scores); i++ {
+		sc := scores[i]
+
+		if sc.Objective == planning.MaxFairShare { // the least share, for all of them
+			j := fairRun(scores, i)
+			held, asked := fairLeast(scores[i:j])
+			parts = append(parts, "fair-share least "+shareText(held, asked))
+			i = j - 1
+
+			continue
+		}
+
 		value := strconv.Itoa(sc.Value)
 		switch {
 		case sc.Objective == planning.MinRecruiterSpan || sc.Objective == planning.MinCandidateWait ||
@@ -580,7 +604,7 @@ func progressText(scores []planning.Score) string {
 			value = planning.Clock(time.Duration(sc.Value) * time.Minute)
 		}
 
-		parts[i] = label(sc) + " " + value
+		parts = append(parts, label(sc)+" "+value)
 	}
 
 	return strings.Join(parts, ", ")

@@ -177,6 +177,29 @@ const (
 	// so that splitting a meeting in two gains nothing; and it goes last in
 	// the default order when some candidates meet a team.
 	MaxTeamMembers
+	// MaxFairShare shares the meetings out fairly between the candidates,
+	// the worst served first: the share of the meetings a candidate asked
+	// for that they get (counted as MaxMeetings counts them: a team or a
+	// choice is one) is raised for whoever has the least, then for the
+	// next, and so on, at whatever cost to the best served — the
+	// lexicographic minimax of equitable allocation (Luss, 1999), here on
+	// what is missing. One candidate who gets half of what they asked
+	// outranks any number who get all but one meeting.
+	//
+	// It stands for one criterion, with its own Score, per share a
+	// candidate may get short of all, the least first: how many candidates
+	// get exactly that share, the fewer the better. A candidate is served
+	// whole or not at all (see Request.Optional), so the shares differ only
+	// through the optional meetings — guests, optional meetings with a
+	// team, and above all the meetings of a forum, where nobody needs any
+	// one of them; Problem.Doubts reports it when no candidate has any.
+	//
+	// References:
+	//
+	//   - Luss, H. (1999). On equitable resource allocation problems: A
+	//     lexicographic minimax approach. Operations Research, 47(3),
+	//     361–378. https://doi.org/10.1287/opre.47.3.361
+	MaxFairShare
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -204,12 +227,13 @@ var objectiveNames = map[Objective][2]string{
 	MinRecruiterVisits:     {"recruiter-visits", "minimise the times recruiters come in: each run of consecutive interviews, day by day"},
 	MinPanelSpread:         {"panel-spread", "minimise the difference between the jury that holds the most interviews and the one that holds the least"},
 	MaxTeamMembers:         {"team-members", "maximise the members of the teams present at the meetings with them"},
+	MaxFairShare:           {"fair-share", "share the meetings out fairly: raise the share of what they asked that the worst-served candidate gets, then the next, and so on"},
 }
 
 // AllObjectives lists every objective.
 func AllObjectives() []Objective {
 	return []Objective{
-		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MinRecruiters,
+		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
 		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan,
@@ -282,10 +306,11 @@ func ParseObjectives(list string) ([]Objective, error) {
 
 // criterion is one level of the lexicographic optimisation: an objective,
 // and the level it counts: the priority for MaxPriorities, the days left for
-// MaxUrgency.
+// MaxUrgency, the share for MaxFairShare.
 type criterion struct {
 	obj   Objective
 	level int
+	share share
 	// required marks the criterion the search puts before every objective
 	// when some candidates are required (Candidate.Required): how many of
 	// them the schedule holds. They are out of the tallies of the
@@ -334,8 +359,9 @@ func searchCriteria(p *Problem, objectives []Objective) []criterion {
 
 // criteria expands the objectives into criteria: MaxPriorities stands for
 // one criterion per priority of the candidates who have requests, the
-// highest first, and MaxUrgency for one per number of days left, the fewest
-// first.
+// highest first, MaxUrgency for one per number of days left, the fewest
+// first, and MaxFairShare for one per share a candidate may get short of
+// all, the least first.
 func criteria(p *Problem, objectives []Objective) []criterion {
 	var out []criterion
 
@@ -343,6 +369,12 @@ func criteria(p *Problem, objectives []Objective) []criterion {
 		var levels []int
 
 		switch obj {
+		case MaxFairShare:
+			for _, sh := range p.shareLevels() {
+				out = append(out, criterion{obj: obj, share: sh})
+			}
+
+			continue
 		case MaxPriorities:
 			levels = p.levels(p.priority)
 			slices.Reverse(levels)
@@ -388,10 +420,86 @@ func (cr criterion) score(value int) Score {
 		sc.Priority = cr.level
 	case MaxUrgency:
 		sc.DaysLeft = cr.level
+	case MaxFairShare:
+		sc.Held, sc.Asked = cr.share.held, cr.share.asked
 	default:
 	}
 
 	return sc
+}
+
+// share is a share of the meetings they asked for that a candidate gets,
+// held of asked, in lowest terms: nought is 0/1.
+type share struct{ held, asked int }
+
+// shareOf returns held of asked, in lowest terms; asked is more than nought.
+func shareOf(held, asked int) share {
+	if held == 0 {
+		return share{0, 1}
+	}
+
+	g := gcd(held, asked)
+
+	return share{held / g, asked / g}
+}
+
+// compare orders the shares by size.
+func (a share) compare(b share) int {
+	return a.held*b.asked - b.held*a.asked
+}
+
+// meetingsAsked returns, for each candidate, the meetings they ask for,
+// counted as MaxMeetings counts those held (see meetingsHeld): a meeting
+// with a team, or a choice, is one.
+func (p *Problem) meetingsAsked() []int {
+	type key struct{ candidate, team, meeting, choice int }
+
+	seen := map[key]bool{}
+	out := make([]int, len(p.Candidates))
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+
+		var k key
+
+		switch {
+		case r.Team > 0:
+			k = key{r.Candidate, 1, r.Meeting, 0}
+		case r.Choice > 0:
+			k = key{r.Candidate, 0, r.Meeting, r.Choice}
+		default:
+			out[r.Candidate]++
+
+			continue
+		}
+
+		if !seen[k] {
+			seen[k] = true
+			out[r.Candidate]++
+		}
+	}
+
+	return out
+}
+
+// shareLevels returns the shares a candidate may get short of all, given
+// the meetings each one asks for, the least first: the levels of
+// MaxFairShare. A candidate who asks for three may get 0, 1/3 or 2/3; one
+// who asks for two, 0 or 1/2.
+func (p *Problem) shareLevels() []share {
+	var out []share
+
+	for _, n := range p.meetingsAsked() {
+		for k := range n {
+			if sh := shareOf(k, n); !slices.Contains(out, sh) {
+				out = append(out, sh)
+			}
+		}
+	}
+
+	slices.SortFunc(out, share.compare)
+
+	return out
 }
 
 // Maximised tells whether the objective is maximised, the more the better:

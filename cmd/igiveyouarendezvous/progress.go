@@ -24,7 +24,7 @@ type progressScore struct {
 	Objective string `json:"objective"`
 	Label     string `json:"label"`
 	Value     int    `json:"value"`
-	Unit      string `json:"unit"`      // "count" or "minutes"
+	Unit      string `json:"unit"`      // "count", "minutes" or "percent"
 	Direction string `json:"direction"` // "max" or "min"
 	Proven    bool   `json:"proven"`
 	Priority  int    `json:"priority,omitempty"`
@@ -36,11 +36,32 @@ func progressJSON(pr planning.Progress) (string, error) {
 	line := progressLine{
 		Seconds:    pr.Elapsed.Seconds(),
 		Iterations: pr.Iterations,
-		Scores:     make([]progressScore, len(pr.Scores)),
+		Scores:     make([]progressScore, 0, len(pr.Scores)),
 	}
 
-	for i, sc := range pr.Scores {
-		line.Scores[i] = progressScore{
+	for i := 0; i < len(pr.Scores); i++ {
+		sc := pr.Scores[i]
+
+		// The shares of fair-share are one curve, of the least share some
+		// candidate gets, in percent: one curve per share, dozens in a
+		// forum, would bury the others.
+		if sc.Objective == planning.MaxFairShare {
+			j := fairRun(pr.Scores, i)
+			held, asked := fairLeast(pr.Scores[i:j])
+			line.Scores = append(line.Scores, progressScore{
+				Objective: sc.Objective.String(),
+				Label:     label(sc),
+				Value:     100 * held / asked,
+				Unit:      "percent",
+				Direction: "max",
+				Proven:    fairProven(pr.Scores[i:j]),
+			})
+			i = j - 1
+
+			continue
+		}
+
+		line.Scores = append(line.Scores, progressScore{
 			Objective: sc.Objective.String(),
 			Label:     label(sc),
 			Value:     sc.Value,
@@ -49,7 +70,7 @@ func progressJSON(pr planning.Progress) (string, error) {
 			Proven:    sc.Proven,
 			Priority:  sc.Priority,
 			DaysLeft:  sc.DaysLeft,
-		}
+		})
 	}
 
 	text, err := json.Marshal(line)

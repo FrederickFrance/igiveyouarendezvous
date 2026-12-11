@@ -7,6 +7,26 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.42.0] - 2026-12-10 "Anpanman" 🍞
+
+### Added
+
+- **The objective `fair-share`**, `MaxFairShare` in the library: the
+  meetings shared out between the candidates, the worst served first. The
+  share of the meetings a candidate asked for that they get (a team, a
+  choice and a guest count one each, as in `meetings`) is raised for
+  whoever has the least, then for the next, and so on: the lexicographic
+  minimax of equitable allocation (Luss, 1999), exact, one criterion per
+  share a candidate may get short of all, with its own score
+  (`Score.Held`, `Score.Asked`). A candidate is served whole or not at all,
+  so it shares out the optional meetings: guests, optional meetings with a
+  team, a forum where every meeting is optional; without any, `-check` says
+  that it changes nothing. It is out of the default order. The output sums
+  it up on one line, the candidates by the share they get, the three least
+  (`1/3: 2, 1/2: 5, all: 14`), and the progress as one score, the least
+  share, in percent (the unit `"percent"` of `-progress-json`), which the
+  demo draws as one curve.
+
 ## [0.41.0] - 2026-12-10 "Spanish Inquisition" 🪑
 
 ### Added

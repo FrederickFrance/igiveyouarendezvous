@@ -30,6 +30,7 @@ const objectives = [
   { name: "guest-time", en: "Most time with the guests", fr: "Le plus de temps avec les invités" },
   { name: "meetings", en: "Meetings held", fr: "Rencontres tenues" },
   { name: "team-members", en: "Most team members at their meetings", fr: "Le plus de membres d'équipe à leurs rencontres" },
+  { name: "fair-share", en: "Meetings shared out fairly, the worst served first", fr: "Rencontres réparties équitablement, les moins bien servis d'abord" },
   { name: "recruiters", en: "Fewest recruiters, day by day", fr: "Le moins de recruteurs, jour par jour" },
   { name: "recruiter-half-days", en: "Fewest half-days for recruiters", fr: "Le moins de demi-journées pour les recruteurs" },
   { name: "recruiter-places", en: "Fewest rooms for each recruiter", fr: "Le moins de salles pour chaque recruteur" },
@@ -464,6 +465,10 @@ function moveButton(sign, title, from, to) {
 // scoreValue formats a value as the program would: hours and minutes for a
 // duration, the count as it is otherwise.
 function scoreValue(score) {
+  if (score.unit === "percent") {
+    return `${score.value} %`;
+  }
+
   if (score.unit !== "minutes") {
     return String(score.value);
   }
