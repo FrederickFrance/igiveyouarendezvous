@@ -156,7 +156,7 @@ func randomGuests(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 	}
 
 	// Start with an objective that schedules something, then any order.
-	all := withoutFairShare(withoutTeams(planning.AllObjectives()))
+	all := withoutLater(withoutTeams(planning.AllObjectives()))
 	rnd.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
 
 	first := []planning.Objective{

@@ -884,6 +884,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `earliest` | hold the interviews as early as possible in the period |
 | `day-end` | finish each day as early as possible: minimise the end of the last interview of the day, summed over the days with interviews |
 | `span` | be over as soon as possible: minimise the time from the start of the first interview to the end of the last one, over the whole period, nights included |
+| `changes` | keep the interviews of the `-start` schedule where they were: minimise those the new schedule moves or cancels (see *Moving as little as possible*) |
 
 The optimisation is **lexicographic**: a schedule is better than another if
 it does better on the first objective, or as well on the first and better on
@@ -1127,6 +1128,26 @@ The appointments of A and B stay as they are, Monday and Tuesday included;
 nothing new is planned before Wednesday, so C, whose interview fell on
 Monday, and N are planned from Wednesday on. X comes as an alert (exit code
 2): a reminder to cancel their appointments left.
+
+**Moving as little as possible.** A candidate who is not fixed may move: on
+an unchanged problem the search never does worse, but once anything has
+changed, nothing keeps it from moving everybody for a slightly better
+schedule. The objective `changes` counts the interviews of the `-start`
+schedule that the new one moves or cancels: unless the same candidate meets
+the same recruiters from the same start to the same end, an interview
+counts one. Its place in the order says what it is worth. `[meetings,
+changes, recruiter-span]` holds every meeting it can, then moves as few
+interviews as that allows, and only then shortens the recruiters' days;
+first, `[changes, meetings]` keeps every interview it can where it was and
+plans the newcomers around them. With objectives before it, the search
+first works on those alone, by turns of 500 moves, until a turn brings
+nothing better or half of its time is spent, then goes on from what it
+found with `changes` too: started from the old schedule, where every move
+costs a change, it would seldom find the meeting that needs a few
+interviews moved. The output says how many moved, and how few at least:
+`changes   13 moved or cancelled, at least 2`. Without `-start` it counts
+nothing, and the command says so. A convened candidate is still better
+fixed: their appointments never move at all.
 
 ## As a library
 
@@ -1376,7 +1397,9 @@ Karp, 1962); two times exchanged along a chain of interviews (`-kempe`), an
 alternating path of an edge colouring (Gabow & Kariv, 1982), as at a job
 fair (Bartholdi & McCroan, 1990); and, to know when no schedule can serve
 more candidates, a knapsack of each recruiter's hours (Kellerer et al.,
-2004).
+2004). Two objectives come from it too: the lexicographic minimax of
+equitable allocation (`fair-share`; Luss, 1999), and the minimal
+perturbation problem of timetabling (`changes`; Müller et al., 2005).
 
 - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
   job fair. *Operations Research, 38*(6), 951–960.
@@ -1404,6 +1427,10 @@ more candidates, a knapsack of each recruiter's hours (Kellerer et al.,
 - Luss, H. (1999). On equitable resource allocation problems: A
   lexicographic minimax approach. *Operations Research, 47*(3), 361–378.
   https://doi.org/10.1287/opre.47.3.361
+- Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation problem
+  in course timetabling. In E. K. Burke & M. A. Trick (Eds.), *Practice and
+  theory of automated timetabling V* (Lecture Notes in Computer Science,
+  Vol. 3616, pp. 126–146). Springer. https://doi.org/10.1007/11593577_8
 - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood search
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.

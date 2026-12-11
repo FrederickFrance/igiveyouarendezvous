@@ -202,9 +202,16 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		return checkProblem(stdout, f, p, opts, pe)
 	}
 
-	start, rejected, err := loadStart(o, p, opts, pe, stderr)
+	start, previous, rejected, err := loadStart(o, p, opts, pe, stderr)
 	if err != nil {
 		return err
+	}
+
+	// The schedule of -start is also the one changes keeps the interviews
+	// of, as it was written, before the cleaning took out what no longer fits.
+	opts.Previous = previous
+	if previous == nil && slices.Contains(opts.Objectives, planning.MinChanges) {
+		fmt.Fprintln(stderr, "note: changes keeps the interviews of the -start schedule where they were, and none is given: it counts nothing")
 	}
 
 	limited, cancel := context.WithTimeout(ctx, o.timeout)
@@ -370,33 +377,34 @@ type rejected struct {
 }
 
 // loadStart reads the plan file of -start and cleans it against the problem;
-// it returns it with the fixed plans that no longer hold.
-func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period, stderr io.Writer) (*planning.Schedule, []rejected, error) {
+// it returns it cleaned, as it was read, and the fixed plans that no longer
+// hold.
+func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period, stderr io.Writer) (*planning.Schedule, *planning.Schedule, []rejected, error) {
 	if o.startPath == "" {
 		if o.fixAll {
-			return nil, nil, errors.New("-fix-all fixes the appointments of the -start file: give one")
+			return nil, nil, nil, errors.New("-fix-all fixes the appointments of the -start file: give one")
 		}
 
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 
 	data, err := o.files.read(o.startPath)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	plan, err := config.ReadPlan(data, p, o.fixAll)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", o.startPath, err)
+		return nil, nil, nil, fmt.Errorf("%s: %w", o.startPath, err)
 	}
 
 	if plan.From != o.from || plan.To != o.to {
-		return nil, nil, fmt.Errorf("%s is the schedule of %s, not of %s", o.startPath, periodName(plan.From, plan.To), periodName(o.from, o.to))
+		return nil, nil, nil, fmt.Errorf("%s is the schedule of %s, not of %s", o.startPath, periodName(plan.From, plan.To), periodName(o.from, o.to))
 	}
 
 	cleaned, err := planning.Clean(p, opts, plan.Schedule)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	var alerts []rejected
@@ -436,7 +444,7 @@ func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period
 		fmt.Fprintln(stderr, "  "+d)
 	}
 
-	return cleaned.Schedule, alerts, nil
+	return cleaned.Schedule, plan.Schedule, alerts, nil
 }
 
 // searchOptions returns the options of the local search.

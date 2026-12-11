@@ -200,6 +200,32 @@ const (
 	//     lexicographic minimax approach. Operations Research, 47(3),
 	//     361–378. https://doi.org/10.1287/opre.47.3.361
 	MaxFairShare
+	// MinChanges keeps the interviews of an earlier schedule where they
+	// were (Options.Previous): it minimises those of its interviews that the
+	// new schedule moves or cancels. An interview is kept when the new
+	// schedule holds one of the same candidate with the same recruiters,
+	// from the same start to the same end; anything else counts one, so a
+	// guest who no longer comes changes it too, while the requests it holds
+	// do not matter. The interviews of candidates no longer in the problem
+	// are left out. Without Options.Previous it counts nothing.
+	//
+	// Listed after the objectives that matter more, it asks for as few
+	// changes as they leave possible; listed first, it keeps every
+	// interview it can where it was, and the search plans the rest around
+	// them; with objectives before it, Search first searches on those
+	// alone (see Search). It is the minimal perturbation
+	// problem of timetabling (Müller, Rudová & Barták, 2005). The
+	// interviews already announced are better marked Interview.Fixed in the
+	// schedule to start from: those never move at all.
+	//
+	// References:
+	//
+	//   - Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation
+	//     problem in course timetabling. In E. K. Burke & M. A. Trick
+	//     (Eds.), Practice and theory of automated timetabling V (Lecture
+	//     Notes in Computer Science, Vol. 3616, pp. 126–146). Springer.
+	//     https://doi.org/10.1007/11593577_8
+	MinChanges
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -228,6 +254,7 @@ var objectiveNames = map[Objective][2]string{
 	MinPanelSpread:         {"panel-spread", "minimise the difference between the jury that holds the most interviews and the one that holds the least"},
 	MaxTeamMembers:         {"team-members", "maximise the members of the teams present at the meetings with them"},
 	MaxFairShare:           {"fair-share", "share the meetings out fairly: raise the share of what they asked that the worst-served candidate gets, then the next, and so on"},
+	MinChanges:             {"changes", "keep the interviews of the schedule to start from where they were: minimise those moved or cancelled"},
 }
 
 // AllObjectives lists every objective.
@@ -236,7 +263,7 @@ func AllObjectives() []Objective {
 		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
-		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan,
+		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinChanges,
 	}
 }
 

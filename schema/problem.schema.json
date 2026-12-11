@@ -253,7 +253,8 @@
           "candidate-stay",
           "earliest",
           "day-end",
-          "span"
+          "span",
+          "changes"
         ]
       }
     },
