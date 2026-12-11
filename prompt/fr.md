@@ -148,7 +148,11 @@ a des valeurs par défaut) :
   demandé qu'obtient chaque candidat, les moins bien servis d'abord ; il ne
   répartit que des rencontres facultatives, donc il sert à un forum où
   toutes les rencontres sont `optional: true`, avant `meetings` :
-  `[fair-share, meetings]`.
+  `[fair-share, meetings]`. « Replanifier en déplaçant le moins de monde
+  possible » est `changes`, les entretiens du planning de départ que le
+  nouveau déplace ou annule, après ce qui ne doit pas en souffrir :
+  `[meetings, changes, recruiter-span]` ; il ne compte rien si la commande
+  ne reçoit pas ce planning (`-start`), alors dis-moi de le lui donner.
 
 Certaines clés ne servent qu'à un usage : laisse-les de côté sauf si mes
 règles les demandent.

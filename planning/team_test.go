@@ -405,7 +405,7 @@ func randomTeam(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 		}
 	}
 
-	all := withoutFairShare(planning.AllObjectives())
+	all := withoutLater(planning.AllObjectives())
 	rnd.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
 
 	for i, obj := range all {

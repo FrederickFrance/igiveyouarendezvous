@@ -1284,18 +1284,7 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 	case MinRecruiterVisits: // the days they come, and their breaks
 		return recruitersUsed(o, s, false) + waitScore(p, s, MinRecruiterBreaks)
 	case MinPanelSpread:
-		jury, n := p.juries()
-		held := make([]int, n)
-
-		for _, iv := range s.Interviews {
-			for _, r := range iv.Requests {
-				if jury[r] >= 0 {
-					held[jury[r]]++
-				}
-			}
-		}
-
-		return spreadOf(held)
+		return panelSpread(p, s)
 	case MaxCompleteCandidates, MaxPriorities, MaxUrgency:
 		n := 0
 
@@ -1352,9 +1341,28 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return candidateDayEndMinutes(s)
 	case MinCandidateStays:
 		return candidateStayMinutes(p, o, s)
+	case MinChanges:
+		return changes(p, o.Previous, s)
 	}
 
 	return 0
+}
+
+// panelSpread is the difference between the jury that holds the most
+// interviews and the one that holds the least (see MinPanelSpread).
+func panelSpread(p *Problem, s *Schedule) int {
+	jury, n := p.juries()
+	held := make([]int, n)
+
+	for _, iv := range s.Interviews {
+		for _, r := range iv.Requests {
+			if jury[r] >= 0 {
+				held[jury[r]]++
+			}
+		}
+	}
+
+	return spreadOf(held)
 }
 
 // recruitersUsed counts the recruiters at work, day by day, or the half

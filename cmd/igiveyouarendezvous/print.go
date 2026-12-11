@@ -557,10 +557,23 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 		default:
 			return fmt.Sprintf("average end %s, over %d days", planning.Clock(time.Duration(sc.Value/len(days))*time.Minute), len(days))
 		}
+	case planning.MinChanges: // the interviews of -start moved or cancelled
+		return changesText(sc)
 	default: // MinInterviews: a count
 	}
 
 	return strconv.Itoa(sc.Value)
+}
+
+// changesText writes the score of the changes: how many interviews of the
+// -start schedule moved or were cancelled, and how few at least when that
+// is known and not reached.
+func changesText(sc planning.Score) string {
+	if !sc.Proven && sc.Bound > 0 && sc.Bound < sc.Value {
+		return fmt.Sprintf("%d moved or cancelled, at least %d", sc.Value, sc.Bound)
+	}
+
+	return fmt.Sprintf("%d moved or cancelled", sc.Value)
 }
 
 // counted tells whether score sc counts candidate c, when complete.

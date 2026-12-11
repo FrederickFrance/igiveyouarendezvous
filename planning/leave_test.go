@@ -219,7 +219,7 @@ func randomSession(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 
 	var others []planning.Objective
 
-	for _, obj := range withoutFairShare(planning.AllObjectives()) {
+	for _, obj := range withoutLater(planning.AllObjectives()) {
 		if obj != planning.MaxMeetings && obj != planning.MinCandidateDayEnds {
 			others = append(others, obj)
 		}

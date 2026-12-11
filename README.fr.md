@@ -928,6 +928,7 @@ choix d'un candidat ont des lieux.
 | `earliest` | place les entretiens le plus tôt possible dans la période |
 | `day-end` | finit chaque journée le plus tôt possible : réduit la fin du dernier entretien du jour, additionnée sur les jours avec entretiens |
 | `span` | termine le plus tôt possible : minimise le temps entre le début du premier entretien et la fin du dernier, sur toute la période, nuits comprises |
+| `changes` | garde à leur place les entretiens du planning de `-start` : minimise ceux que le nouveau planning déplace ou annule (voir *Bouger le moins possible*) |
 
 L'optimisation est **lexicographique** : un planning est meilleur qu'un autre
 s'il fait mieux sur le premier objectif, ou aussi bien sur le premier et
@@ -1179,6 +1180,27 @@ Les rendez-vous de A et B restent tels quels, lundi et mardi compris ; rien
 de nouveau n'est placé avant mercredi, donc C, dont l'entretien tombait
 lundi, et N sont planifiés à partir de mercredi. X apparaît en alerte (code
 de sortie 2) : un rappel pour annuler ses rendez-vous restants.
+
+**Bouger le moins possible.** Un candidat non fixé peut bouger : sur un
+problème inchangé, la recherche ne fait jamais pire, mais dès que quelque
+chose a changé, rien ne l'empêche de déplacer tout le monde pour un planning
+à peine meilleur. L'objectif `changes` compte les entretiens du planning de
+`-start` que le nouveau déplace ou annule : à moins que le même candidat
+voie les mêmes recruteurs du même début à la même fin, un entretien compte
+un. Sa place dans l'ordre dit ce qu'il vaut. `[meetings, changes,
+recruiter-span]` tient toutes les rencontres possibles, puis déplace aussi
+peu d'entretiens que cela permet, et seulement ensuite raccourcit les
+journées des recruteurs ; en tête, `[changes, meetings]` garde à leur place
+tous les entretiens qui peuvent l'être et place les nouveaux venus autour.
+Avec des objectifs avant lui, la recherche travaille d'abord sur ceux-là
+seuls, par tours de 500 mouvements, jusqu'à ce qu'un tour n'apporte rien de
+mieux ou que la moitié de son temps soit passée, puis repart de ce qu'elle a
+trouvé avec `changes` en plus : partie de l'ancien planning, où chaque mouvement coûte un
+changement, elle trouverait rarement la rencontre qui demande de déplacer
+quelques entretiens. La sortie dit combien ont bougé, et au moins combien :
+`changes   13 moved or cancelled, at least 2`. Sans `-start`, il ne compte
+rien, et la commande le dit. Un candidat convoqué reste mieux fixé : ses
+rendez-vous ne bougent pas du tout.
 
 ## Comme bibliothèque
 
@@ -1441,7 +1463,10 @@ le long d'une chaîne d'entretiens (`-kempe`), un chemin alterné d'une
 coloration des arêtes (Gabow & Kariv, 1982), comme à un salon de l'emploi
 (Bartholdi & McCroan, 1990) ; et, pour savoir quand aucun planning ne peut
 recevoir plus de candidats, un sac à dos des heures de chaque recruteur
-(Kellerer et al., 2004).
+(Kellerer et al., 2004). Deux objectifs en viennent aussi : le minimax
+lexicographique de l'allocation équitable (`fair-share` ; Luss, 1999), et
+le problème de la perturbation minimale des emplois du temps (`changes` ;
+Müller et al., 2005).
 
 - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
   job fair. *Operations Research, 38*(6), 951–960.
@@ -1469,6 +1494,10 @@ recevoir plus de candidats, un sac à dos des heures de chaque recruteur
 - Luss, H. (1999). On equitable resource allocation problems: A
   lexicographic minimax approach. *Operations Research, 47*(3), 361–378.
   https://doi.org/10.1287/opre.47.3.361
+- Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation problem
+  in course timetabling. In E. K. Burke & M. A. Trick (Eds.), *Practice and
+  theory of automated timetabling V* (Lecture Notes in Computer Science,
+  Vol. 3616, pp. 126–146). Springer. https://doi.org/10.1007/11593577_8
 - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood search
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.

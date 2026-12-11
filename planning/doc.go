@@ -144,7 +144,10 @@
 // times exchanged along a chain of interviews, an alternating path of an
 // edge colouring (Gabow & Kariv, 1982), as at a job fair (Bartholdi &
 // McCroan, 1990); and, to know when no schedule can serve more candidates,
-// a knapsack of each recruiter's hours (Kellerer et al., 2004).
+// a knapsack of each recruiter's hours (Kellerer et al., 2004). Two
+// objectives come from it too: the lexicographic minimax of equitable
+// allocation (MaxFairShare; Luss, 1999), and the minimal perturbation
+// problem of timetabling (MinChanges; Müller et al., 2005).
 //
 //   - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling
 //     interviews for a job fair. Operations Research, 38(6), 951–960.
@@ -172,6 +175,11 @@
 //   - Luss, H. (1999). On equitable resource allocation problems: A
 //     lexicographic minimax approach. Operations Research, 47(3),
 //     361–378. https://doi.org/10.1287/opre.47.3.361
+//   - Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation
+//     problem in course timetabling. In E. K. Burke & M. A. Trick
+//     (Eds.), Practice and theory of automated timetabling V (Lecture
+//     Notes in Computer Science, Vol. 3616, pp. 126–146). Springer.
+//     https://doi.org/10.1007/11593577_8
 //   - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood
 //     search heuristic for the pickup and delivery problem with time
 //     windows. Transportation Science, 40(4), 455–472.

@@ -137,7 +137,11 @@ has defaults):
   what each candidate asked for that they get, the worst served first; it
   only shares out optional meetings, so it is for a forum where every
   meeting is `optional: true`, before `meetings`: `[fair-share,
-  meetings]`.
+  meetings]`. "Plan again but move as few people as possible" is
+  `changes`, the interviews of the schedule given to start from that the
+  new one moves or cancels, after what must not suffer from it:
+  `[meetings, changes, recruiter-span]`; it counts nothing unless the
+  command is given that schedule (`-start`), so tell me to give it.
 
 Some keys serve one use only: leave them out unless my rules call for them.
 

@@ -242,6 +242,15 @@ type Progress struct {
 // fine grid, where a schedule of the coarse grid holds: five times as many
 // starts to try slow the search down.
 //
+// When MinChanges comes after other objectives and Options.Previous is
+// set, Search first searches on those other objectives alone, from where it
+// starts, by turns of a few hundred moves: it stops at the first turn that
+// finds nothing better, when they reach their bounds, or at half of its
+// time or of its moves. Then it goes on with all the objectives from the
+// best schedule found. Started from the schedule MinChanges compares with,
+// where every move costs a change, the search would seldom find what the
+// objectives before it ask for, when that takes a few interviews moved.
+//
 // Whatever stops it, Search returns the best schedule found so far: to stop
 // it on demand, give it a context created with context.WithCancel and call
 // the cancel function; Search returns within a few milliseconds.
@@ -302,6 +311,8 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 
 		cancel()
 	}
+
+	so, before = beforeChanges(ctx, p, o, so, before)
 
 	sched, _, err := search(ctx, p, o, so, before, 0)
 	if err != nil {
@@ -762,7 +773,17 @@ type searcher struct {
 	// criteria are fairFrom to fairTo, one after the other.
 	fairLevel        [][]int
 	fairFrom, fairTo int
-	total            []int // sum of the contributions
+	// changesAt is the index of MinChanges in crit, or -1; kept[o] are the
+	// starts at which option o holds an interview of Options.Previous as
+	// it was, nil without them (see indexChanges); previous counts those
+	// interviews, keepable[c] those of candidate c some option holds, and
+	// fixedKept those the fixed interviews hold (see keepFixed).
+	changesAt int
+	kept      [][]int
+	previous  int
+	keepable  []int
+	fixedKept int
+	total     []int // sum of the contributions
 	// lastHeld is, for each candidate, the interviews they held when their
 	// plan was last emptied, undone moves included: where eject puts them
 	// back first. Each is a buffer of its own, never a plan, so that writing
@@ -798,6 +819,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 		idleMaxAt:     indexOf(in.crit, MinRecruiterIdleMax),
 		candEndAt:     indexOf(in.crit, MinCandidateDayEnds),
 		stayAt:        indexOf(in.crit, MinCandidateStays),
+		changesAt:     indexOf(in.crit, MinChanges),
 		returnsAt:     slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.returns }),
 		brokenAt:      slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.broken }),
 		invited:       make([][]int, nR),
@@ -854,6 +876,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 	}
 
 	s.indexFairShares()
+	s.indexChanges()
 
 	for o, opt := range in.options {
 		for _, r := range opt.requests {
@@ -1429,6 +1452,8 @@ func (s *searcher) bounds() []int {
 			b[i] = -s.mostGuestTime()
 		case MaxTeamMembers:
 			b[i] = -s.mostMembers()
+		case MinChanges:
+			b[i] = s.fewestChanges()
 		default: // no obvious bound: zero is never beaten
 		}
 	}
@@ -2205,6 +2230,7 @@ func (s *searcher) apply(pr *prepared) {
 		}
 	}
 
+	s.keepFixed(pr.fixed)
 	s.bound = s.bounds()
 
 	for c, plan := range pr.plans {
@@ -3191,6 +3217,7 @@ type node struct {
 	halfDelta  int // recruiters' half-days that had no interview
 	lastEnds   int // ends of the candidate's days so far, as times of day in minutes
 	stays      int // the candidate's stays so far, from arrival to the last end, in minutes
+	kept       int // interviews of Options.Previous held as they were: what MinChanges takes off
 }
 
 // indexJuries sets the tables of MinRecruiterPlaces and MinPanelSpread,
@@ -3284,6 +3311,10 @@ func (s *searcher) then(n node, o, t int) node {
 		}
 
 		n.stays += s.clockEnd(t, opt.length)
+	}
+
+	if len(s.kept) > 0 && slices.Contains(s.kept[o], t) {
+		n.kept++
 	}
 
 	n.mask |= s.optMask[o]
@@ -3802,10 +3833,7 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 
 		switch cr.obj {
 		case MaxCompleteCandidates, MaxPriorities, MaxUrgency:
-			dst[i] = 0
-			if need != 0 && n.mask&need == need && cr.counts(s.in.p, c) {
-				dst[i] = -1
-			}
+			dst[i] = s.completeValue(cr, c, need, n)
 		case MaxMeetings:
 			dst[i] = -n.requests
 		case MaxGuestTime:
@@ -3822,6 +3850,8 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 			dst[i] = n.lastEnds
 		case MinCandidateStays:
 			dst[i] = n.stays
+		case MinChanges:
+			dst[i] = -n.kept // off the interviews of Options.Previous, counted once for all (see indexChanges)
 		case MinSpan:
 			dst[i] = n.wholeDelta
 		case MinCandidateWait:
@@ -3852,6 +3882,17 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 			dst[i] = n.usedDelta + n.gapDelta
 		}
 	}
+}
+
+// completeValue is what a placement counts on a criterion of the complete
+// candidates: -1 when it holds all that candidate c needs, need, and the
+// criterion counts them.
+func (s *searcher) completeValue(cr criterion, c int, need uint64, n node) int {
+	if need != 0 && n.mask&need == need && cr.counts(s.in.p, c) {
+		return -1
+	}
+
+	return 0
 }
 
 // ownValue is what a placement counts on a criterion the search keeps for

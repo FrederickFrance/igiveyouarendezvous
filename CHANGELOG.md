@@ -7,6 +7,33 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.44.0] - 2026-12-11 "Gudetama" 🍳
+
+### Added
+
+- **The objective `changes`**, `MinChanges` in the library, with
+  `Options.Previous`: plan again moving as few interviews as possible. It
+  counts the interviews of the schedule to compare with that the new one
+  moves or cancels; an interview is kept when the same candidate meets the
+  same recruiters from the same start to the same end. The command compares
+  with the schedule of `-start`, as it was written, and says so when
+  `changes` is asked for without it. Its place in the order says what it is
+  worth: after the meetings, as few changes as holding every meeting
+  allows; first, every interview kept where it can be, the newcomers
+  planned around them. It is the minimal perturbation problem of
+  timetabling (Müller, Rudová & Barták, 2005). The output gives the number
+  moved or cancelled and, when known, how few at least: the interviews no
+  schedule can hold as they were any more.
+- With other objectives before `changes` and a schedule to compare with,
+  `Search` first searches on those objectives alone, from the schedule it
+  starts from, by turns of 500 moves, and goes on with all of them from the
+  best it found: started from the old schedule, where every move costs a
+  change, it would seldom find the meeting that needs a few interviews
+  moved. The first search stops at the first turn that finds nothing
+  better, when those objectives reach their bounds, or at half of the
+  budget, so that it does not wander far from where it started; its
+  progress is told on all the objectives.
+
 ## [0.43.0] - 2026-12-11 "Andromeda Shun" 🌌
 
 ### Changed

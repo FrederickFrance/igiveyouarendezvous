@@ -49,6 +49,7 @@ const objectives = [
   { name: "earliest", en: "Interviews as early as possible", fr: "Entretiens le plus tôt possible" },
   { name: "day-end", en: "Each day ends as early as possible", fr: "Chaque journée finit le plus tôt possible" },
   { name: "span", en: "Over as soon as possible", fr: "Tout fini le plus tôt possible" },
+  { name: "changes", en: "Interviews of the start plan kept where they were", fr: "Entretiens du plan de départ gardés à leur place" },
 ];
 
 const texts = {
