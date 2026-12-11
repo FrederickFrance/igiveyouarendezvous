@@ -132,7 +132,12 @@ has defaults):
   `candidate-day-end`, the end as a time of day, favours the morning when
   a candidate could come either half-day, so keep it for "everybody gone
   as early as possible". When each candidate comes for their first
-  interview instead, it is `candidate-wait`.
+  interview instead, it is `candidate-wait`. "Nobody should be left with
+  nothing", "share the meetings out fairly" is `fair-share`, the share of
+  what each candidate asked for that they get, the worst served first; it
+  only shares out optional meetings, so it is for a forum where every
+  meeting is `optional: true`, before `meetings`: `[fair-share,
+  meetings]`.
 
 Some keys serve one use only: leave them out unless my rules call for them.
 

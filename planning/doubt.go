@@ -69,6 +69,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.guestDoubts(o)...)
 	out = append(out, p.teamDoubts(o)...)
 	out = append(out, p.optionalTeamDoubts(o)...)
+	out = append(out, p.fairShareDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
 
 	return out
@@ -183,6 +184,24 @@ func (p *Problem) teamDoubts(o Options) []Doubt {
 	}
 
 	return nil
+}
+
+// fairShareDoubts reports MaxFairShare when it has nothing to share out:
+// without an optional meeting, every candidate gets all they asked for or
+// nothing, and the candidates who get nothing are those the candidates
+// served count already.
+func (p *Problem) fairShareDoubts(o Options) []Doubt {
+	if !slices.Contains(o.Objectives, MaxFairShare) || slices.Contains(p.spares(), true) {
+		return nil
+	}
+
+	return []Doubt{{
+		About: "objectives",
+		Text: fmt.Sprintf("%q and no optional meeting: every candidate gets all they asked for or nothing, so it only "+
+			"counts the candidates served, as %q does — it shares out the optional meetings: guests, optional "+
+			"meetings with a team, the meetings of a forum where nobody needs any one of them",
+			MaxFairShare.String(), MaxCompleteCandidates.String()),
+	}}
 }
 
 // optionalTeamDoubts reports the optional meetings with a team nothing

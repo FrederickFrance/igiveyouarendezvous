@@ -143,7 +143,12 @@ a des valeurs par défaut) :
   favorise le matin quand un candidat peut venir l'une ou l'autre
   demi-journée : garde-le pour « que tout le monde soit parti le plus tôt
   possible ». Quand chaque candidat vient pour son premier entretien, c'est
-  `candidate-wait`.
+  `candidate-wait`. « Que personne ne reste sans rien », « répartir les
+  rencontres équitablement » est `fair-share`, la part de ce qu'il a
+  demandé qu'obtient chaque candidat, les moins bien servis d'abord ; il ne
+  répartit que des rencontres facultatives, donc il sert à un forum où
+  toutes les rencontres sont `optional: true`, avant `meetings` :
+  `[fair-share, meetings]`.
 
 Certaines clés ne servent qu'à un usage : laisse-les de côté sauf si mes
 règles les demandent.

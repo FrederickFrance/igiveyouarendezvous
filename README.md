@@ -865,6 +865,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `guest-time` | maximise the time the guests (`optional: true`) spend in the interviews they come to: a guest with you for a long visit counts more than one who looks in on a short one |
 | `meetings` | maximise the meetings held |
 | `team-members` | maximise the members of the teams present at the meetings with them; last by default when a candidate meets a team (see `teams`) |
+| `fair-share` | share the meetings out fairly between the candidates: raise the share of what they asked that the worst served gets, then the next, and so on (see below) |
 | `recruiters` | minimise the recruiters who have at least one interview, day by day: a recruiter who comes on two days counts two |
 | `recruiter-half-days` | minimise the half-days (morning, afternoon) in which recruiters have an interview, summed over the recruiters and the days |
 | `recruiter-places` | minimise the places where recruiters have an interview, day by day: the rooms a member of several juries goes to; without places, the days they come |
@@ -909,6 +910,25 @@ can only come on one date is not sacrificed for one who has others. The days
 left are counted on the dates only (whether everybody is free at the same
 time that day is not checked), and the command shows them as `last day`,
 `2 days left`…
+
+`fair-share` shares the meetings out between the candidates, **the worst
+served first**: the share of the meetings a candidate asked for that they
+get (a team, a choice and a guest count one each, as in `meetings`) is
+raised for whoever has the least, then for the next, and so on — the
+lexicographic minimax of equitable allocation. One candidate who gets half
+of what they asked goes before any number who get all but one, even when it
+costs meetings. Where Rose is there for an hour, Anne asks for Rose and
+Victor, and Bruno only for Rose, `meetings` is as pleased to give Rose to
+Anne, who then has all she asked for and Bruno nothing; `fair-share` gives
+her to Bruno. A candidate is served whole or not at all, so the shares only
+differ through the optional meetings: guests, optional meetings with a
+team, and above all a forum where every meeting is `optional: true`;
+without any, `-check` says that it changes nothing. The output sums it up
+on one line, the candidates by the share they get, the least first, those
+nobody has left out and the others past the third: `fair-share   1/3: 2,
+1/2: 5, all: 14`. The search has no bound for a share some candidate is
+left with: the line is proven only when everybody gets all they asked for.
+In a large forum, each move of the search takes longer with it.
 
 `candidate-wait` and `recruiter-span` count time; `candidate-breaks` and
 `recruiter-breaks` count **times**. One gap of three hours is one break and
@@ -1035,6 +1055,8 @@ half-days, the output says when the candidates of each leave: `leave at
   per line, for a program: `{"seconds":4.7,"iterations":812345,"scores":
   [{"objective":"day-end","label":"day-end","value":1283,"unit":"minutes",
   "direction":"min","proven":false}]}`. The demo draws its curves from it.
+  `fair-share` is one score there, the least share a candidate gets, with
+  the unit `"percent"`.
   Both go to the standard error output, so the schedule on the standard
   output stays clean.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
@@ -1379,6 +1401,9 @@ more candidates, a knapsack of each recruiter's hours (Kellerer et al.,
   and generalized ejection chains for the vehicle routing problem with time
   windows. *INFORMS Journal on Computing, 19*(3), 443–457.
   https://doi.org/10.1287/ijoc.1060.0186
+- Luss, H. (1999). On equitable resource allocation problems: A
+  lexicographic minimax approach. *Operations Research, 47*(3), 361–378.
+  https://doi.org/10.1287/opre.47.3.361
 - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood search
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.

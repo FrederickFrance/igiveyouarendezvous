@@ -65,7 +65,9 @@
 // ([Candidate.Priority], [MaxPriorities]), then the candidates who have the
 // fewest days left ([MaxUrgency]), then the meetings, then the recruiters
 // mobilised and their half-days, day by day, then the interviews and the
-// presence of the recruiters.
+// presence of the recruiters. [MaxFairShare], out of the default order,
+// shares the optional meetings out between the candidates, the worst served
+// first.
 //
 // # Search and check
 //
@@ -167,6 +169,9 @@
 //     and generalized ejection chains for the vehicle routing problem with
 //     time windows. INFORMS Journal on Computing, 19(3), 443–457.
 //     https://doi.org/10.1287/ijoc.1060.0186
+//   - Luss, H. (1999). On equitable resource allocation problems: A
+//     lexicographic minimax approach. Operations Research, 47(3),
+//     361–378. https://doi.org/10.1287/opre.47.3.361
 //   - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood
 //     search heuristic for the pickup and delivery problem with time
 //     windows. Transportation Science, 40(4), 455–472.

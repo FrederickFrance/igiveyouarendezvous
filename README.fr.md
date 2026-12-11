@@ -909,6 +909,7 @@ choix d'un candidat ont des lieux.
 | `guest-time` | maximise le temps que les invités (`optional: true`) passent dans les rencontres où ils viennent : un invité présent pour une longue visite compte plus qu'un autre qui passe pour une courte |
 | `meetings` | maximise les rencontres tenues |
 | `team-members` | maximise les membres des équipes présents aux rencontres avec elles ; en dernier par défaut quand un candidat rencontre une équipe (voir `teams`) |
+| `fair-share` | répartit équitablement les rencontres entre les candidats : relève la part de ce qu'il a demandé qu'obtient le moins bien servi, puis celle du suivant, et ainsi de suite (voir plus bas) |
 | `recruiters` | minimise les recruteurs qui ont au moins un entretien, jour par jour : un recruteur qui vient deux jours compte deux |
 | `recruiter-half-days` | minimise les demi-journées (matin, après-midi) où des recruteurs ont un entretien, sommées sur les recruteurs et les jours |
 | `recruiter-places` | minimise les lieux où des recruteurs ont un entretien, jour par jour : les salles où va un membre de plusieurs jurys ; sans lieux, les jours où ils viennent |
@@ -954,6 +955,28 @@ soit pas sacrifié à celui qui en a d'autres.
 Les jours restants ne comptent que les dates (on ne vérifie pas que tout le
 monde est libre en même temps ce jour-là), et la commande les affiche en
 `last day`, `2 days left`…
+
+`fair-share` répartit les rencontres entre les candidats, **les moins bien
+servis d'abord** : la part des rencontres qu'il a demandées qu'obtient un
+candidat (une équipe, un choix et un invité comptent chacun pour une, comme
+dans `meetings`) est relevée pour celui qui en a le moins, puis pour le
+suivant, et ainsi de suite — le minimax lexicographique de l'allocation
+équitable. Un candidat qui obtient la moitié de ce qu'il a demandé passe
+avant n'importe quel nombre de candidats à qui il ne manque qu'une
+rencontre, même quand cela coûte des rencontres. Si Rose n'est là qu'une
+heure, qu'Anne demande Rose et Victor et Bruno seulement Rose, `meetings` se
+contente aussi bien de donner Rose à Anne, qui a alors tout ce qu'elle a
+demandé, et Bruno rien ; `fair-share` la donne à Bruno. Un candidat est
+servi en entier ou pas du tout, donc les parts ne diffèrent que par les
+rencontres facultatives : invités, rencontres facultatives avec une équipe,
+et surtout un forum où toutes les rencontres sont `optional: true` ; sans
+aucune, `-check` dit qu'il ne change rien. La sortie le résume sur une
+ligne, les candidats par part obtenue, la plus petite d'abord, sans celles
+que personne n'a ni celles qui suivent la troisième : `fair-share   1/3: 2,
+1/2: 5, all: 14`. La recherche n'a pas de borne pour une part où reste un
+candidat : la ligne n'est prouvée que lorsque chacun obtient tout ce qu'il
+a demandé. Dans un grand forum, chaque mouvement de la recherche prend plus
+de temps avec lui.
 
 `candidate-wait` et `recruiter-span` comptent du temps ; `candidate-breaks`
 et `recruiter-breaks` comptent des **fois**. Un trou de trois heures est une
@@ -1085,7 +1108,8 @@ average (morning 10:32, afternoon 15:32)`.
   par ligne, pour un programme : `{"seconds":4.7,"iterations":812345,
   "scores":[{"objective":"day-end","label":"day-end","value":1283,
   "unit":"minutes","direction":"min","proven":false}]}`. C'est ce que lit la
-  démo pour tracer ses courbes. Les deux vont sur la sortie d'erreur, donc le
+  démo pour tracer ses courbes. `fair-share` y est un seul score, la plus
+  petite part qu'obtient un candidat, avec l'unité `"percent"`. Les deux vont sur la sortie d'erreur, donc le
   planning de la sortie standard reste propre.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint. Un second Ctrl+C tue le
@@ -1442,6 +1466,9 @@ recevoir plus de candidats, un sac à dos des heures de chaque recruteur
   and generalized ejection chains for the vehicle routing problem with time
   windows. *INFORMS Journal on Computing, 19*(3), 443–457.
   https://doi.org/10.1287/ijoc.1060.0186
+- Luss, H. (1999). On equitable resource allocation problems: A
+  lexicographic minimax approach. *Operations Research, 47*(3), 361–378.
+  https://doi.org/10.1287/opre.47.3.361
 - Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood search
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.

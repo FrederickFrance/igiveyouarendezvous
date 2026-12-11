@@ -749,7 +749,13 @@ type searcher struct {
 
 	plans   [][]placed
 	contrib [][]int // score contribution of each candidate
-	total   []int   // sum of the contributions
+	// fairLevel[c][k], for MaxFairShare: the criterion candidate c counts
+	// on with k of their meetings held, -1 with all of them; empty for a
+	// candidate who asks for none, and when it is no objective. Its
+	// criteria are fairFrom to fairTo, one after the other.
+	fairLevel        [][]int
+	fairFrom, fairTo int
+	total            []int // sum of the contributions
 	// lastHeld is, for each candidate, the interviews they held when their
 	// plan was last emptied, undone moves included: where eject puts them
 	// back first. Each is a buffer of its own, never a plan, so that writing
@@ -839,6 +845,8 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 	if err := s.maskParts(part, parts); err != nil {
 		return nil, err
 	}
+
+	s.indexFairShares()
 
 	for o, opt := range in.options {
 		for _, r := range opt.requests {
@@ -1101,6 +1109,104 @@ func (s *searcher) indexPrecedences() {
 	for _, pr := range in.p.Precedences {
 		s.earlier[pr.After] = append(s.earlier[pr.After], pr.Before)
 		s.later[pr.Before] = append(s.later[pr.Before], pr.After)
+	}
+}
+
+// indexFairShares sets fairLevel, for MaxFairShare, and counts every
+// candidate who asks for meetings as they all start: with nothing held,
+// at the least share (see nothingHeld).
+func (s *searcher) indexFairShares() {
+	at := map[share]int{}
+
+	for i, cr := range s.crit {
+		if cr.obj == MaxFairShare {
+			if len(at) == 0 {
+				s.fairFrom = i
+			}
+
+			at[cr.share] = i
+			s.fairTo = i + 1
+		}
+	}
+
+	if len(at) == 0 {
+		return
+	}
+
+	s.fairLevel = make([][]int, len(s.contrib))
+
+	for c, n := range s.in.p.meetingsAsked() {
+		if n == 0 {
+			continue
+		}
+
+		s.fairLevel[c] = make([]int, n+1)
+		for k := range n {
+			s.fairLevel[c][k] = at[shareOf(k, n)]
+		}
+
+		s.fairLevel[c][n] = -1
+
+		s.nothingHeld(s.contrib[c], c)
+		s.total[s.fairLevel[c][0]]++
+	}
+}
+
+// nothingHeld sets in dst, cleared, what candidate c counts with nothing
+// held: nought on every criterion but the least share, for MaxFairShare,
+// where they count one. Inserting nothing is no zero then: a candidate
+// left out is the worst served of all.
+func (s *searcher) nothingHeld(dst []int, c int) {
+	s.fairShare(dst, c, 0)
+}
+
+// shareAt returns the criterion of MaxFairShare candidate c counts on with
+// held of their meetings held, -1 with all of them or without the
+// objective.
+func (s *searcher) shareAt(c, held int) int {
+	if c >= len(s.fairLevel) || len(s.fairLevel[c]) == 0 {
+		return -1
+	}
+
+	return s.fairLevel[c][held]
+}
+
+// compareOne compares two vectors of one candidate, a and b (see vector),
+// which count one on the criterion of MaxFairShare at sa and sb (see
+// shareAt) and nought on the others: the one on the lesser share is the
+// worse, and is told from where the one is rather than by going through the
+// hundreds of shares a forum may have, which took a fifth of the search.
+func (s *searcher) compareOne(a, b []int, sa, sb int) int {
+	if s.fairFrom == s.fairTo {
+		return compare(a, b)
+	}
+
+	if before := compare(a[:s.fairFrom], b[:s.fairFrom]); before != 0 {
+		return before
+	}
+
+	switch {
+	case sa == sb:
+		return compare(a[s.fairTo:], b[s.fairTo:])
+	case sb < 0 || sa >= 0 && sa < sb: // a holds the lesser share
+		return 1
+	default:
+		return -1
+	}
+}
+
+// fairShare sets in dst what candidate c counts for MaxFairShare with held
+// of their meetings held: one on that share, unless it is all they asked
+// for, and nought on the others.
+func (s *searcher) fairShare(dst []int, c, held int) {
+	if c >= len(s.fairLevel) || len(s.fairLevel[c]) == 0 {
+		return
+	}
+
+	clear(dst[s.fairFrom:s.fairTo])
+
+	if i := s.fairLevel[c][held]; i >= 0 {
+		dst[i] = 1
 	}
 }
 
@@ -1994,6 +2100,19 @@ func (s *searcher) apply(pr *prepared) {
 	g := s.in.g
 	s.fixed = pr.fixed
 	copy(s.pinned, pr.pinned)
+
+	// A pinned candidate is never planned: what they count is the same in
+	// every schedule, and indexFairShares counted them as starting from
+	// nothing held, which they never leave here.
+	for c, pinned := range s.pinned {
+		if pinned {
+			for i, v := range s.contrib[c] {
+				s.total[i] -= v
+			}
+
+			clear(s.contrib[c])
+		}
+	}
 
 	for _, iv := range pr.fixed {
 		for g, candidates := range s.invited {
@@ -3219,10 +3338,13 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 		return nil
 	}
 
-	best := make([]int, len(s.crit)) // inserting nothing scores zero
+	best := make([]int, len(s.crit)) // what inserting nothing scores
+	s.nothingHeld(best, c)
+
 	vec := make([]int, len(s.crit))
 	cur := make([]placed, 0, 8)
 	nodes, ties := 0, 0
+	bestShare := s.shareAt(c, 0) // where the one of MaxFairShare is in best
 
 	var bestPlan, randomPlan []placed
 
@@ -3241,12 +3363,13 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 		}
 
 		s.vector(vec, c, n)
+		share := s.shareAt(c, n.requests)
 
-		switch cmp := compare(vec, best); {
+		switch cmp := s.compareOne(vec, best, share, bestShare); {
 		case cmp < 0:
 			copy(best, vec)
 
-			bestPlan, ties = slices.Clone(cur), 1
+			bestPlan, ties, bestShare = slices.Clone(cur), 1, share
 		case cmp == 0 && bestPlan != nil: // break ties at random, for diversity
 			ties++
 			if s.rnd.IntN(ties) == 0 {
@@ -3643,6 +3766,17 @@ func pick(random, best []placed) []placed {
 
 // vector writes the score contribution of a placement.
 func (s *searcher) vector(dst []int, c int, n node) {
+	// The criteria of MaxFairShare, which may be hundreds in a forum and
+	// count one share each, are left to fairShare: going through them one
+	// by one here, for every placement tried, took half the time of the
+	// search.
+	s.vectorOf(dst, c, n, 0, s.fairFrom)
+	s.vectorOf(dst, c, n, s.fairTo, len(s.crit))
+	s.fairShare(dst, c, n.requests)
+}
+
+// vectorOf is vector on the criteria from to to.
+func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 	// Complete is holding what the candidate cannot do without: a guest who
 	// stays at home (Request.Optional) takes nothing away from it. Counting
 	// only the plans that hold every guest, as this once did, made a visit
@@ -3651,7 +3785,8 @@ func (s *searcher) vector(dst []int, c int, n node) {
 	// is never complete: their interviews are meetings held, no more.
 	need := s.needMask[c]
 
-	for i, cr := range s.crit {
+	for i := from; i < to; i++ {
+		cr := s.crit[i]
 		if cr.required || cr.returns || cr.broken {
 			dst[i] = s.ownValue(cr, c, n)
 
@@ -3704,7 +3839,7 @@ func (s *searcher) vector(dst []int, c int, n node) {
 			dst[i] = n.halfDelta
 		case MinRecruiterPlaces:
 			dst[i] = n.placeDelta
-		case MinPanelSpread:
+		case MinPanelSpread, MaxFairShare: // the share: never here (see vector)
 			dst[i] = 0 // a share of the whole, counted by score
 		case MinRecruiterVisits:
 			dst[i] = n.usedDelta + n.gapDelta
@@ -4466,6 +4601,8 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 	clear(dst)
 
 	if len(plan) == 0 {
+		s.nothingHeld(dst, c)
+
 		return
 	}
 
