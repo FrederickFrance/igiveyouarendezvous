@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ func TestKempeExchangesAgainstBruteForce(t *testing.T) {
 			}
 
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // generous: the race detector is slow
-			s, err := planning.Search(ctx, p, o, planning.SearchOptions{Seed: 1, Iterations: searchIterations, Kempe: 0.5})
+			s, err := planning.Search(ctx, p, o, planning.SearchOptions{Seed: 1, Iterations: searchIterations, Kempe: new(0.5)})
 
 			cancel()
 
@@ -97,7 +98,7 @@ func TestOneKempeExchangeClosesTheWait(t *testing.T) {
 	p, o, start := fiveRecruiters(false)
 
 	for seed := range uint64(10) {
-		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 1, Workers: 1, Start: start, Kempe: 1})
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 1, Workers: 1, Start: start, Kempe: new(1.0)})
 		require.NoError(t, err)
 		require.NoError(t, planning.Check(p, o, s))
 		require.Equal(t, 0, valueOf(t, s.Scores, planning.MinRecruiterIdle), "seed %d", seed)
@@ -114,7 +115,7 @@ func TestAKempeChainLeavesTheFixedAlone(t *testing.T) {
 
 	p, o, start := fiveRecruiters(true)
 
-	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 500, Workers: 1, Start: start, Kempe: 1})
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 500, Workers: 1, Start: start, Kempe: new(1.0)})
 	require.NoError(t, err)
 	require.NoError(t, planning.Check(p, o, s))
 	require.Len(t, s.Interviews, 4)
@@ -127,4 +128,60 @@ func TestAKempeChainLeavesTheFixedAlone(t *testing.T) {
 	}
 
 	require.Equal(t, 0, valueOf(t, s.Scores, planning.MinRecruiterIdle), "nobody waits")
+}
+
+// TestTheSearchExchangesAlongChainsByDefault runs the same seeds three
+// times on big problems, with the waiting objectives the exchanges are
+// for: left alone, the share of Kempe exchanges is DefaultKempe, and the
+// search goes exactly the way it goes when that share is asked for, report
+// after report, to the same schedule; asked for nought, it goes another way
+// on some of them, so that the comparison tells the default apart.
+func TestTheSearchExchangesAlongChainsByDefault(t *testing.T) {
+	t.Parallel()
+
+	type report struct {
+		iterations int
+		scores     []planning.Score
+	}
+
+	run := func(p *planning.Problem, o planning.Options, seed uint64, kempe *float64) ([]report, *planning.Schedule) {
+		var reports []report
+
+		so := planning.SearchOptions{Seed: seed, Iterations: 3000, Workers: 1, Kempe: kempe, Progress: func(pr planning.Progress) {
+			reports = append(reports, report{pr.Iterations, pr.Scores})
+		}}
+
+		s, err := planning.Search(t.Context(), p, o, so)
+		require.NoError(t, err, "seed %d", seed)
+
+		return reports, s
+	}
+
+	require.InDelta(t, 0.1, planning.DefaultKempe, 1e-12, "one move in ten, as the documentation says")
+
+	apart := 0
+
+	for seed := range uint64(4) {
+		p, o := randomBigOf(rand.New(rand.NewPCG(seed, 43)), 12)
+		for c := range p.Candidates { // among so many parts, one may need what nobody can give
+			p.Candidates[c].Required = false
+		}
+
+		o.Objectives = []planning.Objective{
+			planning.MaxMeetings, planning.MinRecruiterIdleSpread, planning.MinRecruiterIdleMax, planning.MinRecruiterIdle,
+		}
+
+		left, ls := run(p, o, seed, nil)
+		asked, as := run(p, o, seed, new(planning.DefaultKempe))
+		never, _ := run(p, o, seed, new(0.0))
+
+		require.Equal(t, asked, left, "seed %d", seed)
+		require.Equal(t, as.Interviews, ls.Interviews, "seed %d", seed)
+
+		if !slices.EqualFunc(left, never, func(a, b report) bool { return a.iterations == b.iterations }) {
+			apart++
+		}
+	}
+
+	require.Positive(t, apart, "nought goes another way on some seed")
 }
