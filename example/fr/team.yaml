@@ -11,6 +11,11 @@
 # En dernier, comme par défaut, il ne les fait venir que là où rien d'autre
 # n'y perd ; ici il vient juste après les rencontres, avant le temps des
 # recruteurs : l'équipe vient au complet dès qu'elle le peut.
+#
+# La rencontre avec l'équipe peut elle-même être facultative, pour un
+# candidat qui n'aurait qu'à gagner à la rencontrer : {meet: {Léon (exercice
+# de code): {}, Équipe de recrutement: {optional: true}}} le sert sans elle,
+# et la tient quand Inès le peut.
 
 from: 2026-12-10
 to: 2026-12-10

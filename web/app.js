@@ -109,6 +109,7 @@ const texts = {
     allNeeded: "All the meetings that were needed are planned.",
     planLater: "To plan later:",
     guestsAway: "Guests who are not there:",
+    teamsAway: "Optional meetings with a team, not held:",
     membersAway: "Team members who are not there:",
     absent: "Impossible, available at no time of the period:",
     impossible: "Impossible, never free together long enough:",
@@ -200,6 +201,7 @@ const texts = {
     allNeeded: "Toutes les rencontres nécessaires sont planifiées.",
     planLater: "À planifier plus tard :",
     guestsAway: "Invités absents :",
+    teamsAway: "Rencontres facultatives avec une équipe, non tenues :",
     membersAway: "Membres d'équipe absents :",
     absent: "Impossible, disponible à aucun moment de la période :",
     impossible: "Impossible, jamais libres ensemble assez longtemps :",
@@ -902,6 +904,7 @@ function showSchedule(result) {
       for (const [key, prefix] of [
         ["planLater", "To plan later:"],
         ["guestsAway", "Guests who are not there:"],
+        ["teamsAway", "Optional meetings with a team, not held:"],
         ["membersAway", "Team members who are not there:"],
         ["absent", "Impossible, available at no time of the period:"],
         ["impossible", "Impossible, never free together long enough:"],

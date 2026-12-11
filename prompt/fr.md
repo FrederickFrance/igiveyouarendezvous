@@ -86,8 +86,11 @@ a des valeurs par défaut) :
   n'y perd : mets `team-members` juste après `meetings` quand je veux
   l'équipe au complet aussi souvent que possible. Une équipe avec des
   capacités reçoit plusieurs candidats à la fois, autant que tous ses
-  membres présents peuvent en recevoir. Une équipe n'est jamais optionnelle,
-  jamais l'alternative d'un choix et n'a pas de salle à elle.
+  membres présents peuvent en recevoir. `{Recrutement: {optional: true}}`
+  dans `meet` rend facultative la rencontre avec l'équipe tout entière :
+  tenue avec ses membres obligatoires et ceux des autres qui sont libres, ou
+  pas du tout. Une équipe n'est jamais l'alternative d'un choix et n'a pas de
+  salle à elle.
 - `recruiters.<nom>.capacity` : le nombre de candidats que ce recruteur
   reçoit à la fois, en une même séance, comme un exercice collectif ou une
   présentation (`capacity: 4`). Ceux d'une séance arrivent et repartent

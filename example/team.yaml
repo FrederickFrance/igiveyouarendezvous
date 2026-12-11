@@ -10,6 +10,10 @@
 # it is by default, it brings them only where nothing else is the worse for
 # it; here it comes right after the meetings, before the time of the
 # recruiters: the team comes as a whole whenever it can.
+#
+# The meeting with the team may itself be optional, for a candidate who would
+# only gain by meeting it: {meet: {Léon (coding exercise): {}, Hiring team:
+# {optional: true}}} serves them without it, and holds it when Inès can.
 
 from: 2026-12-10
 to: 2026-12-10

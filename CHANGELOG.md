@@ -7,6 +7,23 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.41.0] - 2026-12-10 "Spanish Inquisition" 🪑
+
+### Added
+
+- **An optional meeting with a team**, and `Request.OptionalMeeting` in the
+  library: `meet: {Léon: {}, Hiring: {optional: true}}`. The candidate is
+  served without the team, and the meeting takes place, or not at all,
+  with the members the team cannot do without and those of the others who
+  are free — the whole team for a candidate who would only gain by meeting
+  it. Held, it counts one meeting in `meetings` and its members in
+  `team-members`; without either among the objectives it never takes place,
+  which `-check` reports. The end of the output names the optional meetings
+  with a team that did not take place apart from the meetings to plan
+  later, and the demo too. The members who missed a meeting with their team
+  that took place are never asked again in the problem left, even for a
+  candidate who needs nothing. Until now a team could not be optional.
+
 ## [0.40.0] - 2026-12-09 "Yukio & Sutekichi" ♊
 
 ### Added

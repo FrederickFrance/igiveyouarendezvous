@@ -82,8 +82,10 @@ has defaults):
   `team-members` among the objectives is the worse for it: put
   `team-members` right after `meetings` when I want the whole team as often
   as possible. A team with capacities receives several candidates at once,
-  as many as all its members present can receive. A team is never optional,
-  never one of a choice and has no place of its own.
+  as many as all its members present can receive. `{Hiring: {optional:
+  true}}` in `meet` makes the meeting with the team optional as a whole: held
+  with its required members and those of the others who are free, or not at
+  all. A team is never one of a choice and has no place of its own.
 - `recruiters.<name>.capacity`: how many candidates this recruiter receives
   at once, in one sitting, such as a group exercise or a presentation
   (`capacity: 4`). Those of a sitting come and leave together and share

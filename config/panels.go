@@ -227,11 +227,11 @@ func crews(teams Named[Team], recruiters map[string]int, juries map[string]jury)
 
 // requests returns the requests of candidate c to meet the team, one for
 // each member, in meeting number: a team is met as one, at the rank and for
-// the length asked, and takes no option, choice or place of its own.
+// the length asked, optional as a whole or not at all (see
+// planning.Request.OptionalMeeting), and takes no choice or place of its
+// own.
 func (k crew) requests(c, number int, m Meet) ([]planning.Request, error) {
 	switch {
-	case m.Optional:
-		return nil, fmt.Errorf("%s: a team is not optional; its members who are not required come when they can", k.name)
 	case m.Choice != "":
 		return nil, fmt.Errorf("%s: a team is not one of a choice", k.name)
 	case m.Place != "":
@@ -242,7 +242,8 @@ func (k crew) requests(c, number int, m Meet) ([]planning.Request, error) {
 
 	for i, h := range k.members {
 		out[i] = planning.Request{
-			Candidate: c, Recruiter: h, Rank: m.Rank, Duration: m.Duration, Meeting: number, Team: k.number, Optional: !k.required[i],
+			Candidate: c, Recruiter: h, Rank: m.Rank, Duration: m.Duration, Meeting: number, Team: k.number,
+			Optional: !k.required[i], OptionalMeeting: m.Optional,
 		}
 	}
 

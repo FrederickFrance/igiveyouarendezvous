@@ -68,6 +68,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.peopleDoubts()...)
 	out = append(out, p.guestDoubts(o)...)
 	out = append(out, p.teamDoubts(o)...)
+	out = append(out, p.optionalTeamDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
 
 	return out
@@ -182,6 +183,54 @@ func (p *Problem) teamDoubts(o Options) []Doubt {
 	}
 
 	return nil
+}
+
+// optionalTeamDoubts reports the optional meetings with a team nothing
+// pays for (see Request.OptionalMeeting): a team costs the time of its
+// members like anybody, and only MaxMeetings and MaxTeamMembers count such
+// a meeting. Without either among the objectives, none is ever held.
+func (p *Problem) optionalTeamDoubts(o Options) []Doubt {
+	if slices.Contains(o.Objectives, MaxMeetings) || slices.Contains(o.Objectives, MaxTeamMembers) {
+		return nil
+	}
+
+	type key struct{ candidate, meeting int }
+
+	seen := map[key]bool{}
+	first := -1
+
+	for r := range p.Requests {
+		req := &p.Requests[r]
+		if !req.OptionalMeeting || req.Team <= 0 || req.Team > len(p.Teams) {
+			continue
+		}
+
+		seen[key{req.Candidate, req.Meeting}] = true
+
+		if first < 0 {
+			first = r
+		}
+	}
+
+	if first < 0 {
+		return nil
+	}
+
+	n := len(seen)
+	what := "1 optional meeting with a team"
+
+	if n > 1 {
+		what = fmt.Sprintf("%d optional meetings with teams", n)
+	}
+
+	return []Doubt{{
+		About: "objectives",
+		Text: fmt.Sprintf("%s (the first: %s with the team %s) and nothing to hold them for: a team costs the time of "+
+			"its members like anybody, and only %q and %q count such a meeting — add one of them to the objectives, "+
+			"before those on the recruiters' time, or these meetings never take place",
+			what, candidateOf(p, first), recruiterNames(p, p.Teams[p.Requests[first].Team-1]),
+			MaxMeetings.String(), MaxTeamMembers.String()),
+	}}
 }
 
 // Validate checks the problem and the options without planning anything: it
