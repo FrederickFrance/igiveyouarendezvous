@@ -160,6 +160,32 @@ type SearchOptions struct {
 	//     Applied Mathematics, 10(1), 196–210.
 	//     https://doi.org/10.1137/0110015
 	Exact float64
+	// Kempe is the share of the moves that exchange two times of the
+	// schedule along a chain of interviews: one moves from the first time
+	// to the second, whoever it meets has theirs there moved to the first,
+	// and so on, until the interviews at the two times that share somebody
+	// have all changed sides. Only the ends of the chain change time, which
+	// carries a wait from one end to the other, or closes two at once: what
+	// no move of one interview can do, when each one moved opens a wait for
+	// the wait it closes. It applies to interviews of one length, two times
+	// of one day apart; one that cannot come back, by any rule, undoes it.
+	// Nought, the default, never tries it and leaves the search as it was:
+	// the same seed gives the same schedule.
+	//
+	// The chain is an alternating path of an edge colouring (Gabow & Kariv,
+	// 1982), as in the scheduling of a job fair (Bartholdi & McCroan, 1990).
+	//
+	// It is a setting for whoever measures, and may change before v1.
+	//
+	// References:
+	//
+	//   - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling
+	//     interviews for a job fair. Operations Research, 38(6), 951–960.
+	//     https://doi.org/10.1287/opre.38.6.951
+	//   - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring
+	//     bipartite graphs and multigraphs. SIAM Journal on Computing, 11(1),
+	//     117–129. https://doi.org/10.1137/0211009
+	Kempe float64
 	// CutFrom is the interviews a candidate needs for the moves that take a
 	// piece of their plan out, one to half of their interviews, and put back
 	// the best they find there, the rest kept: its beginning, its end, or the
@@ -300,6 +326,10 @@ func (so SearchOptions) cutFrom() (int, error) {
 		return 0, errExact
 	}
 
+	if !(so.Kempe >= 0 && so.Kempe <= 1) {
+		return 0, errKempe
+	}
+
 	cutFrom := DefaultCutFrom
 	if so.CutFrom != nil {
 		if cutFrom = *so.CutFrom; cutFrom < 0 || cutFrom == 1 {
@@ -353,6 +383,7 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		}
 
 		searchers[i].exact = so.Exact
+		searchers[i].kempe = so.Kempe
 		searchers[i].cutAt(cutFrom)
 
 		searchers[i].apply(prep)
@@ -690,6 +721,16 @@ type searcher struct {
 	shortest int
 	exact    float64 // SearchOptions.Exact
 	exacted  int
+	kempe    float64 // SearchOptions.Kempe
+	kempes   int     // the Kempe exchanges made
+	// A Kempe exchange (see kempeAt): the interviews at its two times; for
+	// each recruiter, then each candidate, the links of the chain they
+	// hold; the entries of that in use; the links still to follow.
+	kempeChain   []link
+	kempeHolding [][]int
+	kempeHeld    []int
+	kempeTodo    []int
+	kempeTop     []int // the best score of the times tried (see kempeBest)
 	// recomposing tells whether some team interview may change its
 	// members, and recomposed counts the moves that did (see recompose).
 	recomposing bool
@@ -2259,29 +2300,7 @@ func (s *searcher) move() {
 	s.charges = s.charges[:0]
 	s.mended = false
 
-	// On the share asked for, the exact re-timing of one recruiter's day
-	// (SearchOptions.Exact) comes first; nought draws nothing, so that the
-	// moves of a seed stay what they were.
-	if s.exact > 0 && s.rnd.Float64() < s.exact && s.exactDay() {
-		s.exacted++
-
-		if !s.fair() {
-			s.undo()
-		}
-
-		return
-	}
-
-	// A team interview changes its members for all its candidates at once
-	// (see recompose). Nothing is drawn without a team to recompose, so
-	// that the moves of the other problems stay what they were.
-	if s.recomposing && s.rnd.IntN(recomposeEvery) == 0 && s.recompose() {
-		s.recomposed++
-
-		if !s.fair() {
-			s.undo()
-		}
-
+	if s.drawnApart() {
 		return
 	}
 
@@ -2384,6 +2403,33 @@ func (s *searcher) move() {
 	if s.needing && s.neededHeld() < before || !s.fair() {
 		s.undo()
 	}
+}
+
+// drawnApart makes one of the moves drawn on a share of their own, ahead of
+// the others, and tells whether it made one. On the share asked for, the
+// exact re-timing of one recruiter's day (SearchOptions.Exact), then two
+// times of the schedule exchanged along a chain of interviews
+// (SearchOptions.Kempe); nought draws nothing, so that the moves of a seed
+// stay what they were. Then a team interview changes its members for all
+// its candidates at once (see recompose); nothing is drawn without a team
+// to recompose, for the same reason.
+func (s *searcher) drawnApart() bool {
+	switch {
+	case s.exact > 0 && s.rnd.Float64() < s.exact && s.exactDay():
+		s.exacted++
+	case s.kempe > 0 && s.rnd.Float64() < s.kempe && s.kempeExchange():
+		s.kempes++
+	case s.recomposing && s.rnd.IntN(recomposeEvery) == 0 && s.recompose():
+		s.recomposed++
+	default:
+		return false
+	}
+
+	if !s.fair() {
+		s.undo()
+	}
+
+	return true
 }
 
 // fair tells whether the recruiters' breaks sit within Options.BreakSpread,
@@ -4793,6 +4839,9 @@ var errRetime = errors.New("planning: the share of the moves that re-time a day 
 
 // errExact is returned for a share of exact re-timings that is not a share.
 var errExact = errors.New("planning: the share of the moves that re-time a recruiter's day exactly is between 0 and 1")
+
+// errKempe is returned for a share of Kempe exchanges that is not a share.
+var errKempe = errors.New("planning: the share of the moves that exchange two times along a chain is between 0 and 1")
 
 // errCutFrom is returned for a number of interviews to cut from that is
 // neither nought nor two or more: a cut keeps one interview at least.

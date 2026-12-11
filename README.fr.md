@@ -190,8 +190,13 @@ certains mouvements prennent aussi la journée d'un recruteur qui a un trou et
 replacent ses entretiens là où ils laissent le moins de trous possible, pour
 lui et pour tous ceux qu'il rencontre : sur des journées de rencontres d'un
 créneau, comme dans un forum d'affaires, ce placement est calculé et non
-essayé. D'où viennent ces méthodes : [Références](#références). La commande
-lance une recherche par cœur.
+essayé. Avec `-kempe`, certains mouvements échangent deux heures du planning
+le long d'une chaîne d'entretiens, chacun partageant quelqu'un avec le
+suivant : seuls les bouts de la chaîne changent d'heure, ce qui déplace une
+attente d'un bout à l'autre, ou en ferme deux d'un coup, là où déplacer un
+seul entretien ouvrirait une attente pour chacune qu'il ferme. D'où
+viennent ces méthodes : [Références](#références). La commande lance une
+recherche par cœur.
 
 Elle s'arrête après `-timeout`, après `-patience` sans amélioration, ou dès
 que tous les objectifs atteignent une borne évidente (tout le monde servi,
@@ -232,6 +237,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-iterations N` | nombre maximal de mouvements de chaque recherche (0 : sans limite) |
 | `-retime S` | pour les mesures : la part des mouvements qui re-horodatent une journée entière, de `0` à `1` ; la recherche choisit quand il est omis |
 | `-exact S` | pour les mesures, expérimental : la part des mouvements qui re-horodatent la journée d'un recruteur au moins de trous possible, de `0` (par défaut : jamais) à `1` |
+| `-kempe S` | pour les mesures, expérimental : la part des mouvements qui échangent deux heures du planning le long d'une chaîne d'entretiens de même durée, de `0` (par défaut : jamais) à `1` |
 | `-cut-from N` | pour les mesures : le nombre d'entretiens qu'il faut à un candidat pour les mouvements qui coupent un morceau de son planning (son début, sa fin, ou autour du premier ou du dernier entretien de la journée d'un recruteur) et le reconstruisent (par défaut `8` ; `0` : jamais) |
 | `-list-objectives` | liste les objectifs |
 
@@ -1398,10 +1404,16 @@ choisies d'après ce qu'elles ont récemment apporté (Ropke & Pisinger,
 2006) ; des
 objectifs dans un ordre strict (Ehrgott, 2005) ; le re-horodatage exact de
 la journée d'un recruteur (`-exact`), une programmation dynamique sur les
-sous-ensembles de ses entretiens (Held & Karp, 1962) ; et, pour savoir quand
-aucun planning ne peut recevoir plus de candidats, un sac à dos des heures
-de chaque recruteur (Kellerer et al., 2004).
+sous-ensembles de ses entretiens (Held & Karp, 1962) ; deux heures échangées
+le long d'une chaîne d'entretiens (`-kempe`), un chemin alterné d'une
+coloration des arêtes (Gabow & Kariv, 1982), comme à un salon de l'emploi
+(Bartholdi & McCroan, 1990) ; et, pour savoir quand aucun planning ne peut
+recevoir plus de candidats, un sac à dos des heures de chaque recruteur
+(Kellerer et al., 2004).
 
+- Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
+  job fair. *Operations Research, 38*(6), 951–960.
+  https://doi.org/10.1287/opre.38.6.951
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012
@@ -1410,6 +1422,9 @@ de chaque recruteur (Kellerer et al., 2004).
   417–433. https://doi.org/10.1287/trsc.2019.0914
 - Ehrgott, M. (2005). *Multicriteria optimization* (2nd ed.). Springer.
   https://doi.org/10.1007/3-540-27659-9
+- Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
+  graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
+  https://doi.org/10.1137/0211009
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015

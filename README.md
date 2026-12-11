@@ -177,9 +177,13 @@ timed, so the same seed gives the same schedule on every machine. With `-exact`,
 some moves also take the day of one recruiter that has a break and put its
 interviews back where they leave the fewest breaks there can be, for the
 recruiter and for everybody they meet: on days of one-slot meetings, as at a
-business forum, that placement is worked out rather than tried. Where these
-methods come from: [References](#references). The command runs one search
-per core.
+business forum, that placement is worked out rather than tried. With
+`-kempe`, some moves exchange two times of the schedule along a chain of
+interviews, each sharing somebody with the next: only the ends of the chain
+change time, which carries a wait from one end to the other, or closes two
+at once, where moving any one interview would open a wait for each it
+closes. Where these methods come from: [References](#references). The
+command runs one search per core.
 
 It stops after `-timeout`, after `-patience` without improvement, or as soon
 as every objective reaches an obvious bound (everybody served, for
@@ -219,6 +223,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-iterations N` | maximum moves of each search (0: no limit) |
 | `-retime S` | for measurements: the share of the moves that re-time a whole day, from `0` to `1`; the search chooses when it is left out |
 | `-exact S` | for measurements, experimental: the share of the moves that re-time one recruiter's day to the fewest breaks there can be, from `0` (default: never) to `1` |
+| `-kempe S` | for measurements, experimental: the share of the moves that exchange two times of the schedule along a chain of interviews of the same length, from `0` (default: never) to `1` |
 | `-cut-from N` | for measurements: the interviews a candidate needs for the moves that cut a piece of their plan (its beginning, its end, or around the first or last interview of a recruiter's day) and rebuild it (default `8`; `0`: never) |
 | `-list-objectives` | list the objectives |
 
@@ -1336,9 +1341,15 @@ wait in a pool to be inserted again (Lim & Zhang, 2007); the kinds of moves
 chosen by what they lately brought (Ropke & Pisinger, 2006); objectives in a
 strict order (Ehrgott, 2005); the exact re-timing of one recruiter's day
 (`-exact`), a dynamic programme over the subsets of its interviews (Held &
-Karp, 1962); and, to know when no schedule can serve more candidates, a
-knapsack of each recruiter's hours (Kellerer et al., 2004).
+Karp, 1962); two times exchanged along a chain of interviews (`-kempe`), an
+alternating path of an edge colouring (Gabow & Kariv, 1982), as at a job
+fair (Bartholdi & McCroan, 1990); and, to know when no schedule can serve
+more candidates, a knapsack of each recruiter's hours (Kellerer et al.,
+2004).
 
+- Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
+  job fair. *Operations Research, 38*(6), 951–960.
+  https://doi.org/10.1287/opre.38.6.951
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012
@@ -1347,6 +1358,9 @@ knapsack of each recruiter's hours (Kellerer et al., 2004).
   417–433. https://doi.org/10.1287/trsc.2019.0914
 - Ehrgott, M. (2005). *Multicriteria optimization* (2nd ed.). Springer.
   https://doi.org/10.1007/3-540-27659-9
+- Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
+  graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
+  https://doi.org/10.1137/0211009
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015

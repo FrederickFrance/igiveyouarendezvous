@@ -241,7 +241,11 @@ func TestASharePastOneOrBelowNoughtIsRefused(t *testing.T) {
 		{"exact above one", SearchOptions{Exact: 2}, errExact},
 		{"exact below nought", SearchOptions{Exact: -1}, errExact},
 		{"exact not a number", SearchOptions{Exact: math.NaN()}, errExact},
+		{"kempe above one", SearchOptions{Kempe: 1.01}, errKempe},
+		{"kempe below nought", SearchOptions{Kempe: -0.5}, errKempe},
+		{"kempe not a number", SearchOptions{Kempe: math.NaN()}, errKempe},
 		{"both at the ends", SearchOptions{Retime: share(0), Exact: 1}, nil},
+		{"kempe at the ends", SearchOptions{Kempe: 1}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

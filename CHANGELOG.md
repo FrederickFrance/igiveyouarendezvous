@@ -7,6 +7,28 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.40.0] - 2026-12-09 "Yukio & Sutekichi" ♊
+
+### Added
+
+- **`-kempe`, and `SearchOptions.Kempe` in the library**, experimental: the
+  share of the moves that exchange two times of the schedule along a chain
+  of interviews. One interview moves from its time to the other; whoever
+  it meets has their interview there moved to its time; whoever that one
+  meets moves in turn, and so on, until the interviews of the same length
+  at the two times that share somebody, recruiter or candidate, have all
+  changed sides. Somebody busy at both times stays busy at both: only the
+  ends of the chain change time, which carries a wait from one end to the
+  other, or closes two at once, where moving any one interview opens a
+  wait for each one it closes. The move draws an interview, tries every
+  other time of its day and keeps the best schedule; every rule is checked
+  as for any move, and an exchange where one interview cannot come back
+  changes nothing. Fixed interviews stay where they are. Nought, the
+  default, never tries it, and the same seed gives the same schedule as
+  0.39.0. The chain is an alternating path of an edge colouring (Gabow &
+  Kariv, 1982), as in the scheduling of a job fair (Bartholdi & McCroan,
+  1990); README, "References".
+
 ## [0.39.0] - 2026-12-09 "Hannibal Smith" 🚐
 
 ### Added

@@ -881,6 +881,28 @@ func TestCutFrom(t *testing.T) {
 	require.ErrorContains(t, err, "for a cut")
 }
 
+// TestKempe passes the share of Kempe exchanges to the search, nought when
+// it is left out, and lets the search refuse one that is no share.
+func TestKempe(t *testing.T) {
+	t.Parallel()
+
+	var errs bytes.Buffer
+
+	opts, err := parseFlags(nil, &errs)
+	require.NoError(t, err)
+	require.Zero(t, searchOptions(opts, nil, &errs).Kempe)
+
+	opts, err = parseFlags([]string{"-kempe", "0.3"}, &errs)
+	require.NoError(t, err)
+	require.InDelta(t, 0.3, searchOptions(opts, nil, &errs).Kempe, 1e-12)
+
+	simple := filepath.Join("..", "..", "example", "simple.yaml")
+	require.NoError(t, run(t.Context(), []string{"-iterations", "200", "-workers", "1", "-kempe", "0.5", simple}, nil, &bytes.Buffer{}, &bytes.Buffer{}))
+
+	err = run(t.Context(), []string{"-iterations", "50", "-kempe", "1.5", simple}, nil, &bytes.Buffer{}, &bytes.Buffer{})
+	require.ErrorContains(t, err, "exchange two times along a chain")
+}
+
 // A hiring team receives the candidates two at a time: Jules, who has room
 // for two, and Kenza when she comes in; everybody is planned, and the
 // members who could not come are said apart.
