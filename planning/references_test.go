@@ -17,8 +17,13 @@ var (
 	markdownMore = regexp.MustCompile(`^ {2}(.*)$`)
 )
 
+// cited is the shape of a reference: authors, the year in brackets, and a
+// DOI or, for proceedings that have none, the publisher.
+var cited = regexp.MustCompile(`^\p{Lu}[^,]+, \p{Lu}\..*\((19|20)\d\d\)\. .*(https://doi\.org/|AAAI Press\.$)`)
+
 // references gathers the entries of the reference lists of a text: the
-// items holding a DOI, each joined into one line, emphasis dropped.
+// items shaped as references (see cited), each joined into one line,
+// emphasis dropped.
 func references(text string, item, more *regexp.Regexp) []string {
 	var (
 		entries []string
@@ -26,7 +31,7 @@ func references(text string, item, more *regexp.Regexp) []string {
 	)
 
 	flush := func() {
-		if joined := strings.Join(entry, " "); strings.Contains(joined, "https://doi.org/") {
+		if joined := strings.Join(entry, " "); cited.MatchString(strings.ReplaceAll(joined, "*", "")) {
 			entries = append(entries, strings.ReplaceAll(joined, "*", ""))
 		}
 
@@ -60,7 +65,7 @@ func TestEveryReferenceIsTheOneOfThePackageDocumentation(t *testing.T) {
 	require.NoError(t, err)
 
 	canonical := references(string(doc), listItem, listMore)
-	require.Len(t, canonical, 13, "the references of the package documentation")
+	require.Len(t, canonical, 14, "the references of the package documentation")
 
 	files, err := filepath.Glob("*.go")
 	require.NoError(t, err)

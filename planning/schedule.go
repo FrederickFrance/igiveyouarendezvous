@@ -85,16 +85,19 @@ func (s *Schedule) Proven() bool {
 // that is over — for the alternatives of a choice made (see
 // Request.Choice), and for the members who missed a meeting with their
 // team that took place (see Request.Team): it is over too, and a member
-// asked again on their own would be no team.
+// asked again on their own would be no team. A meeting of an organisation
+// (see Request.Shared) remains whole, every delegate's copy of it, when no
+// delegate held it, and not at all when one did.
 func (s *Schedule) Remaining(p *Problem) *Problem {
 	next := &Problem{
-		Recruiters:  slices.Clone(p.Recruiters),
-		Candidates:  slices.Clone(p.Candidates),
-		JointGroups: p.JointGroups,
-		Panels:      p.Panels,
-		Teams:       p.Teams,
-		Travel:      p.Travel,
-		Precedences: p.Precedences,
+		Recruiters:    slices.Clone(p.Recruiters),
+		Candidates:    slices.Clone(p.Candidates),
+		JointGroups:   p.JointGroups,
+		Panels:        p.Panels,
+		Teams:         p.Teams,
+		Organisations: p.Organisations,
+		Travel:        p.Travel,
+		Precedences:   p.Precedences,
 	}
 
 	held := make([]bool, len(p.Requests))
@@ -120,9 +123,19 @@ func (s *Schedule) Remaining(p *Problem) *Problem {
 		}
 	}
 
+	holders := p.sharedHolders(held)
+
 	for _, r := range s.Unscheduled {
 		req := p.Requests[r]
 		if req.Team > 0 && met[meeting{req.Candidate, req.Meeting}] {
+			continue
+		}
+
+		if req.Shared > 0 {
+			if len(holders[req.Shared]) == 0 && !chosen[unit[r]] {
+				next.Requests = append(next.Requests, req)
+			}
+
 			continue
 		}
 
@@ -183,6 +196,10 @@ func Check(p *Problem, opts Options, s *Schedule) error {
 
 	if !slices.Equal(unscheduled, s.Unscheduled) {
 		return errors.New("the list of unscheduled requests is wrong")
+	}
+
+	if err := checkShared(p, heldOnce(held)); err != nil {
+		return err
 	}
 
 	if err := checkOverlaps(p, s); err != nil {
@@ -1319,15 +1336,7 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 	case MinPanelSpread:
 		return panelSpread(p, s)
 	case MaxCompleteCandidates, MaxPriorities, MaxUrgency:
-		n := 0
-
-		for c, complete := range completeCandidates(p, held) {
-			if complete && cr.counts(p, c) {
-				n++
-			}
-		}
-
-		return n
+		return completeCount(p, cr, held)
 	case MaxMeetings:
 		return meetingsHeld(p, held)
 	case MaxFairShare:
@@ -1516,6 +1525,26 @@ func waitScore(p *Problem, s *Schedule, obj Objective) int {
 	}
 }
 
+// completeCount counts the candidates criterion cr counts complete with
+// held, the organisations included (see Problem.Organisations).
+func completeCount(p *Problem, cr criterion, held []bool) int {
+	n := 0
+
+	for c, complete := range completeCandidates(p, held) {
+		if complete && cr.counts(p, c) {
+			n++
+		}
+	}
+
+	for k, complete := range organisationsComplete(p, held) {
+		if complete && cr.countsOrganisation(p, k) {
+			n++
+		}
+	}
+
+	return n
+}
+
 // meetingsHeld counts the requests held, as MaxMeetings does: a team counts
 // one, whichever of its members came (see Request.Team).
 func meetingsHeld(p *Problem, held []bool) int {
@@ -1536,8 +1565,19 @@ func meetingsHeldBy(p *Problem, held []bool) []int {
 	teams := map[key]bool{}
 	out := make([]int, len(p.Candidates))
 
+	// A meeting of an organisation counts once, for the first delegate who
+	// holds it, however many do.
+	var holders map[int][]int
+	if len(p.Organisations) > 0 {
+		holders = p.sharedHolders(held)
+	}
+
 	for r, h := range held {
 		if !h {
+			continue
+		}
+
+		if k := p.Requests[r].Shared; k > 0 && len(holders[k]) > 0 && holders[k][0] != p.Requests[r].Candidate {
 			continue
 		}
 
@@ -1650,4 +1690,14 @@ func (p *Problem) PlaceOf(iv Interview) string {
 	}
 
 	return p.Candidates[iv.Candidate].Place
+}
+
+// heldOnce returns which requests the counts of Check hold, at least once.
+func heldOnce(held []int) []bool {
+	out := make([]bool, len(held))
+	for r, n := range held {
+		out[r] = n > 0
+	}
+
+	return out
 }

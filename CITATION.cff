@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: igiveyouarendezvous
+abstract: >-
+  You have everybody's availabilities; igiveyouarendezvous makes the
+  schedule: who meets whom, and when. A command and a Go library, by local
+  search, with a demo that runs in the browser.
+authors:
+  - family-names: Sauvage Rueangpanichpiban
+    given-names: Frédéric
+    orcid: "https://orcid.org/0009-0004-7891-6462"
+doi: 10.5281/zenodo.25089508
+repository-code: "https://github.com/FrederickFrance/igiveyouarendezvous"
+url: "https://frederickfrance.github.io/igiveyouarendezvous/"
+license:
+  - 0BSD
+  - WTFPL
+keywords:
+  - scheduling
+  - interview scheduling
+  - timetabling
+  - operations research
+  - local search
+  - Go

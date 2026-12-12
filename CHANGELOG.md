@@ -7,6 +7,41 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.46.0] - 2026-12-11 "Agent Smith" 🕶️
+
+### Added
+
+- **Organisations**: `organisations: {Acme: {members: [Alice, Bruno], meet:
+  [Rose, [Sam, Tom]], priority: 2}}`, `Problem.Organisations` and
+  `Request.Shared` in the library. An organisation sends several delegates,
+  any one of whom may hold each of its meetings, as a company at a trade fair
+  whose people share out the stands. Its `meet` is written as a candidate's
+  and copied to every delegate; each of its meetings is held once, by the
+  delegate the search chooses, and never by two. The organisation counts as
+  one candidate in `complete-candidates`, `priorities` and `urgency`,
+  complete when each of its meetings is held; its days left are those on
+  which one delegate or another can come. Its meetings count once in
+  `meetings`, and the output lists those left under its name. A delegate
+  keeps their own meetings, and may have none (written bare, `Alice:`).
+  `fair-share` does not share the meetings of an organisation out, and
+  refuses them. `Check` refuses a meeting of an organisation held by two
+  delegates; the problem left for later (`Schedule.Remaining`) keeps every
+  delegate's copy of a meeting nobody held, and none of one somebody did.
+  These are the complex preferences of trade events (Ernst, Singh &
+  Weiskircher, 2008), the 14th reference of the package documentation and
+  of both READMEs.
+- The bound of `meetings` counts a meeting of an organisation once, so that
+  the meetings can be proven optimal with organisations too.
+- How to cite the software: `.zenodo.json`, read by Zenodo when it archives
+  a release with its DOI, and `CITATION.cff`, behind GitHub's "Cite this
+  repository". Both name the author with an ORCID and no affiliation, and no
+  version, which the tag of each release gives; those who sent a few
+  changes are contributors on Zenodo. Zenodo takes one licence, 0BSD, and
+  its description gives the WTFPL, while `CITATION.cff` gives both. The DOI
+  of all the versions, 10.5281/zenodo.25089508, is in `CITATION.cff` and in
+  a badge of every README. A test keeps it all in agreement, since Zenodo
+  reads only `.zenodo.json` when both files are there.
+
 ## [0.45.0] - 2026-12-11 "Jiminy Cricket" 🦗
 
 ### Added

@@ -272,6 +272,15 @@ type Request struct {
 	// the same on all the requests of the meeting, and only for a team:
 	// for anybody else, Optional says it.
 	OptionalMeeting bool
+	// Shared, from 1, makes the request one of a meeting of the
+	// candidate's organisation (see Problem.Organisations): the requests of
+	// that number, one copy for each delegate who may hold it, are one
+	// meeting, held when a delegate holds their copy, and only one may.
+	// Zero, the request is the candidate's own. The copies a delegate has
+	// of a meeting of their organisation make one meeting of theirs, or
+	// one choice: they are their part of it, needed by the organisation
+	// and not by the delegate, who is complete without them.
+	Shared int
 }
 
 // Problem is what has to be planned.
@@ -298,11 +307,39 @@ type Problem struct {
 	// once (see Recruiter.Capacity) seats as many as its members present
 	// can all receive: the least of their capacities.
 	Teams [][]int
+	// Organisations lists groups of candidates, the delegates of an
+	// organisation, any one of whom may hold its meetings (see
+	// Request.Shared): a company at a trade fair, whose people share out
+	// the stands to visit. A candidate belongs to one organisation at most,
+	// and keeps their own meetings too. The organisation counts as one
+	// candidate for MaxCompleteCandidates, MaxPriorities and MaxUrgency,
+	// complete when each of its meetings is held. These are the complex
+	// preferences of trade events, where a customer's people meet any one of
+	// an exhibitor's (Ernst, Singh & Weiskircher, 2008).
+	//
+	// References:
+	//
+	//   - Ernst, A., Singh, G., & Weiskircher, R. (2008). Scheduling meetings
+	//     at trade events with complex preferences. In Proceedings of the
+	//     Eighteenth International Conference on Automated Planning and
+	//     Scheduling (ICAPS 2008) (pp. 76–82). AAAI Press.
+	Organisations []Organisation
 	// Travel gives the journeys between the places of the candidates.
 	Travel Travel
 	// Precedences order candidates against each other, which Request.Rank
 	// cannot do: a rank orders the interviews of one candidate.
 	Precedences []Precedence
+}
+
+// Organisation is a group of candidates, its delegates, who share the
+// meetings of the organisation (see Problem.Organisations).
+type Organisation struct {
+	Name    string
+	Members []int // indexes in Problem.Candidates
+	// Priority and DaysLeft are those of the organisation as a whole, as
+	// for a candidate (see Candidate).
+	Priority int
+	DaysLeft int
 }
 
 // Precedence requires one candidate to be over before another begins: every
@@ -732,6 +769,14 @@ func (p *Problem) check(o Options) error {
 
 	if err := p.checkTeams(); err != nil {
 		return err
+	}
+
+	if err := p.checkOrganisations(); err != nil {
+		return err
+	}
+
+	if len(p.Organisations) > 0 && slices.Contains(o.Objectives, MaxFairShare) {
+		return errors.New("planning: fair-share does not share the meetings of the organisations out: leave one or the other out")
 	}
 
 	if err := p.checkPrecedences(); err != nil {
@@ -1372,7 +1417,7 @@ func (p *Problem) spares() []bool {
 
 	for i := range p.Requests {
 		r := &p.Requests[i]
-		out[i] = r.Optional && !one[i] || r.OptionalMeeting
+		out[i] = r.Optional && !one[i] || r.OptionalMeeting || r.Shared > 0
 	}
 
 	return out

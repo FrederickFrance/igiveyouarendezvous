@@ -103,9 +103,12 @@ type File struct {
 	Panels          Panels     `yaml:"panels"`
 	// Teams are recruiters met as one, by naming the team in a
 	// candidate's meet, with the members the search brings along.
-	Teams        Named[Team] `yaml:"teams"`
-	MaxJointSize int         `yaml:"max-joint-size"`
-	Rooms        int         `yaml:"rooms"`
+	Teams Named[Team] `yaml:"teams"`
+	// Organisations are groups of candidates, their delegates, who share
+	// the meetings of the organisation: any one of them may hold each.
+	Organisations Named[Organisation] `yaml:"organisations"`
+	MaxJointSize  int                 `yaml:"max-joint-size"`
+	Rooms         int                 `yaml:"rooms"`
 	// Precedences order candidates against each other, as pairs of their
 	// names: [a, b] asks for a to be over before b begins.
 	Precedences [][]string       `yaml:"precedences"`
@@ -167,6 +170,11 @@ type Candidate struct {
 	// Required makes the candidate a constraint: the program refuses to
 	// return a schedule without them, and names them instead.
 	Required bool
+
+	// missing is the line of a candidate written without meet nor
+	// meetings: Parse refuses them, unless they are the delegate of an
+	// organisation, whose meetings they may hold and nothing else.
+	missing int
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
@@ -189,13 +197,17 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 		return err
 	}
 
-	if raw.Meet == nil && raw.Meetings != nil {
+	missing := 0
+
+	if raw.Meet == nil {
+		if raw.Meetings == nil {
+			missing = n.Line
+		}
+
 		raw.Meet = &Meets{}
 	}
 
 	switch {
-	case raw.Meet == nil:
-		return fmt.Errorf(`line %d: "meet" is missing: the recruiters to meet (or "meetings")`, n.Line)
 	case raw.Together && len(raw.Meetings) > 0:
 		return fmt.Errorf("line %d: together makes one meeting of meet: write it in meetings instead", n.Line)
 	case raw.Priority != nil && *raw.Priority < 1:
@@ -209,6 +221,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	*c = Candidate{
 		Meet: *raw.Meet, Meetings: raw.Meetings, Availability: raw.Availability, Duration: raw.Duration,
 		Together: raw.Together, Place: NormalizeName(raw.Place), Track: NormalizeName(raw.Track), Required: raw.Required,
+		missing: missing,
 	}
 	if raw.Priority != nil {
 		c.Priority = *raw.Priority
@@ -273,8 +286,9 @@ var problemKeys = shape{
 	"$schema": nil, "from": nil, "to": nil, "not-before": nil, "weekdays": nil, "closed": nil,
 	"day": nil, "breaks": nil, "duration": nil, "step": nil, "min-gap": nil, "max-gap": nil,
 	"recruiter-min-gap": nil, "joint-groups": nil, "panels": nil, "max-joint-size": nil, "objectives": nil,
-	"teams": {"*": {"members": nil, "required": nil}},
-	"rooms": nil, "break-spread": nil, "precedences": nil,
+	"teams":         {"*": {"members": nil, "required": nil}},
+	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
+	"rooms":         nil, "break-spread": nil, "precedences": nil,
 	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil, "capacity": nil}},
 	"candidates": {"*": {"meet": nil, "meetings": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
@@ -333,11 +347,25 @@ func decode(doc *yaml.Node) (*File, error) {
 		return nil, typeError(err)
 	}
 
-	// A candidate written without anything ("Alice:") is never decoded, so
-	// it is told here what one written "Alice: {}" is told when decoded.
+	// A candidate written without anything ("Alice:") is never decoded:
+	// they are told the same as one written "Alice: {}", unless both are
+	// the delegates of an organisation, whose meetings they hold.
+	delegates := map[string]bool{}
+
+	for _, o := range f.Organisations {
+		for _, m := range o.Value.Members {
+			delegates[NormalizeName(m)] = true
+		}
+	}
+
 	for _, c := range f.Candidates {
+		line := c.Value.missing
 		if c.Value.Meet == nil && c.Value.Meetings == nil {
-			return nil, fmt.Errorf(`%s: line %d: "meet" is missing: the recruiters to meet (or "meetings")`, c.Name, c.Line)
+			line = c.Line
+		}
+
+		if line > 0 && !delegates[c.Name] {
+			return nil, fmt.Errorf(`%s: line %d: "meet" is missing: the recruiters to meet (or "meetings")`, c.Name, line)
 		}
 	}
 
@@ -579,6 +607,10 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		}
 	}
 
+	if err := f.organisations(p, candidates, recruiters, juries, teams, first); err != nil {
+		return nil, o, err
+	}
+
 	if p.JointGroups, err = groups("joint-groups", f.JointGroups, recruiters); err != nil {
 		return nil, o, err
 	}
@@ -685,21 +717,42 @@ func (f *File) WithoutAvailability() []string {
 func meets(p *planning.Problem, c int, e Entry[Candidate], recruiters map[string]int, juries map[string]jury,
 	teams map[string]crew,
 ) ([]planning.Request, int, error) {
+	requests, number, _, err := meetsOf(p, c, "candidate "+e.Name, e.Line, e.Value.Meet, recruiters, juries, teams)
+
+	return requests, number, err
+}
+
+// meetsOf is meets for the list meet of who, written at line, on behalf of
+// candidate c: a candidate, or an organisation whose meetings are copied to
+// each of its delegates. It also returns, for each request it adds, the
+// entry of meet it comes from.
+func meetsOf(p *planning.Problem, c int, who string, line int, meet Meets, recruiters map[string]int, juries map[string]jury,
+	teams map[string]crew,
+) ([]planning.Request, int, []int, error) {
 	requests := p.Requests
 	met := map[int]bool{}
 	choices := map[string]int{} // the number of each choice, from 1
 	number := 0
 
-	for _, m := range e.Value.Meet {
+	var entry []int
+
+	from := func(j int) {
+		for len(entry) < len(requests)-len(p.Requests) {
+			entry = append(entry, j)
+		}
+	}
+
+	for j, m := range meet {
 		if k, ok := teams[NormalizeName(m.Recruiter)]; ok {
 			number++
 
 			reqs, err := k.requests(c, number, m)
 			if err != nil {
-				return nil, 0, fmt.Errorf("line %d: candidate %s: %w", e.Line, e.Name, err)
+				return nil, 0, nil, fmt.Errorf("line %d: %s: %w", line, who, err)
 			}
 
 			requests = append(requests, reqs...)
+			from(j)
 
 			continue
 		}
@@ -707,10 +760,11 @@ func meets(p *planning.Problem, c int, e Entry[Candidate], recruiters map[string
 		if jury, ok := juries[NormalizeName(m.Recruiter)]; ok {
 			req, err := jury.request(c, m, choices)
 			if err != nil {
-				return nil, 0, fmt.Errorf("line %d: candidate %s: %w", e.Line, e.Name, err)
+				return nil, 0, nil, fmt.Errorf("line %d: %s: %w", line, who, err)
 			}
 
 			requests = append(requests, req)
+			from(j)
 
 			continue
 		}
@@ -719,9 +773,9 @@ func meets(p *planning.Problem, c int, e Entry[Candidate], recruiters map[string
 
 		switch {
 		case !ok:
-			return nil, 0, fmt.Errorf("line %d: candidate %s: %q is not a recruiter of the file", e.Line, e.Name, m.Recruiter)
+			return nil, 0, nil, fmt.Errorf("line %d: %s: %q is not a recruiter of the file", line, who, m.Recruiter)
 		case met[h]:
-			return nil, 0, fmt.Errorf("line %d: candidate %s: %s is given twice", e.Line, e.Name, p.Recruiters[h].Name)
+			return nil, 0, nil, fmt.Errorf("line %d: %s: %s is given twice", line, who, p.Recruiters[h].Name)
 		}
 
 		met[h] = true
@@ -731,9 +785,10 @@ func meets(p *planning.Problem, c int, e Entry[Candidate], recruiters map[string
 
 		req.Choice = choiceNumber(choices, m.Choice)
 		requests = append(requests, req)
+		from(j)
 	}
 
-	return requests, number, nil
+	return requests, number, entry, nil
 }
 
 // meetings adds the meetings of candidate c (entry e) to requests, numbered
@@ -800,12 +855,18 @@ func groups(key string, names [][]string, recruiters map[string]int) ([][]int, e
 // availability by date. It does not check that they are free at the same
 // time.
 func (f *File) daysLeft(c Candidate, date string) int {
-	// Each group is somebody to have: the candidate, a recruiter, or the
-	// recruiters of one choice, any of whom will do.
-	groups := [][]Availability{{c.Availability}}
+	return f.daysLeftOf([]Availability{c.Availability}, c.Meet, date)
+}
+
+// daysLeftOf is daysLeft for whoever of people, any one of whom will do (the
+// delegates of an organisation), meeting the recruiters of meet.
+func (f *File) daysLeftOf(people []Availability, meet Meets, date string) int {
+	// Each group is somebody to have: the candidate (one of the people), a
+	// recruiter, or the recruiters of one choice, any of whom will do.
+	groups := [][]Availability{slices.Clone(people)}
 	choice := map[string]int{} // the group of each choice
 
-	for _, m := range c.Meet {
+	for _, m := range meet {
 		i := slices.IndexFunc(f.Recruiters, func(e Entry[Recruiter]) bool { return e.Name == NormalizeName(m.Recruiter) })
 		if i < 0 {
 			continue

@@ -147,7 +147,10 @@
 // a knapsack of each recruiter's hours (Kellerer et al., 2004). Two
 // objectives come from it too: the lexicographic minimax of equitable
 // allocation (MaxFairShare; Luss, 1999), and the minimal perturbation
-// problem of timetabling (MinChanges; Müller et al., 2005).
+// problem of timetabling (MinChanges; Müller et al., 2005). The
+// organisations, any one of whose delegates may hold each of their
+// meetings, are the complex preferences of trade events (Ernst et al.,
+// 2008).
 //
 //   - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling
 //     interviews for a job fair. Operations Research, 38(6), 951–960.
@@ -160,6 +163,10 @@
 //     Science, 54(2), 417–433. https://doi.org/10.1287/trsc.2019.0914
 //   - Ehrgott, M. (2005). Multicriteria optimization (2nd ed.). Springer.
 //     https://doi.org/10.1007/3-540-27659-9
+//   - Ernst, A., Singh, G., & Weiskircher, R. (2008). Scheduling meetings
+//     at trade events with complex preferences. In Proceedings of the
+//     Eighteenth International Conference on Automated Planning and
+//     Scheduling (ICAPS 2008) (pp. 76–82). AAAI Press.
 //   - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring
 //     bipartite graphs and multigraphs. SIAM Journal on Computing, 11(1),
 //     117–129. https://doi.org/10.1137/0211009

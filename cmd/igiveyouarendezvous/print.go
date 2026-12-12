@@ -233,6 +233,7 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		switch req := p.Requests[r]; {
 		case len(rest) > 0 && reflect.DeepEqual(rest[0], req):
 			later, rest = append(later, req), rest[1:]
+		case req.Shared > 0: // a meeting of an organisation another delegate held: nobody is missing
 		case req.Choice > 0 && made[choiceOfRequest(p, r)]:
 		case req.Team > 0 && req.OptionalMeeting && !made[choiceOfRequest(p, r)]:
 			teams = append(teams, req)
@@ -288,6 +289,17 @@ func meetingsAsked(p *planning.Problem) int {
 type choiceOf struct{ candidate, meeting, choice, request int }
 
 func choiceOfRequest(p *planning.Problem, r int) choiceOf {
+	// A meeting of an organisation is one, whichever delegate holds it: the
+	// copies of each delegate stand for the same (see planning.Request.Shared).
+	if req := p.Requests[r]; req.Shared > 0 {
+		k := choiceOf{-1 - req.Shared, req.Meeting, req.Choice, -2 - req.Recruiter}
+		if req.Choice > 0 || req.Team > 0 {
+			k.request = -1
+		}
+
+		return k
+	}
+
 	if req := p.Requests[r]; req.Choice > 0 {
 		return choiceOf{req.Candidate, req.Meeting, req.Choice, -1}
 	} else if req.Team > 0 {
@@ -310,18 +322,35 @@ func byCandidate(p *planning.Problem, requests []planning.Request) string {
 
 	var order []int
 
+	// The meetings of an organisation are listed once, under its name, as
+	// the first delegate whose copies come has them (see
+	// planning.Request.Shared): below zero, who is an organisation.
+	org := organisations(p)
+	listed := map[int]int{} // the delegate whose copies of each shared meeting are listed
+
 	for i := range requests {
 		req := &requests[i]
-		if _, ok := groups[req.Candidate]; !ok {
-			order = append(order, req.Candidate)
+		who := req.Candidate
+
+		if req.Shared > 0 {
+			if d, ok := listed[req.Shared]; ok && d != req.Candidate {
+				continue
+			}
+
+			listed[req.Shared] = req.Candidate
+			who = -1 - org[req.Candidate]
+		}
+
+		if _, ok := groups[who]; !ok {
+			order = append(order, who)
 		}
 
 		name := requestName(p, *req)
 
 		key := req.Choice*1000 + req.Meeting // a choice of a meeting is not one outside it
 
-		if k := slices.IndexFunc(groups[req.Candidate], func(g group) bool { return req.Choice > 0 && g.choice == key }); k >= 0 {
-			groups[req.Candidate][k].names = append(groups[req.Candidate][k].names, name)
+		if k := slices.IndexFunc(groups[who], func(g group) bool { return req.Choice > 0 && g.choice == key }); k >= 0 {
+			groups[who][k].names = append(groups[who][k].names, name)
 
 			continue
 		}
@@ -331,7 +360,7 @@ func byCandidate(p *planning.Problem, requests []planning.Request) string {
 			g.choice = key
 		}
 
-		groups[req.Candidate] = append(groups[req.Candidate], g)
+		groups[who] = append(groups[who], g)
 	}
 
 	parts := make([]string, len(order))
@@ -347,7 +376,14 @@ func byCandidate(p *planning.Problem, requests []planning.Request) string {
 			}
 		}
 
-		parts[i] = fmt.Sprintf("%s (%s)", p.Candidates[c].Name, strings.Join(names, ", "))
+		var name string
+		if c < 0 {
+			name = p.Organisations[-1-c].Name
+		} else {
+			name = p.Candidates[c].Name
+		}
+
+		parts[i] = fmt.Sprintf("%s (%s)", name, strings.Join(names, ", "))
 	}
 
 	return strings.Join(parts, ", ")
@@ -484,26 +520,7 @@ func label(sc planning.Score) string {
 func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning.Score) string {
 	switch sc.Objective {
 	case planning.MaxCompleteCandidates, planning.MaxPriorities, planning.MaxUrgency:
-		// Out of how many: those who need something. A candidate whose
-		// every meeting is optional is a bonus, counted among the meetings
-		// and never among the candidates served.
-		asked := map[int]bool{}
-
-		for i := range p.Requests {
-			// A team is needed, even when any one of its members will do,
-			// unless the meeting with it is optional as a whole.
-			if req := &p.Requests[i]; (!req.Optional || req.Team > 0) && !req.OptionalMeeting && counted(p.Candidates[req.Candidate], sc) {
-				asked[req.Candidate] = true
-			}
-		}
-
-		// The bound says how much room is left above a value that is not
-		// proven: "147/200, at most 154" tells what "not proven" cannot.
-		if !sc.Proven && sc.Bound > sc.Value && sc.Bound < len(asked) {
-			return fmt.Sprintf("%d/%d, at most %d", sc.Value, len(asked), sc.Bound)
-		}
-
-		return fmt.Sprintf("%d/%d", sc.Value, len(asked))
+		return completeText(p, sc)
 	case planning.MaxMeetings:
 		return fmt.Sprintf("%d/%d", sc.Value, meetingsAsked(p))
 	case planning.MaxTeamMembers: // of the members of the teams asked for
@@ -594,6 +611,71 @@ func agendasText(sc planning.Score) string {
 	}
 
 	return people(sc.Value) + " to tell"
+}
+
+// completeText writes the score of the complete candidates: how many, out
+// of how many.
+func completeText(p *planning.Problem, sc planning.Score) string {
+	// Out of how many: those who need something. A candidate whose
+	// every meeting is optional is a bonus, counted among the meetings
+	// and never among the candidates served.
+	asked := map[int]bool{}
+	of := organisations(p)
+
+	for i := range p.Requests {
+		// A team is needed, even when any one of its members will do,
+		// unless the meeting with it is optional as a whole. A meeting
+		// of an organisation is the organisation's, below zero, which
+		// counts as one candidate, and not its delegates'.
+		req := &p.Requests[i]
+		if req.Optional && req.Team == 0 || req.OptionalMeeting {
+			continue
+		}
+
+		switch org := of[req.Candidate]; {
+		case req.Shared > 0 && countedOrganisation(p.Organisations[org], sc):
+			asked[-1-org] = true
+		case req.Shared == 0 && counted(p.Candidates[req.Candidate], sc):
+			asked[req.Candidate] = true
+		}
+	}
+
+	// The bound says how much room is left above a value that is not
+	// proven: "147/200, at most 154" tells what "not proven" cannot.
+	if !sc.Proven && sc.Bound > sc.Value && sc.Bound < len(asked) {
+		return fmt.Sprintf("%d/%d, at most %d", sc.Value, len(asked), sc.Bound)
+	}
+
+	return fmt.Sprintf("%d/%d", sc.Value, len(asked))
+}
+
+// organisations returns the organisation of each candidate, -1 for none.
+func organisations(p *planning.Problem) []int {
+	out := make([]int, len(p.Candidates))
+	for c := range out {
+		out[c] = -1
+	}
+
+	for k, org := range p.Organisations {
+		for _, c := range org.Members {
+			out[c] = k
+		}
+	}
+
+	return out
+}
+
+// countedOrganisation tells whether score sc counts organisation org, when
+// complete, as counted does a candidate.
+func countedOrganisation(org planning.Organisation, sc planning.Score) bool {
+	switch sc.Objective {
+	case planning.MaxPriorities:
+		return max(1, org.Priority) == sc.Priority
+	case planning.MaxUrgency:
+		return org.DaysLeft == sc.DaysLeft
+	default:
+		return true
+	}
 }
 
 // counted tells whether score sc counts candidate c, when complete.

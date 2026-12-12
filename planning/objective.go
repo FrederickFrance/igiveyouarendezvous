@@ -425,10 +425,11 @@ func criteria(p *Problem, objectives []Objective) []criterion {
 
 			continue
 		case MaxPriorities:
-			levels = p.levels(p.priority)
+			levels = p.levels(p.priority, func(k int) int { return max(1, p.Organisations[k].Priority) })
 			slices.Reverse(levels)
 		case MaxUrgency:
-			levels = slices.DeleteFunc(p.levels(func(c int) int { return p.Candidates[c].DaysLeft }), func(d int) bool { return d == 0 })
+			levels = slices.DeleteFunc(p.levels(func(c int) int { return p.Candidates[c].DaysLeft },
+				func(k int) int { return p.Organisations[k].DaysLeft }), func(d int) bool { return d == 0 })
 		default:
 			out = append(out, criterion{obj: obj})
 
@@ -443,14 +444,23 @@ func criteria(p *Problem, objectives []Objective) []criterion {
 	return out
 }
 
-// levels returns the values of level for the candidates who have requests,
-// sorted.
-func (p *Problem) levels(level func(c int) int) []int {
+// levels returns the values of level for the candidates who have requests
+// of their own, and of organisation for the organisations that have
+// meetings, sorted.
+func (p *Problem) levels(level, organisation func(k int) int) []int {
 	var out []int
+
+	of := p.organisationOf()
 
 	for i := range p.Requests {
 		r := &p.Requests[i]
-		if l := level(r.Candidate); !slices.Contains(out, l) {
+
+		l := level(r.Candidate)
+		if r.Shared > 0 && r.Candidate >= 0 && r.Candidate < len(of) && of[r.Candidate] >= 0 {
+			l = organisation(of[r.Candidate])
+		}
+
+		if !slices.Contains(out, l) {
 			out = append(out, l)
 		}
 	}
