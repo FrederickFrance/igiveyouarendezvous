@@ -207,12 +207,11 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		return err
 	}
 
-	// The schedule of -start is also the one changes keeps the interviews
-	// of, as it was written, before the cleaning took out what no longer fits.
+	// The schedule of -start is also the one changes and changed-agendas
+	// compare with, as it was written, before the cleaning took out what no
+	// longer fits.
 	opts.Previous = previous
-	if previous == nil && slices.Contains(opts.Objectives, planning.MinChanges) {
-		fmt.Fprintln(stderr, "note: changes keeps the interviews of the -start schedule where they were, and none is given: it counts nothing")
-	}
+	replanningNotes(stderr, opts.Objectives, previous != nil)
 
 	limited, cancel := context.WithTimeout(ctx, o.timeout)
 	defer cancel()
@@ -374,6 +373,31 @@ type rejected struct {
 	Candidate int
 	Name      string
 	Reason    string
+}
+
+// replanningNotes tells, on w, what the objectives that compare with the
+// -start schedule do when there is none, withStart false, and when
+// changed-agendas, which counts the interviews added, comes before an
+// objective that adds some.
+func replanningNotes(w io.Writer, objectives []planning.Objective, withStart bool) {
+	if !withStart && slices.Contains(objectives, planning.MinChanges) {
+		fmt.Fprintln(w, "note: changes keeps the interviews of the -start schedule where they were, and none is given: it counts nothing")
+	}
+
+	k := slices.Index(objectives, planning.MinChangedAgendas)
+	if k < 0 {
+		return
+	}
+
+	if !withStart {
+		fmt.Fprintln(w, "note: changed-agendas counts the people whose agenda differs from the -start schedule, and none is given: it counts nothing")
+
+		return
+	}
+
+	if i := slices.IndexFunc(objectives[k+1:], planning.Objective.Maximised); i >= 0 {
+		fmt.Fprintf(w, "note: changed-agendas counts the interviews added too: before %s, it holds as few as it can; list it after\n", objectives[k+1+i])
+	}
 }
 
 // loadStart reads the plan file of -start and cleans it against the problem;

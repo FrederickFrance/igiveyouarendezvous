@@ -559,6 +559,8 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 		}
 	case planning.MinChanges: // the interviews of -start moved or cancelled
 		return changesText(sc)
+	case planning.MinChangedAgendas: // the people whose agenda differs from -start
+		return agendasText(sc)
 	default: // MinInterviews: a count
 	}
 
@@ -574,6 +576,24 @@ func changesText(sc planning.Score) string {
 	}
 
 	return fmt.Sprintf("%d moved or cancelled", sc.Value)
+}
+
+// agendasText writes the score of the changed agendas: how many people to
+// tell, and how few at least when that is known and not reached.
+func agendasText(sc planning.Score) string {
+	people := func(n int) string {
+		if n == 1 {
+			return "1 person"
+		}
+
+		return strconv.Itoa(n) + " people"
+	}
+
+	if !sc.Proven && sc.Bound > 0 && sc.Bound < sc.Value {
+		return fmt.Sprintf("%s to tell, at least %d", people(sc.Value), sc.Bound)
+	}
+
+	return people(sc.Value) + " to tell"
 }
 
 // counted tells whether score sc counts candidate c, when complete.

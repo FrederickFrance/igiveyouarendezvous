@@ -427,9 +427,10 @@ type Options struct {
 	// Objectives are optimised in this order (lexicographically); nil means
 	// DefaultObjectives.
 	Objectives []Objective
-	// Previous is the schedule MinChanges compares with, usually the one
-	// the search starts from (SearchOptions.Start): its interviews are those
-	// the objective keeps where they were. Nil leaves MinChanges counting
+	// Previous is the schedule MinChanges and MinChangedAgendas compare
+	// with, usually the one the search starts from (SearchOptions.Start):
+	// its interviews are those the first keeps where they were, and its
+	// agendas those the second keeps as they were. Nil leaves both counting
 	// nothing, and changes nothing else.
 	Previous *Schedule
 }

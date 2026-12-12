@@ -929,6 +929,7 @@ choix d'un candidat ont des lieux.
 | `day-end` | finit chaque journée le plus tôt possible : réduit la fin du dernier entretien du jour, additionnée sur les jours avec entretiens |
 | `span` | termine le plus tôt possible : minimise le temps entre le début du premier entretien et la fin du dernier, sur toute la période, nuits comprises |
 | `changes` | garde à leur place les entretiens du planning de `-start` : minimise ceux que le nouveau planning déplace ou annule (voir *Bouger le moins possible*) |
+| `changed-agendas` | minimise les personnes dont l'agenda n'est plus celui du planning de `-start` : un entretien déplacé, annulé ou ajouté (voir *Bouger le moins possible*) |
 
 L'optimisation est **lexicographique** : un planning est meilleur qu'un autre
 s'il fait mieux sur le premier objectif, ou aussi bien sur le premier et
@@ -1201,6 +1202,19 @@ quelques entretiens. La sortie dit combien ont bougé, et au moins combien :
 `changes   13 moved or cancelled, at least 2`. Sans `-start`, il ne compte
 rien, et la commande le dit. Un candidat convoqué reste mieux fixé : ses
 rendez-vous ne bougent pas du tout.
+
+`changed-agendas` compte plutôt les personnes : les candidats et les
+recruteurs dont l'agenda n'est plus ce qu'il était, un entretien déplacé,
+annulé ou ajouté, chacun une fois quel que soit le nombre de ses entretiens
+qui changent — les personnes à prévenir. Comme les entretiens ajoutés
+comptent aussi, ceux d'un nouveau venu et de chaque recruteur qu'il voit, il
+se place après `meetings` : avant, le meilleur planning n'ajoute rien, et la
+commande le signale. Après `changes`, il répartit les mêmes changements sur
+le moins de personnes possible ; avant, il prévient le moins de monde, quel
+que soit le nombre d'entretiens déplacés. Avec des objectifs avant lui, la
+recherche travaille d'abord sur ceux-là seuls, comme pour `changes`. La
+sortie dit combien : `changed-agendas   9 people to tell, at least 2`, pour
+les 13 entretiens déplacés plus haut.
 
 ## Comme bibliothèque
 

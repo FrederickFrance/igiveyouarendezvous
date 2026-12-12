@@ -54,6 +54,12 @@ func TestRunReplansMovingAsLittleAsPossible(t *testing.T) {
 	text := replan("1", "changes,meetings")
 	require.Contains(t, text, "1. changes 4 moved or cancelled, at least 2", "the four dropped by the change only")
 	require.Contains(t, text, "2. meetings 26/28")
+
+	// The people to tell, after the meetings: Hippolyte and his candidates
+	// of the morning at least, the others when their interviews move too.
+	text = replan("1", "meetings,changed-agendas")
+	require.Contains(t, text, "1. meetings 28/28 proven optimal")
+	require.Regexp(t, `2\. changed-agendas [0-9]+ people to tell, at least [0-9]+ not proven`, text)
 }
 
 // Without a schedule to start from, the changes count nothing, and the
@@ -71,6 +77,55 @@ func TestRunSaysTheChangesNeedAStart(t *testing.T) {
 	errs.Reset()
 	require.NoError(t, run(t.Context(), []string{"-iterations", "100", "-workers", "1", simple}, nil, &out, &errs))
 	require.NotContains(t, errs.String(), "changes")
+}
+
+// Without a schedule to start from, the changed agendas count nothing, and
+// the command says so before planning; with one, it says that listed before
+// an objective that adds interviews, they hold as few as they can.
+func TestRunSaysWhereTheChangedAgendasGo(t *testing.T) {
+	t.Parallel()
+
+	simple := filepath.Join("..", "..", "example", "simple.yaml")
+	plan := filepath.Join(t.TempDir(), "plan.yaml")
+	require.NoError(t, run(t.Context(), []string{"-iterations", "100", "-workers", "1", "-out", plan, simple}, nil, &bytes.Buffer{}, &bytes.Buffer{}))
+
+	note := func(args ...string) string {
+		var out, errs bytes.Buffer
+
+		require.NoError(t, run(t.Context(), append([]string{"-iterations", "100", "-workers", "1"}, append(args, simple)...), nil, &out, &errs))
+
+		return errs.String()
+	}
+
+	require.Contains(t, note("-objectives", "meetings,changed-agendas"),
+		"note: changed-agendas counts the people whose agenda differs from the -start schedule, and none is given: it counts nothing")
+	require.Contains(t, note("-start", plan, "-objectives", "changed-agendas,meetings"),
+		"note: changed-agendas counts the interviews added too: before meetings, it holds as few as it can; list it after")
+	require.NotContains(t, note("-start", plan, "-objectives", "meetings,changed-agendas,recruiter-span"), "changed-agendas")
+	require.NotContains(t, note("-start", plan, "-objectives", "complete-candidates,changes"), "note")
+}
+
+// The line of the changed agendas says how many people to tell, and how
+// few at least when that is known and not reached.
+func TestTheChangedAgendasAreWrittenOut(t *testing.T) {
+	t.Parallel()
+
+	p, s := &planning.Problem{}, &planning.Schedule{}
+
+	for _, tc := range []struct {
+		score planning.Score
+		want  string
+	}{
+		{planning.Score{Objective: planning.MinChangedAgendas, Value: 7, Bound: 3}, "7 people to tell, at least 3"},
+		{planning.Score{Objective: planning.MinChangedAgendas, Value: 3, Bound: 1}, "3 people to tell, at least 1"},
+		{planning.Score{Objective: planning.MinChangedAgendas, Value: 1, Bound: 1, Proven: true}, "1 person to tell"},
+		{planning.Score{Objective: planning.MinChangedAgendas, Value: 2, Bound: 2}, "2 people to tell"}, // at its bound, an objective before it not proven
+		{planning.Score{Objective: planning.MinChangedAgendas, Value: 0, Proven: true}, "0 people to tell"},
+	} {
+		require.Equal(t, tc.want, scoreText(p, s, period{}, tc.score))
+	}
+
+	require.Equal(t, "changed-agendas 7", progressText([]planning.Score{{Objective: planning.MinChangedAgendas, Value: 7}}))
 }
 
 // The line of the changes says how many moved or were cancelled, and how

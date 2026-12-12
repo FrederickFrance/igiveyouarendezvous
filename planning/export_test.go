@@ -1,5 +1,7 @@
 package planning
 
+import "time"
+
 // DeepSeeds is deepSeeds, for the tests of package planning_test.
 var DeepSeeds = deepSeeds
 
@@ -8,3 +10,10 @@ var UsualSeeds = usualSeeds
 
 // DeepMissed is deepMissed, for the tests of package planning_test.
 var DeepMissed = deepMissed
+
+// WithClock gives the search the clock now for the elapsed times it reports.
+func WithClock(so SearchOptions, now func() time.Time) SearchOptions {
+	so.now = now
+
+	return so
+}

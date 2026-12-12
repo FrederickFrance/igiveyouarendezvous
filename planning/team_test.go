@@ -450,3 +450,73 @@ func TestTwoTeamsOfTheSameMembersSitApart(t *testing.T) {
 	require.Len(t, s.Interviews, 3)
 	require.Len(t, sittingsOf(s), 2, "one sitting per team: %v", sittingsOf(s))
 }
+
+// A team is met in one interview, as any meeting: when every member is
+// optional, any one of them is enough, but two interviews with one member
+// each are the team met twice, and Check refuses them — as the search never
+// makes them. It once let them through, and the exhaustive comparisons took
+// such a schedule for a best the search could not reach.
+func TestCheckHoldsATeamInOneInterview(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Ana", Duration: 30 * time.Minute}, {Name: "Ben", Duration: 30 * time.Minute}},
+		Candidates: []planning.Candidate{{Name: "b"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Meeting: 1, Team: 1, Optional: true},
+			{Candidate: 0, Recruiter: 1, Meeting: 1, Team: 1, Optional: true},
+		},
+		Teams: [][]int{{0, 1}},
+	}
+	o := planning.Options{Day: []planning.Interval{{Start: clock(9, 0), End: clock(10, 30)}}}
+
+	at := func(h, r int, start time.Duration) planning.Interview {
+		return planning.Interview{Candidate: 0, Recruiters: []int{h}, Requests: []int{r}, Start: start, End: start + 30*time.Minute}
+	}
+
+	both := &planning.Schedule{Interviews: []planning.Interview{{Candidate: 0, Recruiters: []int{0, 1}, Requests: []int{0, 1}, Start: clock(9, 0), End: clock(9, 30)}}}
+	require.NoError(t, planning.Check(p, o, both))
+
+	one := &planning.Schedule{Interviews: []planning.Interview{at(0, 0, clock(9, 0))}, Unscheduled: []int{1}}
+	require.NoError(t, planning.Check(p, o, one), "one member is enough")
+
+	split := &planning.Schedule{Interviews: []planning.Interview{at(0, 0, clock(9, 0)), at(1, 1, clock(9, 30))}}
+	require.EqualError(t, planning.Check(p, o, split), "b has meeting 1 in two interviews: a meeting is held in one")
+}
+
+// A team met in two pieces, one member in each, in a schedule to start from
+// is not kept, even fixed: the search holds the meeting once.
+func TestATeamFixedInTwoPiecesIsPlannedAgain(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Ana", Duration: 30 * time.Minute}, {Name: "Ben", Duration: 30 * time.Minute}},
+		Candidates: []planning.Candidate{{Name: "b"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Meeting: 1, Team: 1, Optional: true},
+			{Candidate: 0, Recruiter: 1, Meeting: 1, Team: 1, Optional: true},
+		},
+		Teams: [][]int{{0, 1}},
+	}
+	o := planning.Options{
+		Day:        []planning.Interval{{Start: clock(9, 0), End: clock(10, 30)}},
+		Objectives: []planning.Objective{planning.MaxMeetings, planning.MaxTeamMembers},
+	}
+
+	for _, fixed := range []bool{false, true} {
+		at := func(h, r int, start time.Duration) planning.Interview {
+			return planning.Interview{Candidate: 0, Recruiters: []int{h}, Requests: []int{r}, Start: start, End: start + 30*time.Minute, Fixed: fixed}
+		}
+		split := &planning.Schedule{Interviews: []planning.Interview{at(0, 0, clock(9, 0)), at(1, 1, clock(9, 30))}}
+
+		cl, err := planning.Clean(p, o, split)
+		require.NoError(t, err)
+		require.Empty(t, cl.Schedule.Interviews, "fixed %v", fixed)
+
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200, Start: split})
+		require.NoError(t, err)
+		require.NoError(t, planning.Check(p, o, s))
+		require.Len(t, s.Interviews, 1, "fixed %v: the team in one interview", fixed)
+		require.Equal(t, []int{0, 1}, s.Interviews[0].Recruiters, "fixed %v", fixed)
+	}
+}

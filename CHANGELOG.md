@@ -7,6 +7,30 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.45.0] - 2026-12-11 "Jiminy Cricket" 🦗
+
+### Added
+
+- **The objective `changed-agendas`**, `MinChangedAgendas` in the library:
+  plan again with as few people to tell as possible. It counts the
+  candidates and the recruiters whose agenda differs from the schedule to
+  compare with (`Options.Previous`, the schedule of `-start` for the
+  command), each once: an interview moved, cancelled or added. As the
+  interviews added count too, it goes after `meetings`, and the command says
+  so when it comes before an objective that adds interviews; after
+  `changes`, it spreads the same changes over the fewest people. Like
+  `changes`, with objectives before it, `Search` first searches on those
+  alone. The output gives the number of people to tell and, when known, how
+  few at least.
+
+### Fixed
+
+- `Check`, and so `-check`, accepted a meeting held in two interviews, when
+  each held a part of it: a team whose members are all optional, met by one
+  member in one interview and by another in a second. A meeting is held in
+  one interview. A schedule to start from that held such a meeting in fixed
+  interviews was kept as it was, and the search returned it.
+
 ## [0.44.0] - 2026-12-11 "Gudetama" 🍳
 
 ### Added

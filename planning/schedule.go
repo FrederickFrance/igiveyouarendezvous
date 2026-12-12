@@ -165,6 +165,10 @@ func Check(p *Problem, opts Options, s *Schedule) error {
 		}
 	}
 
+	if err := checkMeetingsWhole(p, s); err != nil {
+		return err
+	}
+
 	var unscheduled []int
 
 	for r, n := range held {
@@ -437,6 +441,35 @@ func checkRooms(p *Problem, o Options, s *Schedule) error {
 		if open += e.delta; open > o.Rooms {
 			return fmt.Errorf("%d interviews at %s, with %s", open, Clock(e.at), plural(o.Rooms, "room"))
 		}
+	}
+
+	return nil
+}
+
+// checkMeetingsWhole checks that a meeting is held in one interview: its
+// requests are met at once (see Request.Meeting), so that two interviews
+// holding requests of the same meeting of a candidate, each with some of
+// its people, are one meeting held twice, even when no request is.
+func checkMeetingsWhole(p *Problem, s *Schedule) error {
+	type meeting struct{ candidate, meeting int }
+
+	seen := map[meeting]bool{}
+
+	for _, iv := range s.Interviews {
+		if len(iv.Requests) == 0 || iv.Requests[0] < 0 || iv.Requests[0] >= len(p.Requests) {
+			continue // told by checkInterview
+		}
+
+		m := meeting{iv.Candidate, p.Requests[iv.Requests[0]].Meeting}
+		if m.meeting == 0 {
+			continue
+		}
+
+		if seen[m] {
+			return fmt.Errorf("%s has meeting %d in two interviews: a meeting is held in one", p.Candidates[iv.Candidate].Name, m.meeting)
+		}
+
+		seen[m] = true
 	}
 
 	return nil
@@ -1343,6 +1376,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return candidateStayMinutes(p, o, s)
 	case MinChanges:
 		return changes(p, o.Previous, s)
+	case MinChangedAgendas:
+		return changedAgendas(p, o.Previous, s)
 	}
 
 	return 0

@@ -39,6 +39,62 @@ func changes(p *Problem, previous, s *Schedule) int {
 	return n
 }
 
+// changedAgendas counts the people of p, candidates and recruiters, whose
+// interviews in s are not those of previous (see MinChangedAgendas): one
+// moved, cancelled or added.
+func changedAgendas(p *Problem, previous, s *Schedule) int {
+	if previous == nil {
+		return 0
+	}
+
+	// For each person, the interviews before less those now: an agenda
+	// changes when anything is left over, one way or the other.
+	nC := len(p.Candidates)
+	diff := make([]map[string]int, nC+len(p.Recruiters))
+
+	tally := func(sched *Schedule, by int) {
+		for _, iv := range sched.Interviews {
+			if iv.Candidate < 0 || iv.Candidate >= nC {
+				continue
+			}
+
+			k := asBefore(iv)
+			people := []int{iv.Candidate}
+
+			for _, h := range iv.Recruiters {
+				if h >= 0 && h < len(p.Recruiters) {
+					people = append(people, nC+h)
+				}
+			}
+
+			for _, x := range people {
+				if diff[x] == nil {
+					diff[x] = map[string]int{}
+				}
+
+				diff[x][k] += by
+			}
+		}
+	}
+
+	tally(previous, 1)
+	tally(s, -1)
+
+	n := 0
+
+	for _, d := range diff {
+		for _, v := range d {
+			if v != 0 {
+				n++
+
+				break
+			}
+		}
+	}
+
+	return n
+}
+
 // asBefore is what MinChanges compares of an interview: its candidate, its
 // recruiters in any order, its start and its end.
 func asBefore(iv Interview) string {
@@ -70,7 +126,7 @@ func (in *instance) previousOf() [][]Interview {
 // all those of its candidate without anything of its own.
 func (s *searcher) indexChanges() {
 	before := s.in.previousOf()
-	if s.changesAt < 0 || before == nil {
+	if s.changesAt < 0 && s.agendasAt < 0 || before == nil {
 		return
 	}
 
@@ -110,7 +166,223 @@ func (s *searcher) indexChanges() {
 		s.keepable[c] = len(held[c])
 	}
 
-	s.total[s.changesAt] += s.previous
+	if s.changesAt >= 0 {
+		s.total[s.changesAt] += s.previous
+	}
+
+	if s.agendasAt >= 0 {
+		s.indexAgendas(before)
+	}
+}
+
+// indexAgendas sets the tables of MinChangedAgendas from the interviews of
+// Options.Previous of each candidate, before. Every candidate who had some
+// counts as changed in the total from the start, and their contribution
+// takes it back when their plan is what it was (see agendaValue): an empty
+// plan then counts them without anything of its own.
+func (s *searcher) indexAgendas(before [][]Interview) {
+	nR := len(s.in.p.Recruiters)
+	s.prevOf = make([]int, len(before))
+	s.prevBy, s.heldBy, s.keptBy = make([]int, nR), make([]int, nR), make([]int, nR)
+	s.fixedHeldBy, s.fixedKeptBy = make([]int, nR), make([]int, nR)
+
+	for c, ivs := range before {
+		s.prevOf[c] = len(ivs)
+
+		if len(ivs) > 0 {
+			s.total[s.agendasAt]++
+		}
+
+		for _, iv := range ivs {
+			for _, h := range iv.Recruiters {
+				if h >= 0 && h < nR {
+					s.prevBy[h]++
+				}
+			}
+		}
+	}
+}
+
+// agendaValue is what candidate c counts on MinChangedAgendas with the plan
+// of node n, as a change to the total (see indexAgendas): -1 when it holds
+// all their interviews of Options.Previous as they were and nothing else, 1
+// when it holds some for a candidate who had none, nought otherwise.
+func (s *searcher) agendaValue(c int, n node) int {
+	if s.prevOf == nil {
+		return 0
+	}
+
+	prev := s.prevOf[c]
+	changed := n.kept != prev || n.blocks != prev
+
+	switch {
+	case prev > 0 && !changed:
+		return -1
+	case prev == 0 && changed:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// agendaChanged tells whether a recruiter whose agenda had prev interviews
+// of Options.Previous, and now holds held, kept of them as they were, has a
+// changed agenda: anything moved, cancelled or added.
+func agendaChanged(prev, held, kept int) bool {
+	return held != prev || kept != prev
+}
+
+// agendaIncrease is how many recruiters' agendas an interview of h adds,
+// kept as it was or not, changes, from -1 to 1: it is the recruiter's last
+// one put back as it was, or the first change to their agenda. Placements
+// are counted one at a time, against the agendas without the candidate
+// placed: two of the plan with the same recruiter are guessed apart, and the
+// score counts them right.
+func (s *searcher) agendaIncrease(h int, kept bool) int {
+	prev, held, k := s.prevBy[h], s.heldBy[h]+s.fixedHeldBy[h], s.keptBy[h]+s.fixedKeptBy[h]
+	was := agendaChanged(prev, held, k)
+
+	if kept {
+		k++
+	}
+
+	now := agendaChanged(prev, held+1, k)
+
+	switch {
+	case now && !was:
+		return 1
+	case was && !now:
+		return -1
+	default:
+		return 0
+	}
+}
+
+// markAgendas adds to the agendas of the recruiters of option opt, or takes
+// off them when busy is false, its interview at pl.
+func (s *searcher) markAgendas(opt *option, pl placed, busy bool) {
+	d := 1
+	if !busy {
+		d = -1
+	}
+
+	kept := slices.Contains(s.kept[pl.option], pl.start)
+
+	for _, h := range opt.recruiters {
+		s.heldBy[h] += d
+
+		if kept {
+			s.keptBy[h] += d
+		}
+	}
+}
+
+// changedRecruiters counts the recruiters whose agenda has changed.
+func (s *searcher) changedRecruiters() int {
+	n := 0
+
+	for h, prev := range s.prevBy {
+		if agendaChanged(prev, s.heldBy[h]+s.fixedHeldBy[h], s.keptBy[h]+s.fixedKeptBy[h]) {
+			n++
+		}
+	}
+
+	return n
+}
+
+// fewestAgendas returns as few changed agendas as a schedule can have, or
+// fewer: the fixed candidates as they are, and the others who had
+// interviews of Options.Previous unless options hold them all.
+func (s *searcher) fewestAgendas() int {
+	n := s.fixedAgendas
+
+	for c, prev := range s.prevOf {
+		if prev > 0 && (s.pinned[c] || s.keepable[c] < prev) {
+			n++
+		}
+	}
+
+	return n
+}
+
+// fixedAgendasOf sets what the fixed interviews hold of the agendas, for
+// MinChangedAgendas: they are the same in every schedule.
+func (s *searcher) fixedAgendasOf(fixed []Interview) {
+	if s.prevOf == nil {
+		return
+	}
+
+	clear(s.fixedHeldBy)
+	clear(s.fixedKeptBy)
+
+	before := s.in.previousOf()
+	left := make([]map[string]int, len(before)) // what a fixed candidate had and no fixed interview holds yet
+	extra := make([]bool, len(before))          // a fixed interview that holds nothing they had
+
+	for _, iv := range fixed {
+		c := iv.Candidate
+		if c < 0 || c >= len(before) {
+			continue
+		}
+
+		if left[c] == nil {
+			left[c] = map[string]int{}
+			for _, was := range before[c] {
+				left[c][asBefore(was)]++
+			}
+		}
+
+		k := asBefore(iv)
+		kept := left[c][k] > 0
+
+		if kept {
+			left[c][k]--
+		} else {
+			extra[c] = true
+		}
+
+		for _, h := range iv.Recruiters {
+			if h < 0 || h >= len(s.fixedHeldBy) {
+				continue
+			}
+
+			s.fixedHeldBy[h]++
+
+			if kept {
+				s.fixedKeptBy[h]++
+			}
+		}
+	}
+
+	// A fixed candidate is counted from the start as changed when they had
+	// interviews (see indexAgendas), and never planned: what they count is
+	// set here, once for all.
+	adjust := 0
+
+	for c, pinned := range s.pinned {
+		if !pinned {
+			continue
+		}
+
+		changed := extra[c]
+		for _, v := range left[c] {
+			changed = changed || v > 0
+		}
+
+		if left[c] == nil {
+			changed = len(before[c]) > 0
+		}
+
+		switch {
+		case s.prevOf[c] > 0 && !changed:
+			adjust--
+		case s.prevOf[c] == 0 && changed:
+			adjust++
+		}
+	}
+
+	s.total[s.agendasAt] += adjust - s.fixedAgendas
+	s.fixedAgendas = adjust
 }
 
 // keepFixed takes off the total of MinChanges the interviews of
@@ -118,7 +390,9 @@ func (s *searcher) indexChanges() {
 // candidates are never planned, and what they keep is kept in every
 // schedule.
 func (s *searcher) keepFixed(fixed []Interview) {
-	if s.kept == nil {
+	s.fixedAgendasOf(fixed)
+
+	if s.kept == nil || s.changesAt < 0 {
 		return
 	}
 
@@ -155,8 +429,9 @@ func (s *searcher) fewestChanges() int {
 // better.
 const turnMoves = 500
 
-// beforeChanges searches on the objectives that come before MinChanges,
-// alone, when other objectives come before it and there is a schedule to
+// beforeChanges searches on the objectives that come before MinChanges or
+// MinChangedAgendas, whichever comes first, alone, when other objectives
+// come before it and there is a schedule to
 // compare with, and returns what the search on all of them starts from: the
 // best schedule found, the budget left, and the phase for its progress.
 //
@@ -171,7 +446,7 @@ const turnMoves = 500
 // further it wanders from where it started, the more the search on all the
 // objectives has to take back, with what is left of the budget.
 func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions, before phase) (SearchOptions, phase) {
-	k := slices.Index(o.Objectives, MinChanges)
+	k := slices.IndexFunc(o.Objectives, func(obj Objective) bool { return obj == MinChanges || obj == MinChangedAgendas })
 	if k <= 0 || o.Previous == nil || so.Iterations == 1 {
 		return so, before
 	}
