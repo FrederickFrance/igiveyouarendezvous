@@ -204,6 +204,9 @@ type SearchOptions struct {
 	//     string removals for vehicle routing problems. Transportation
 	//     Science, 54(2), 417–433. https://doi.org/10.1287/trsc.2019.0914
 	CutFrom *int
+
+	// now, when set, is the clock of the elapsed times reported (tests).
+	now func() time.Time
 }
 
 // Progress describes the best schedule found so far by Search.
@@ -242,13 +245,14 @@ type Progress struct {
 // fine grid, where a schedule of the coarse grid holds: five times as many
 // starts to try slow the search down.
 //
-// When MinChanges comes after other objectives and Options.Previous is
-// set, Search first searches on those other objectives alone, from where it
+// When MinChanges or MinChangedAgendas comes after other objectives and
+// Options.Previous is set, Search first searches on the objectives before
+// the first of the two alone, from where it
 // starts, by turns of a few hundred moves: it stops at the first turn that
 // finds nothing better, when they reach their bounds, or at half of its
 // time or of its moves. Then it goes on with all the objectives from the
-// best schedule found. Started from the schedule MinChanges compares with,
-// where every move costs a change, the search would seldom find what the
+// best schedule found. Started from the schedule both compare with, where
+// every move costs a change, the search would seldom find what the
 // objectives before it ask for, when that takes a few interviews moved.
 //
 // Whatever stops it, Search returns the best schedule found so far: to stop
@@ -407,7 +411,12 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		searchers[i].apply(prep)
 	}
 
-	start := time.Now()
+	clock := time.Now
+	if so.now != nil {
+		clock = so.now
+	}
+
+	start := clock()
 
 	var (
 		mu       sync.Mutex
@@ -459,7 +468,7 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		last = slices.Clone(sched.Scores)
 
 		so.Progress(Progress{
-			Elapsed:    before.elapsed + time.Since(start),
+			Elapsed:    before.elapsed + clock().Sub(start),
 			Iterations: iterations,
 			Scores:     slices.Clone(sched.Scores),
 			Schedule:   sched,
@@ -472,7 +481,7 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 
 	wg.Wait()
 
-	done := phase{elapsed: before.elapsed + time.Since(start), last: last}
+	done := phase{elapsed: before.elapsed + clock().Sub(start), last: last}
 	for _, s := range searchers {
 		done.moves = append(done.moves, s.moves)
 	}
@@ -775,7 +784,8 @@ type searcher struct {
 	fairFrom, fairTo int
 	// changesAt is the index of MinChanges in crit, or -1; kept[o] are the
 	// starts at which option o holds an interview of Options.Previous as
-	// it was, nil without them (see indexChanges); previous counts those
+	// it was, nil without them or without MinChanges and MinChangedAgendas
+	// (see indexChanges); previous counts those
 	// interviews, keepable[c] those of candidate c some option holds, and
 	// fixedKept those the fixed interviews hold (see keepFixed).
 	changesAt int
@@ -783,7 +793,20 @@ type searcher struct {
 	previous  int
 	keepable  []int
 	fixedKept int
-	total     []int // sum of the contributions
+	// agendasAt is the index of MinChangedAgendas in crit, or -1. Each
+	// candidate counts in their own contribution (see agendaValue), from
+	// prevOf, their interviews of Options.Previous; each recruiter is
+	// counted by score, from prevBy, the interviews of Options.Previous they
+	// are in, heldBy those they are in now and keptBy those of them held as
+	// they were, the fixed interviews counted apart in fixedHeldBy and
+	// fixedKeptBy. fixedAgendas is what the fixed candidates add to the
+	// total (see keepFixed). All nil without Options.Previous.
+	agendasAt                int
+	prevOf, prevBy           []int
+	heldBy, keptBy           []int
+	fixedHeldBy, fixedKeptBy []int
+	fixedAgendas             int
+	total                    []int // sum of the contributions
 	// lastHeld is, for each candidate, the interviews they held when their
 	// plan was last emptied, undone moves included: where eject puts them
 	// back first. Each is a buffer of its own, never a plan, so that writing
@@ -820,6 +843,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 		candEndAt:     indexOf(in.crit, MinCandidateDayEnds),
 		stayAt:        indexOf(in.crit, MinCandidateStays),
 		changesAt:     indexOf(in.crit, MinChanges),
+		agendasAt:     indexOf(in.crit, MinChangedAgendas),
 		returnsAt:     slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.returns }),
 		brokenAt:      slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.broken }),
 		invited:       make([][]int, nR),
@@ -1454,6 +1478,8 @@ func (s *searcher) bounds() []int {
 			b[i] = -s.mostMembers()
 		case MinChanges:
 			b[i] = s.fewestChanges()
+		case MinChangedAgendas:
+			b[i] = s.fewestAgendas()
 		default: // no obvious bound: zero is never beaten
 		}
 	}
@@ -3218,6 +3244,9 @@ type node struct {
 	lastEnds   int // ends of the candidate's days so far, as times of day in minutes
 	stays      int // the candidate's stays so far, from arrival to the last end, in minutes
 	kept       int // interviews of Options.Previous held as they were: what MinChanges takes off
+	// agendaDelta is the recruiters whose agenda the interviews placed
+	// change, less those they put back as it was (see agendaIncrease).
+	agendaDelta int
 }
 
 // indexJuries sets the tables of MinRecruiterPlaces and MinPanelSpread,
@@ -3528,6 +3557,15 @@ func (s *searcher) extend(n node, o, t int) node {
 
 	n.endDelta += s.endIncrease(n, t, opt.length)
 	n.wholeDelta += s.wholeIncrease(t, opt.length)
+
+	// Joining a sitting adds an interview to the recruiter's agenda all the
+	// same: each candidate of a sitting has one.
+	if s.prevBy != nil {
+		k := slices.Contains(s.kept[o], t)
+		for _, h := range opt.recruiters {
+			n.agendaDelta += s.agendaIncrease(h, k)
+		}
+	}
 
 	// Joining a sitting costs its recruiter nothing: their time, their days
 	// and their places are those of the sitting, which is there already.
@@ -3852,6 +3890,8 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 			dst[i] = n.stays
 		case MinChanges:
 			dst[i] = -n.kept // off the interviews of Options.Previous, counted once for all (see indexChanges)
+		case MinChangedAgendas:
+			dst[i] = s.agendaValue(c, n) + n.agendaDelta
 		case MinSpan:
 			dst[i] = n.wholeDelta
 		case MinCandidateWait:
@@ -4408,6 +4448,10 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 		opt := &s.in.options[pl.option]
 		s.work += int64(opt.length)
 
+		if s.prevBy != nil {
+			s.markAgendas(opt, pl, busy)
+		}
+
 		shared := false
 
 		for _, h := range opt.recruiters {
@@ -4704,6 +4748,10 @@ func (s *searcher) score() []int {
 		if s.visitsAt >= 0 && s.first[u] >= 0 {
 			score[s.visitsAt] += 1 + s.gaps[u]
 		}
+	}
+
+	if s.prevBy != nil {
+		score[s.agendasAt] += s.changedRecruiters()
 	}
 
 	if s.endAt >= 0 {

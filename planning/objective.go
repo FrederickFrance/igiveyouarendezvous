@@ -226,6 +226,27 @@ const (
 	//     Notes in Computer Science, Vol. 3616, pp. 126–146). Springer.
 	//     https://doi.org/10.1007/11593577_8
 	MinChanges
+	// MinChangedAgendas minimises the people whose agenda is not what it was
+	// in an earlier schedule (Options.Previous): the candidates and the
+	// recruiters to tell, each counted once however many of their interviews
+	// change. An agenda changes when one of its interviews is moved or
+	// cancelled, or when one is added: the same candidate with the same
+	// recruiters, from the same start to the same end, is the same
+	// interview, as for MinChanges. A new candidate who is planned, and each
+	// recruiter they meet who had nothing to change, count one. The
+	// interviews of candidates no longer in the problem, and the recruiters
+	// no longer in it, are left out. Without Options.Previous it counts
+	// nothing.
+	//
+	// As added interviews count, it is listed after MaxMeetings: listed
+	// before it, the best schedule adds nothing. After it, it holds the
+	// meetings with the fewest people to tell, the new interviews going to
+	// those whose agenda changes anyway. After MinChanges, it spreads the
+	// same changes over the fewest people; before it, it changes the
+	// fewest agendas, however many of their interviews that takes. Like
+	// MinChanges, with objectives before it, Search first searches on
+	// those alone (see Search).
+	MinChangedAgendas
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -255,6 +276,7 @@ var objectiveNames = map[Objective][2]string{
 	MaxTeamMembers:         {"team-members", "maximise the members of the teams present at the meetings with them"},
 	MaxFairShare:           {"fair-share", "share the meetings out fairly: raise the share of what they asked that the worst-served candidate gets, then the next, and so on"},
 	MinChanges:             {"changes", "keep the interviews of the schedule to start from where they were: minimise those moved or cancelled"},
+	MinChangedAgendas:      {"changed-agendas", "minimise the people whose agenda differs from the schedule to start from: an interview moved, cancelled or added"},
 }
 
 // AllObjectives lists every objective.
@@ -263,7 +285,7 @@ func AllObjectives() []Objective {
 		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
-		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinChanges,
+		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
 	}
 }
 

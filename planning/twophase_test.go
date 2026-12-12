@@ -1,6 +1,7 @@
 package planning_test
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -54,11 +55,27 @@ func TestTheTwoGridsMakeOneSearch(t *testing.T) {
 
 			var reports []planning.Progress
 
-			s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{
+			// A clock read first when the coarse search starts, and then an
+			// hour later: the elapsed times of the fine grid, which starts
+			// afterwards, are an hour or more only if they count the coarse
+			// one's too.
+			var reads atomic.Int64
+
+			start := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+			now := func() time.Time {
+				n := reads.Add(1)
+				if n == 1 {
+					return start
+				}
+
+				return start.Add(time.Hour + time.Duration(n))
+			}
+
+			s, err := planning.Search(t.Context(), p, o, planning.WithClock(planning.SearchOptions{
 				Seed:       1,
 				Iterations: 400,
 				Progress:   func(pr planning.Progress) { reports = append(reports, pr) },
-			})
+			}, now))
 			require.NoError(t, err)
 			require.NoError(t, planning.Check(p, o, s))
 			require.Equal(t, 2*time.Minute, s.Step)
@@ -69,6 +86,7 @@ func TestTheTwoGridsMakeOneSearch(t *testing.T) {
 				require.Equal(t, 2*time.Minute, pr.Schedule.Step, "report %d", i)
 				require.NoError(t, planning.Check(p, o, pr.Schedule), "report %d", i)
 				require.LessOrEqual(t, pr.Iterations, 400, "one budget of moves for both grids")
+				require.GreaterOrEqual(t, pr.Elapsed, time.Hour, "report %d forgets the time of the coarse grid", i)
 
 				for k, sc := range pr.Scores {
 					if sc.Proven {

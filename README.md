@@ -885,6 +885,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `day-end` | finish each day as early as possible: minimise the end of the last interview of the day, summed over the days with interviews |
 | `span` | be over as soon as possible: minimise the time from the start of the first interview to the end of the last one, over the whole period, nights included |
 | `changes` | keep the interviews of the `-start` schedule where they were: minimise those the new schedule moves or cancels (see *Moving as little as possible*) |
+| `changed-agendas` | minimise the people whose agenda differs from the `-start` schedule: an interview moved, cancelled or added (see *Moving as little as possible*) |
 
 The optimisation is **lexicographic**: a schedule is better than another if
 it does better on the first objective, or as well on the first and better on
@@ -1148,6 +1149,18 @@ interviews moved. The output says how many moved, and how few at least:
 `changes   13 moved or cancelled, at least 2`. Without `-start` it counts
 nothing, and the command says so. A convened candidate is still better
 fixed: their appointments never move at all.
+
+`changed-agendas` counts people instead: the candidates and the recruiters
+whose agenda is no longer what it was, an interview moved, cancelled or
+added, each once however many of their interviews change — the people to
+tell. As added interviews count too, those of a newcomer and of each
+recruiter they meet, it goes after `meetings`: before it, the best schedule
+adds nothing, and the command says so. After `changes`, it spreads the same
+changes over the fewest people; before it, it tells the fewest people,
+however many interviews that moves. With objectives before it, the search
+first works on those alone, as for `changes`. The output says how many:
+`changed-agendas   9 people to tell, at least 2`, for the 13 interviews
+moved above.
 
 ## As a library
 

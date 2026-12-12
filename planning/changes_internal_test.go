@@ -11,8 +11,10 @@ import (
 
 // The search counts the changes as it goes: every interview of the schedule
 // to compare with from the start, less one for each a plan holds as it
-// was. After every move its count must be the one Evaluate finds on the
-// plans and the fixed interviews, and never below its bound. The schedule
+// was; and the changed agendas, the candidates in their plans and the
+// recruiters from what they hold. After every move both counts must be
+// those Evaluate finds on the plans and the fixed interviews, and never
+// below their bounds. The schedule
 // to compare with is the greedy one of the same forum, some of its
 // interviews an hour later, one dropped, one twice and one of a candidate
 // who is not there; now and then, the first candidate's plan is kept as it
@@ -57,6 +59,7 @@ func TestTheChangesFollowThePlans(t *testing.T) {
 
 		o.Previous = previous
 		o.Objectives = slices.Insert(o.Objectives, rnd.IntN(len(o.Objectives)+1), MinChanges)
+		o.Objectives = slices.Insert(o.Objectives, rnd.IntN(len(o.Objectives)+1), MinChangedAgendas)
 
 		in, err = newInstance(p, o)
 		require.NoError(t, err, "seed %d", seed)
@@ -100,9 +103,9 @@ func TestTheChangesFollowThePlans(t *testing.T) {
 	}
 }
 
-// requireChanges compares the count of MinChanges of the search with the
-// one Evaluate finds on its plans and the interviews kept, and with its
-// bound.
+// requireChanges compares the counts of MinChanges and MinChangedAgendas of
+// the search with those Evaluate finds on its plans and the interviews
+// kept, and with their bounds.
 func requireChanges(t *testing.T, s *searcher, o Options, seed uint64, move int) {
 	t.Helper()
 
@@ -116,11 +119,17 @@ func requireChanges(t *testing.T, s *searcher, o Options, seed uint64, move int)
 	scores, err := Evaluate(s.in.p, o, sched)
 	require.NoError(t, err)
 
-	k := slices.IndexFunc(scores, func(sc Score) bool { return sc.Objective == MinChanges })
-	i := indexOf(s.crit, MinChanges)
+	for _, obj := range []Objective{MinChanges, MinChangedAgendas} {
+		k := slices.IndexFunc(scores, func(sc Score) bool { return sc.Objective == obj })
+		i := indexOf(s.crit, obj)
 
-	require.Equal(t, scores[k].Value, s.score()[i], "seed %d after move %d", seed, move)
-	require.LessOrEqual(t, s.bound[i], scores[k].Value, "seed %d after move %d: below the bound", seed, move)
+		if k < 0 {
+			continue
+		}
+
+		require.Equal(t, scores[k].Value, s.score()[i], "seed %d after move %d: %v", seed, move, obj)
+		require.LessOrEqual(t, s.bound[i], scores[k].Value, "seed %d after move %d: %v below the bound", seed, move, obj)
+	}
 }
 
 // changesSearcher is a searcher of p and o, ready, with nothing placed.
@@ -214,6 +223,59 @@ func TestTheBoundOfTheChanges(t *testing.T) {
 	require.Equal(t, 6-1, s.score()[i], "nothing placed: all of them but the one Carl's fixed plan keeps")
 }
 
+// The bound of the changed agendas counts the people no schedule can leave
+// as they were, on the same morning: Anne and Bruno, one of whose
+// interviews cannot be kept, and Carl, whose fixed plan moved one of his;
+// Dora may keep hers. The recruiters are not counted. With nothing placed,
+// the agendas changed are those of everybody who had an interview, Carl
+// as he is fixed, and of the three recruiters: their interviews are gone,
+// but for those of Carl's fixed plan, which do not bring Wanda's or
+// Xavier's back to what they were.
+func TestTheBoundOfTheChangedAgendas(t *testing.T) {
+	t.Parallel()
+
+	day := []Interval{{Start: 9 * time.Hour, End: 13 * time.Hour}}
+	morning := []Interval{{Start: 9 * time.Hour, End: 11 * time.Hour}}
+	p := &Problem{
+		Recruiters: []Recruiter{{Name: "Victor", Availability: morning}, {Name: "Wanda", Availability: day}, {Name: "Xavier", Availability: day}},
+		Candidates: []Candidate{{Name: "Anne"}, {Name: "Bruno"}, {Name: "Carl"}, {Name: "Dora"}},
+		Requests: []Request{
+			{Candidate: 0, Recruiter: 0}, {Candidate: 1, Recruiter: 1}, {Candidate: 1, Recruiter: 0},
+			{Candidate: 2, Recruiter: 1}, {Candidate: 2, Recruiter: 2}, {Candidate: 3, Recruiter: 1},
+		},
+	}
+	hour := func(h int) time.Duration { return time.Duration(h) * time.Hour }
+	iv := func(c, h int, from, to time.Duration) Interview {
+		return Interview{Candidate: c, Recruiters: []int{h}, Start: from, End: to}
+	}
+
+	before := &Schedule{Interviews: []Interview{
+		iv(0, 0, hour(11), hour(12)),
+		iv(1, 1, hour(9)+15*time.Minute, hour(10)+15*time.Minute),
+		iv(1, 0, hour(10), hour(11)),
+		iv(2, 1, hour(11), hour(12)), iv(2, 2, hour(12), hour(13)),
+		iv(3, 1, hour(12), hour(13)),
+		iv(4, 1, hour(9), hour(10)),
+	}}
+	fixed := &Schedule{Interviews: []Interview{
+		{Candidate: 2, Recruiters: []int{2}, Requests: []int{4}, Start: hour(10), End: hour(11), Fixed: true},
+		{Candidate: 2, Recruiters: []int{1}, Requests: []int{3}, Start: hour(11), End: hour(12), Fixed: true},
+	}}
+	o := Options{Day: day, Duration: time.Hour, Objectives: []Objective{MinChangedAgendas}, Previous: before}
+
+	s := changesSearcher(t, p, o, fixed)
+	i := indexOf(s.crit, MinChangedAgendas)
+
+	require.True(t, s.pinned[2], "Carl's fixed plan holds")
+	require.Equal(t, 3, s.bound[i], "Anne, Bruno, Carl")
+	require.Equal(t, 4+3, s.score()[i], "nothing placed: the four candidates and the three recruiters")
+
+	sched := &Schedule{Step: s.in.g.step, Interviews: slices.Clone(s.fixed)}
+	scores, err := Evaluate(p, o, sched)
+	require.NoError(t, err)
+	require.Equal(t, scores[0].Value, s.score()[i], "as Evaluate counts")
+}
+
 // The first search of a replanning goes by turns, and stops at the first
 // that finds nothing better on the objectives before the changes: Anne
 // meets Victor at nine, and nothing can end it earlier, though no bound
@@ -271,4 +333,99 @@ func TestAShorterInterviewIsAChange(t *testing.T) {
 	scores, err := Evaluate(p, o, &Schedule{Interviews: []Interview{{Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: 9 * time.Hour, End: 9*time.Hour + 30*time.Minute}}})
 	require.NoError(t, err)
 	require.Equal(t, 1, scores[1].Value)
+}
+
+// Inserting a candidate puts their new interviews with the recruiters whose
+// agenda changes anyway. Anne met Rose at nine and Bruno met Sam at nine;
+// Anne now comes at ten, which changes Rose's agenda, and Bruno is back at
+// nine with Sam. Carla, new, asks for Rose or Sam: with Rose, three people
+// to tell (Anne, Rose, Carla); with Sam, four. The insertion chooses Rose
+// whatever the seed, though both hold the same meetings.
+func TestAPlacementGoesWhereAnAgendaChangesAnyway(t *testing.T) {
+	t.Parallel()
+
+	p := &Problem{
+		Recruiters: []Recruiter{{Name: "Rose", Duration: time.Hour}, {Name: "Sam", Duration: time.Hour}},
+		Candidates: []Candidate{
+			{Name: "Anne", Availability: []Interval{{Start: 10 * time.Hour, End: 12 * time.Hour}}},
+			{Name: "Bruno"}, {Name: "Carla"},
+		},
+		Requests: []Request{
+			{Candidate: 0, Recruiter: 0}, {Candidate: 1, Recruiter: 1},
+			{Candidate: 2, Recruiter: 1, Choice: 1}, {Candidate: 2, Recruiter: 0, Choice: 1},
+		},
+	}
+	o := Options{
+		Day:        []Interval{{Start: 9 * time.Hour, End: 12 * time.Hour}},
+		Objectives: []Objective{MaxMeetings, MinChangedAgendas},
+		Previous: &Schedule{Interviews: []Interview{
+			{Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: 9 * time.Hour, End: 10 * time.Hour},
+			{Candidate: 1, Recruiters: []int{1}, Requests: []int{1}, Start: 9 * time.Hour, End: 10 * time.Hour},
+		}},
+	}
+
+	in, err := newInstance(p, o)
+	require.NoError(t, err)
+
+	for seed := range uint64(20) {
+		prep, err := prepare(in, nil)
+		require.NoError(t, err)
+
+		s, err := newSearcher(in, seed)
+		require.NoError(t, err)
+		s.apply(prep)
+
+		for _, c := range []int{0, 1} {
+			s.set(c, s.bestPlacement(c))
+		}
+
+		require.Equal(t, 9*time.Hour, s.interview(s.plans[1][0]).Start, "seed %d: Bruno back at nine", seed)
+
+		carla := s.bestPlacement(2)
+		require.Len(t, carla, 1, "seed %d", seed)
+		require.Equal(t, []int{0}, s.interview(carla[0]).Recruiters, "seed %d: with Rose", seed)
+	}
+}
+
+// Joining a sitting adds an interview to the recruiter's agenda like any
+// other. Rose receives up to two candidates at once; Anne, who can only
+// come at ten, sits with her at ten as before. Carla, new, can come at any
+// time: joining Anne at ten or sitting alone with Rose at nine changes
+// Rose's agenda all the same, and Carla, who leaves earlier from nine,
+// takes nine whatever the seed.
+func TestJoiningASittingChangesTheAgendaToo(t *testing.T) {
+	t.Parallel()
+
+	p := &Problem{
+		Recruiters: []Recruiter{{Name: "Rose", Duration: time.Hour, Capacity: 2}},
+		Candidates: []Candidate{
+			{Name: "Anne", Availability: []Interval{{Start: 10 * time.Hour, End: 11 * time.Hour}}},
+			{Name: "Carla"},
+		},
+		Requests: []Request{{Candidate: 0, Recruiter: 0}, {Candidate: 1, Recruiter: 0}},
+	}
+	o := Options{
+		Day:        []Interval{{Start: 9 * time.Hour, End: 12 * time.Hour}},
+		Objectives: []Objective{MaxMeetings, MinChangedAgendas, MinCandidateDayEnds},
+		Previous: &Schedule{Interviews: []Interview{
+			{Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: 10 * time.Hour, End: 11 * time.Hour},
+		}},
+	}
+
+	in, err := newInstance(p, o)
+	require.NoError(t, err)
+
+	for seed := range uint64(20) {
+		prep, err := prepare(in, nil)
+		require.NoError(t, err)
+
+		s, err := newSearcher(in, seed)
+		require.NoError(t, err)
+		s.apply(prep)
+		s.set(0, s.bestPlacement(0))
+
+		carla := s.bestPlacement(1)
+		require.Len(t, carla, 1, "seed %d", seed)
+		require.Equal(t, 9*time.Hour, s.interview(carla[0]).Start, "seed %d: alone at nine", seed)
+	}
 }

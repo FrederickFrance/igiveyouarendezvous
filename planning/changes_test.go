@@ -72,12 +72,73 @@ func TestTheChangesCountWhatMovedOrWasCancelled(t *testing.T) {
 	}
 }
 
+// What the changed agendas count, on the morning of the changes above, a
+// third candidate, Carla, now asking for Sam: every person, candidate or
+// recruiter, whose interviews are not what they were, each once, an
+// interview moved, cancelled or added, joined to another or short of a
+// recruiter. A candidate or a recruiter no longer in the problem is left
+// out, and without a schedule to compare with nothing is counted.
+func TestTheChangedAgendasCountThePeopleToTell(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Rose"}, {Name: "Sam"}},
+		Candidates: []planning.Candidate{{Name: "Anne"}, {Name: "Bruno"}, {Name: "Carla"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0}, {Candidate: 0, Recruiter: 1}, {Candidate: 1, Recruiter: 0}, {Candidate: 2, Recruiter: 1},
+		},
+		JointGroups: [][]int{{0, 1}},
+	}
+
+	iv := func(c int, recruiters []int, requests []int, h int) planning.Interview {
+		return planning.Interview{Candidate: c, Recruiters: recruiters, Requests: requests, Start: clock(h, 0), End: clock(h+1, 0)}
+	}
+
+	before := []planning.Interview{iv(0, []int{0}, []int{0}, 9), iv(0, []int{1}, []int{1}, 10), iv(1, []int{0}, []int{2}, 10)}
+
+	for _, tc := range []struct {
+		name     string
+		previous []planning.Interview
+		now      []planning.Interview
+		want     int
+	}{
+		{"the same", before, before, 0},
+		{"Bruno an hour later: Bruno and Rose", before, []planning.Interview{before[0], before[1], iv(1, []int{0}, []int{2}, 11)}, 2},
+		{"Bruno cancelled: Bruno and Rose", before, before[:2], 2},
+		{"Bruno for longer", before, []planning.Interview{before[0], before[1], {Candidate: 1, Recruiters: []int{0}, Requests: []int{2}, Start: clock(10, 0), End: clock(11, 30)}}, 2},
+		{"Anne's two joined: Anne, Rose and Sam", before, []planning.Interview{iv(0, []int{0, 1}, []int{0, 1}, 9), before[2]}, 3},
+		{"Bruno with Sam instead: Bruno, Rose and Sam", before, []planning.Interview{before[0], before[1], iv(1, []int{1}, nil, 11)}, 3},
+		{"Carla added: Carla and Sam", before, append(slices.Clone(before), iv(2, []int{1}, []int{3}, 11)), 2},
+		{"Anne's two moved: Anne, Rose and Sam, once each", before, []planning.Interview{iv(0, []int{0}, []int{0}, 11), iv(0, []int{1}, []int{1}, 12), before[2]}, 3},
+		{"the recruiters in another order", []planning.Interview{iv(0, []int{1, 0}, []int{0, 1}, 9)}, []planning.Interview{iv(0, []int{0, 1}, []int{1, 0}, 9)}, 0},
+		{"the requests do not matter", before, []planning.Interview{iv(0, []int{0}, nil, 9), before[1], before[2]}, 0},
+		{"a candidate no longer in the problem", append(slices.Clone(before), iv(3, []int{1}, nil, 9)), before, 0},
+		{"a recruiter no longer in the problem: Anne and Rose", append(before[1:], iv(0, []int{0, 2}, []int{0}, 9)), before, 2},
+		{"one interview keeps one: Bruno and Rose", append(slices.Clone(before), before[2]), before, 2},
+		{"nothing to compare with", nil, before, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			o := planning.Options{Objectives: []planning.Objective{planning.MinChangedAgendas}}
+			if tc.previous != nil {
+				o.Previous = &planning.Schedule{Interviews: tc.previous}
+			}
+
+			scores, err := planning.Evaluate(p, o, &planning.Schedule{Interviews: tc.now})
+			require.NoError(t, err)
+			require.Equal(t, tc.want, scores[0].Value)
+		})
+	}
+}
+
 // replanned draws a problem of randomCrossing, plans it, then changes it
 // the way a week changes: a recruiter or a candidate with other hours, a
 // request now optional, or a candidate more. It returns the problem
-// changed, with the schedule of the first one to compare with and the
-// changes at a random place among some objectives, and that schedule.
-func replanned(t *testing.T, rnd *rand.Rand, seed uint64) (*planning.Problem, planning.Options, *planning.Schedule) {
+// changed, with the schedule of the first one to compare with and obj, an
+// objective that compares with it, at a random place among some
+// objectives, and that schedule.
+func replanned(t *testing.T, rnd *rand.Rand, seed uint64, obj planning.Objective) (*planning.Problem, planning.Options, *planning.Schedule) {
 	t.Helper()
 
 	p, o := randomCrossing(rnd)
@@ -127,7 +188,7 @@ func replanned(t *testing.T, rnd *rand.Rand, seed uint64) (*planning.Problem, pl
 	}
 
 	o.Previous = first
-	o.Objectives = slices.Insert(slices.Clone(o.Objectives[:min(len(o.Objectives), 3)]), rnd.IntN(min(len(o.Objectives), 3)+1), planning.MinChanges)
+	o.Objectives = slices.Insert(slices.Clone(o.Objectives[:min(len(o.Objectives), 3)]), rnd.IntN(min(len(o.Objectives), 3)+1), obj)
 
 	return p, o, first
 }
@@ -149,7 +210,7 @@ func TestChangesAgainstBruteForce(t *testing.T) {
 		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
 			t.Parallel()
 
-			p, o, first := replanned(t, rand.New(rand.NewPCG(seed, 73)), seed)
+			p, o, first := replanned(t, rand.New(rand.NewPCG(seed, 73)), seed, planning.MinChanges)
 
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // generous: the race detector is slow
 			s, err := planning.Search(ctx, p, o, planning.SearchOptions{Seed: 1, Iterations: searchIterations, Start: first})
@@ -171,6 +232,43 @@ func TestChangesAgainstBruteForce(t *testing.T) {
 	}
 }
 
+// TestChangedAgendasAgainstBruteForce is TestChangesAgainstBruteForce for
+// the changed agendas: first, they keep every agenda they can as it was,
+// the new candidate's interviews too, which they then leave out; second
+// or later, they must not cost what comes before them.
+func TestChangedAgendasAgainstBruteForce(t *testing.T) {
+	t.Parallel()
+
+	if testing.Short() {
+		t.Skip("exhaustive search")
+	}
+
+	for seed := range planning.DeepSeeds(t, 30) {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+
+			p, o, first := replanned(t, rand.New(rand.NewPCG(seed, 89)), seed, planning.MinChangedAgendas)
+
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // generous: the race detector is slow
+			s, err := planning.Search(ctx, p, o, planning.SearchOptions{Seed: 1, Iterations: searchIterations, Start: first})
+
+			cancel()
+
+			best, _ := bestSchedule(t, p, o)
+			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
+			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
+
+			requireBest(t, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
+
+			for i, sc := range s.Scores {
+				if sc.Objective == planning.MinChangedAgendas {
+					require.GreaterOrEqual(t, best[i], sc.Bound, "seed %d: the best schedule beats the bound of the agendas", seed)
+				}
+			}
+		})
+	}
+}
+
 // The progress of a replanning, the changes second, is told on all the
 // objectives, the search on those before the changes included, and only
 // when it is better on all of them, or as good and newly proven: whoever
@@ -179,7 +277,7 @@ func TestTheProgressOfAReplanningTellsEveryObjective(t *testing.T) {
 	t.Parallel()
 
 	for seed := range uint64(20) {
-		p, o, first := replanned(t, rand.New(rand.NewPCG(seed, 79)), seed)
+		p, o, first := replanned(t, rand.New(rand.NewPCG(seed, 79)), seed, planning.MinChanges)
 		o.Objectives = []planning.Objective{planning.MaxMeetings, planning.MinChanges, planning.MinRecruiterSpan}
 
 		var reports []planning.Progress
@@ -205,6 +303,49 @@ func TestTheProgressOfAReplanningTellsEveryObjective(t *testing.T) {
 				require.NotEqual(t, proofs(was), proofs(pr.Scores), "seed %d, report %d: told twice", seed, i)
 
 				require.GreaterOrEqual(t, pr.Iterations, reports[i-1].Iterations, "seed %d, report %d", seed, i)
+			}
+		}
+	}
+}
+
+// Anne met Rose at nine and Bruno met Sam at nine; now Anne comes at ten
+// only, and Carla, new, asks for Rose or Sam. Anne's interview moves, which
+// changes Anne's agenda and Rose's: Carla goes to Rose too, whose agenda
+// changes anyway, not to Sam, whose agenda is left as it was. Three people
+// to tell, not four.
+func TestTheNewInterviewsGoWhereTheAgendasChangeAnyway(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Rose", Duration: time.Hour}, {Name: "Sam", Duration: time.Hour}},
+		Candidates: []planning.Candidate{
+			{Name: "Anne", Availability: []planning.Interval{{Start: clock(10, 0), End: clock(12, 0)}}},
+			{Name: "Bruno"}, {Name: "Carla"},
+		},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0}, {Candidate: 1, Recruiter: 1},
+			{Candidate: 2, Recruiter: 0, Choice: 1}, {Candidate: 2, Recruiter: 1, Choice: 1},
+		},
+	}
+	previous := &planning.Schedule{Interviews: []planning.Interview{
+		{Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: clock(9, 0), End: clock(10, 0)},
+		{Candidate: 1, Recruiters: []int{1}, Requests: []int{1}, Start: clock(9, 0), End: clock(10, 0)},
+	}}
+	o := planning.Options{
+		Day:        []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}},
+		Objectives: []planning.Objective{planning.MaxMeetings, planning.MinChangedAgendas},
+		Previous:   previous,
+	}
+
+	for seed := range uint64(5) {
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 300, Start: previous})
+		require.NoError(t, err, "seed %d", seed)
+		require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
+		require.Equal(t, []int{3, 3}, values(s.Scores), "seed %d", seed)
+
+		for _, iv := range s.Interviews {
+			if iv.Candidate == 2 {
+				require.Equal(t, []int{0}, iv.Recruiters, "seed %d: Carla with Rose", seed)
 			}
 		}
 	}

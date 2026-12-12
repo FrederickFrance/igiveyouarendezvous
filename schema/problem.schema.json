@@ -254,7 +254,8 @@
           "earliest",
           "day-end",
           "span",
-          "changes"
+          "changes",
+          "changed-agendas"
         ]
       }
     },
