@@ -806,7 +806,9 @@ type searcher struct {
 	heldBy, keptBy           []int
 	fixedHeldBy, fixedKeptBy []int
 	fixedAgendas             int
-	total                    []int // sum of the contributions
+	// org is the tables of the organisations, nil without any.
+	org   *orgTables
+	total []int // sum of the contributions
 	// lastHeld is, for each candidate, the interviews they held when their
 	// plan was last emptied, undone moves included: where eject puts them
 	// back first. Each is a buffer of its own, never a plan, so that writing
@@ -928,6 +930,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 		s.optionsOf[opt.candidate] = append(s.optionsOf[opt.candidate], o)
 	}
 
+	s.indexOrganisations(part)
 	s.breakSymmetries()
 	s.repeats = in.repeats()
 
@@ -1441,6 +1444,8 @@ func (s *searcher) bounds() []int {
 		for c := range s.needMask {
 			meetings += s.mostMeetings(c)
 		}
+
+		meetings += s.sharedMeetings()
 	}
 
 	b := make([]int, len(s.crit))
@@ -1467,7 +1472,12 @@ func (s *searcher) bounds() []int {
 			// The recruiters only have so many hours: whatever the order of
 			// the interviews, no schedule serves more candidates than the
 			// shortest of them fit into the hours available.
-			if fit := s.capacity(); -b[i] > fit {
+			// The organisations complete count too, wherever their hours
+			// come from.
+			orgs := s.possibleOrganisations(cr)
+			b[i] -= orgs
+
+			if fit := s.capacity() + orgs; -b[i] > fit {
 				b[i] = -fit
 			}
 		case MaxMeetings:
@@ -1549,7 +1559,9 @@ func (s *searcher) mostMeetings(c int) int {
 
 		for _, o := range s.optionsOf[c] {
 			for _, r := range s.in.options[o].requests {
-				if req := s.in.p.Requests[r]; req.Team > 0 {
+				if req := s.in.p.Requests[r]; req.Shared > 0 {
+					continue // the organisation's, counted once (see sharedMeetings)
+				} else if req.Team > 0 {
 					held[-req.Meeting] = true
 				} else {
 					held[r] = true
@@ -1573,7 +1585,7 @@ func (s *searcher) mostMeetings(c int) int {
 			// The options of c only hold its k <= maxFewest parts.
 			om := int(s.optMask[o]) //nolint:gosec // at most maxFewest bits
 			if om&low != 0 && om&^m == 0 && best[m^om] >= 0 {
-				best[m] = max(best[m], best[m^om]+s.in.options[o].meetings())
+				best[m] = max(best[m], best[m^om]+s.ownMeetings(o))
 			}
 		}
 
@@ -2190,6 +2202,10 @@ func (s *searcher) apply(pr *prepared) {
 	seen := map[fixedSitting]bool{}
 
 	for _, iv := range pr.fixed {
+		if s.org != nil {
+			s.holdFixedShared(iv)
+		}
+
 		// The slots the interview overlaps, even when it is off the grid.
 		d := dayOf(iv.Start)
 		if d < 0 || d >= s.days {
@@ -3056,7 +3072,10 @@ func (s *searcher) eject(served []int) []int {
 
 // heldPlace returns a copy of the interviews candidate c held when their plan
 // was last emptied, or nil when they never held any or when those no longer
-// fit among the others (see amongOthers); everything else about them, their
+// fit among the others (see amongOthers), or hold a meeting of an
+// organisation another delegate holds since (see sharedFree): eject removes
+// the candidates in the way of the recruiters, and a delegate is in nobody's
+// way, so the meeting would be held twice. Everything else about them, their
 // recruiters' hours and the fixed interviews included, is as it was then. A
 // copy, since the plan joins the log and lastHeld[c] is written over.
 func (s *searcher) heldPlace(c int) []placed {
@@ -3066,7 +3085,7 @@ func (s *searcher) heldPlace(c int) []placed {
 	}
 
 	for _, pl := range held {
-		if !s.amongOthers(pl.option, pl.start) {
+		if !s.amongOthers(pl.option, pl.start) || s.org != nil && !s.sharedFree(pl.option) {
 			return nil
 		}
 	}
@@ -3871,7 +3890,7 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 
 		switch cr.obj {
 		case MaxCompleteCandidates, MaxPriorities, MaxUrgency:
-			dst[i] = s.completeValue(cr, c, need, n)
+			dst[i] = s.completeValue(cr, c, need, n) + s.orgValue(cr, c, n.mask)
 		case MaxMeetings:
 			dst[i] = -n.requests
 		case MaxGuestTime:
@@ -4218,6 +4237,10 @@ func (s *searcher) free(o, t int) bool {
 		return false
 	}
 
+	if s.org != nil && !s.sharedFree(o) {
+		return false
+	}
+
 	// A sitting to join is there already, gaps and journeys included.
 	if joined, _ := s.seatAt(opt, t); joined {
 		return true
@@ -4450,6 +4473,10 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 
 		if s.prevBy != nil {
 			s.markAgendas(opt, pl, busy)
+		}
+
+		if s.org != nil {
+			s.holdShared(pl.option, busy)
 		}
 
 		shared := false
@@ -4709,6 +4736,15 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 
 	s.vector(dst, c, n)
 
+	// The organisations complete are counted by score, once.
+	if s.org != nil {
+		for i, cr := range s.crit {
+			if countsCandidates(cr.obj) && !cr.required && !cr.returns && !cr.broken {
+				dst[i] -= s.orgValue(cr, c, n.mask)
+			}
+		}
+	}
+
 	for _, i := range []int{s.spanAt, s.gapAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.visitsAt, s.endAt, s.wholeAt} {
 		if i >= 0 {
 			dst[i] = 0 // counted per recruiter or per day, by score
@@ -4752,6 +4788,10 @@ func (s *searcher) score() []int {
 
 	if s.prevBy != nil {
 		score[s.agendasAt] += s.changedRecruiters()
+	}
+
+	if s.org != nil {
+		s.completeOrganisations(score)
 	}
 
 	if s.endAt >= 0 {

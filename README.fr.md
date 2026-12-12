@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/FrederickFrance/igiveyouarendezvous/actions/workflows/ci.yml/badge.svg)](https://github.com/FrederickFrance/igiveyouarendezvous/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/FrederickFrance/igiveyouarendezvous.svg)](https://pkg.go.dev/github.com/FrederickFrance/igiveyouarendezvous)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25089508.svg)](https://doi.org/10.5281/zenodo.25089508)
 
 [English](README.md) · **Français** · [Deutsch](README.de.md) · [Italiano](README.it.md) · [ไทย](README.th.md) · [tlhIngan Hol](README.tlh.md) · [Ch'ti](README.pcd.md)
 
@@ -308,6 +309,10 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `teams` | aucune | des recruteurs rencontrés comme un seul, en nommant l'équipe dans `meet`, avec ceux d'entre eux qui peuvent venir (voir plus bas) |
 | `teams.<nom>.members` | obligatoire | les membres de l'équipe |
 | `teams.<nom>.required` | tous les membres | ceux dont l'équipe ne peut pas se passer ; `[]` : n'importe lequel suffit |
+| `organisations` | aucune | des groupes de candidats, les délégués d'une organisation, qui se partagent ses rencontres : n'importe lequel tient chacune (voir plus bas) |
+| `organisations.<nom>.members` | obligatoire | les délégués, parmi les candidats |
+| `organisations.<nom>.meet` | obligatoire | les rencontres de l'organisation, écrites comme le `meet` d'un candidat |
+| `organisations.<nom>.priority` | 1 | la priorité de l'organisation dans son ensemble |
 | `max-joint-size` | `0` | nombre maximal de recruteurs dans un entretien commun (`0` : sans limite) |
 | `rooms` | `0` | nombre maximal d'entretiens en même temps, quels qu'en soient les participants : les salles, les tables ou les stands dont on dispose (`0` : sans limite) |
 | `break-spread` | aucun | écart maximal entre les nombres de pauses des recruteurs, parmi ceux qui ont au moins deux entretiens (`2` : personne n'attend plus de deux fois plus souvent qu'un autre) ; aucun : sans limite |
@@ -549,6 +554,32 @@ le permet. Tenue, elle compte une rencontre dans `meetings` et ses membres
 dans `team-members` : l'un des deux doit figurer dans les `objectives` pour
 qu'elle ait lieu, ce que signale `-check`. Exemple complet : [une équipe de
 recrutement, deux candidats à la fois](example/fr/team.yaml).
+
+**Organisations.** Une organisation envoie plusieurs délégués, et n'importe
+lequel d'entre eux peut tenir chacune de ses rencontres : une entreprise sur
+un salon, dont les gens se répartissent les stands à visiter. Son `meet`
+s'écrit comme celui d'un candidat (recruteurs, choix, équipes, invités,
+rangs, durées), et chacune de ses rencontres est tenue une fois, par le
+délégué que choisit la recherche. Un délégué garde ses propres rencontres,
+et peut n'en avoir aucune : écrit seul, `Alice:`, ou avec `meet: []` à côté
+d'autres clés.
+
+```yaml
+organisations:
+  Acme: {members: [Alice, Bruno], meet: [Rose, [Sam, Tom]], priority: 2}
+recruiters: {Rose: , Sam: , Tom: , Victor: }
+candidates:
+  Alice:
+  Bruno: {meet: [Victor]}
+```
+
+L'organisation compte comme un candidat dans `complete-candidates`,
+`priorities` et `urgency` : complète quand chacune de ses rencontres est
+tenue, par qui que ce soit ; ses jours restants sont ceux où l'un ou l'autre
+délégué peut venir avec ses recruteurs. Ses rencontres comptent une fois
+dans `meetings`, et la sortie range celles qui restent sous son nom. Deux
+délégués ne tiennent jamais ensemble la même rencontre. `fair-share` ne
+répartit pas les rencontres d'une organisation, et les refuse.
 
 Quand les candidats choisissent entre plusieurs jurys et que chacun amène
 ses propres personnes (un directeur, un rapporteur), mettez
@@ -1480,7 +1511,9 @@ recevoir plus de candidats, un sac à dos des heures de chaque recruteur
 (Kellerer et al., 2004). Deux objectifs en viennent aussi : le minimax
 lexicographique de l'allocation équitable (`fair-share` ; Luss, 1999), et
 le problème de la perturbation minimale des emplois du temps (`changes` ;
-Müller et al., 2005).
+Müller et al., 2005). Les organisations, dont n'importe quel délégué peut
+tenir chacune des rencontres, sont les préférences complexes des salons
+professionnels (Ernst et al., 2008).
 
 - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
   job fair. *Operations Research, 38*(6), 951–960.
@@ -1493,6 +1526,10 @@ Müller et al., 2005).
   417–433. https://doi.org/10.1287/trsc.2019.0914
 - Ehrgott, M. (2005). *Multicriteria optimization* (2nd ed.). Springer.
   https://doi.org/10.1007/3-540-27659-9
+- Ernst, A., Singh, G., & Weiskircher, R. (2008). Scheduling meetings at trade
+  events with complex preferences. In *Proceedings of the Eighteenth
+  International Conference on Automated Planning and Scheduling (ICAPS
+  2008)* (pp. 76–82). AAAI Press.
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009

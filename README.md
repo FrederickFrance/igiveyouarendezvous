@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/FrederickFrance/igiveyouarendezvous/actions/workflows/ci.yml/badge.svg)](https://github.com/FrederickFrance/igiveyouarendezvous/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/FrederickFrance/igiveyouarendezvous.svg)](https://pkg.go.dev/github.com/FrederickFrance/igiveyouarendezvous)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25089508.svg)](https://doi.org/10.5281/zenodo.25089508)
 
 **English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · [ไทย](README.th.md) · [tlhIngan Hol](README.tlh.md) · [Ch'ti](README.pcd.md)
 
@@ -292,6 +293,10 @@ candidates:
 | `teams` | none | recruiters met as one, by naming the team in `meet`, with whoever among them can come (see below) |
 | `teams.<name>.members` | mandatory | the members of the team |
 | `teams.<name>.required` | all the members | those the team cannot do without; `[]`: any one of them is enough |
+| `organisations` | none | groups of candidates, the delegates of an organisation, who share its meetings: any one of them holds each (see below) |
+| `organisations.<name>.members` | mandatory | the delegates, among the candidates |
+| `organisations.<name>.meet` | mandatory | the meetings of the organisation, written as a candidate's `meet` |
+| `organisations.<name>.priority` | 1 | the priority of the organisation as a whole |
 | `max-joint-size` | `0` | most recruiters in a joint interview (`0`: no limit) |
 | `rooms` | `0` | most interviews at the same time, whoever attends them: the rooms, tables or booths there are (`0`: no limit) |
 | `break-spread` | none | how far the recruiters' numbers of breaks may differ, among those with at least two interviews (`2`: nobody waits more than two times more often than anybody else); none: no limit |
@@ -523,6 +528,31 @@ Held, it counts one meeting in `meetings` and its members in
 `team-members`: one of the two must be among the `objectives` for it to
 take place, which `-check` reports. Full example: [a hiring team, two
 candidates at a time](example/team.yaml).
+
+**Organisations.** An organisation sends several delegates, and any one of
+them may hold each of its meetings: a company at a trade fair, whose people
+share out the stands to visit. Its `meet` is written as a candidate's
+(recruiters, choices, teams, guests, ranks, durations), and each of its
+meetings is held once, by the delegate the search chooses. A delegate keeps
+their own meetings, and may have none: written bare, `Alice:`, or with
+`meet: []` next to other keys.
+
+```yaml
+organisations:
+  Acme: {members: [Alice, Bruno], meet: [Rose, [Sam, Tom]], priority: 2}
+recruiters: {Rose: , Sam: , Tom: , Victor: }
+candidates:
+  Alice:
+  Bruno: {meet: [Victor]}
+```
+
+The organisation counts as one candidate in `complete-candidates`,
+`priorities` and `urgency`: complete when each of its meetings is held,
+whoever held it; its days left are those on which one delegate or another
+can come with its recruiters. Its meetings count once in `meetings`, and the
+output lists those left under its name. Two delegates never hold the same
+meeting together. `fair-share` does not share the meetings of an
+organisation out, and refuses them.
 
 When candidates choose among several panels and each brings people of their
 own (a supervisor, a referee), have `recruiter-places` among the
@@ -1412,7 +1442,9 @@ fair (Bartholdi & McCroan, 1990); and, to know when no schedule can serve
 more candidates, a knapsack of each recruiter's hours (Kellerer et al.,
 2004). Two objectives come from it too: the lexicographic minimax of
 equitable allocation (`fair-share`; Luss, 1999), and the minimal
-perturbation problem of timetabling (`changes`; Müller et al., 2005).
+perturbation problem of timetabling (`changes`; Müller et al., 2005). The
+organisations, any one of whose delegates may hold each of their meetings,
+are the complex preferences of trade events (Ernst et al., 2008).
 
 - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
   job fair. *Operations Research, 38*(6), 951–960.
@@ -1425,6 +1457,10 @@ perturbation problem of timetabling (`changes`; Müller et al., 2005).
   417–433. https://doi.org/10.1287/trsc.2019.0914
 - Ehrgott, M. (2005). *Multicriteria optimization* (2nd ed.). Springer.
   https://doi.org/10.1007/3-540-27659-9
+- Ernst, A., Singh, G., & Weiskircher, R. (2008). Scheduling meetings at trade
+  events with complex preferences. In *Proceedings of the Eighteenth
+  International Conference on Automated Planning and Scheduling (ICAPS
+  2008)* (pp. 76–82). AAAI Press.
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009

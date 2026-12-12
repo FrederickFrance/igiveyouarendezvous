@@ -86,6 +86,13 @@ has defaults):
   true}}` in `meet` makes the meeting with the team optional as a whole: held
   with its required members and those of the others who are free, or not at
   all. A team is never one of a choice and has no place of its own.
+- `organisations`: groups of candidates, the delegates of an organisation,
+  any one of whom may hold each of its meetings, such as a company at a
+  trade fair whose people share out the stands: `organisations: {Acme:
+  {members: [Alice, Bruno], meet: [Rose, [Sam, Tom]]}}`. Its `meet` is
+  written as a candidate's; the delegates are candidates too, and one with
+  nothing of their own is written bare (`Alice:`). The organisation counts as
+  one candidate (`priority` its own), and never with `fair-share`.
 - `recruiters.<name>.capacity`: how many candidates this recruiter receives
   at once, in one sitting, such as a group exercise or a presentation
   (`capacity: 4`). Those of a sitting come and leave together and share

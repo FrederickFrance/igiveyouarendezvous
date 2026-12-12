@@ -17,3 +17,7 @@ func WithClock(so SearchOptions, now func() time.Time) SearchOptions {
 
 	return so
 }
+
+// RandomOrganisation is randomOrganisation, for the tests of package
+// planning_test.
+var RandomOrganisation = randomOrganisation

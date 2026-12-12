@@ -91,6 +91,14 @@ a des valeurs par défaut) :
   tenue avec ses membres obligatoires et ceux des autres qui sont libres, ou
   pas du tout. Une équipe n'est jamais l'alternative d'un choix et n'a pas de
   salle à elle.
+- `organisations` : des groupes de candidats, les délégués d'une
+  organisation, dont n'importe lequel peut tenir chacune de ses rencontres,
+  comme une entreprise sur un salon dont les gens se répartissent les stands :
+  `organisations: {Acme: {members: [Alice, Bruno], meet: [Rose, [Sam,
+  Tom]]}}`. Son `meet` s'écrit comme celui d'un candidat ; les délégués sont
+  aussi des candidats, et celui qui n'a rien à lui s'écrit seul (`Alice:`).
+  L'organisation compte comme un candidat (`priority` à elle), et jamais avec
+  `fair-share`.
 - `recruiters.<nom>.capacity` : le nombre de candidats que ce recruteur
   reçoit à la fois, en une même séance, comme un exercice collectif ou une
   présentation (`capacity: 4`). Ceux d'une séance arrivent et repartent

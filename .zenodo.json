@@ -1,0 +1,31 @@
+{
+  "title": "igiveyouarendezvous",
+  "upload_type": "software",
+  "description": "<p>You have everybody's availabilities; igiveyouarendezvous makes the schedule: who meets whom, and when, for fifty candidates and five recruiters over a week as well as for one day. A command and a Go library, by local search, with a demo that runs in the browser.</p><p>Free: 0BSD, or the WTFPL if you prefer (WTFPL.txt).</p>",
+  "creators": [
+    {
+      "name": "Sauvage Rueangpanichpiban, Frédéric",
+      "orcid": "0009-0004-7891-6462"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "dipesh-singh07",
+      "type": "Other"
+    },
+    {
+      "name": "CloudGPU",
+      "type": "Other"
+    }
+  ],
+  "license": "0bsd",
+  "access_right": "open",
+  "keywords": [
+    "scheduling",
+    "interview scheduling",
+    "timetabling",
+    "operations research",
+    "local search",
+    "Go"
+  ]
+}

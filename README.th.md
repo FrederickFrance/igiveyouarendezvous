@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/FrederickFrance/igiveyouarendezvous/actions/workflows/ci.yml/badge.svg)](https://github.com/FrederickFrance/igiveyouarendezvous/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/FrederickFrance/igiveyouarendezvous.svg)](https://pkg.go.dev/github.com/FrederickFrance/igiveyouarendezvous)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25089508.svg)](https://doi.org/10.5281/zenodo.25089508)
 
 [English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · **ไทย** · [tlhIngan Hol](README.tlh.md) · [Ch'ti](README.pcd.md)
 
