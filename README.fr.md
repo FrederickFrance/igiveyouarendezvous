@@ -952,6 +952,7 @@ choix d'un candidat ont des lieux.
 | `recruiter-idle` | minimise le temps libre à l'intérieur des journées des recruteurs : du premier entretien à la fin du dernier, moins les entretiens eux-mêmes |
 | `recruiter-idle-spread` | minimise l'écart entre le recruteur qui a le plus de temps libre à l'intérieur de sa journée et celui qui en a le moins, parmi ceux qui ont au moins deux entretiens ce jour-là |
 | `recruiter-idle-max` | minimise le plus long temps libre à l'intérieur de la journée d'un recruteur : la journée où quelqu'un attend le plus |
+| `recruiter-load` | répartit le travail entre les recruteurs : minimise le temps que le recruteur le plus chargé passe en entretien, puis celui du suivant, et ainsi de suite (voir plus bas) |
 | `panel-spread` | minimise l'écart entre le jury qui tient le plus d'entretiens et celui qui en tient le moins, parmi les jurys nommés (`panels`) : des journées de même longueur ; un jury que personne ne rencontre n'en tient aucun |
 | `candidate-wait` | minimise l'attente des candidats entre deux entretiens d'une même journée (utile quand `max-gap` n'est pas `0`) |
 | `candidate-breaks` | minimise le nombre de fois où un candidat attend entre deux entretiens d'une même journée, chaque attente comptée une fois quelle qu'en soit la durée |
@@ -1030,6 +1031,40 @@ après `complete-candidates`, il choisit parmi les plannings qui en
 reçoivent autant ; avant, il peut en recevoir moins pour mieux répartir. La
 sortie le résume de la même façon, les recruteurs par part obtenue :
 `recruiter-fair-share   3/4: 1, all: 5`.
+
+`recruiter-load` répartit **le travail**, là où `recruiter-fair-share`
+répartit les rencontres demandées : il raccourcit le temps que le recruteur
+le plus chargé passe en entretien, puis celui du suivant, et ainsi de suite
+jusqu'au moins chargé. Il départage les plannings là où l'on peut choisir
+qui fait le travail : un candidat qui demande `[Sam, Tom]` va vers celui
+des deux qui a le moins à faire, une équipe dont un membre suffit envoie le
+moins chargé, et quand tous les candidats ne tiennent pas, parmi les façons
+d'en recevoir autant, il prend celle qui épargne les recruteurs les plus
+occupés. La charge d'un recruteur est le temps que prennent ses entretiens
+sur toute la période, comme invité ou dans un jury comme les autres ; une
+séance de plusieurs candidats (`capacity`) compte son temps une seule fois.
+Le temps de présence d'un recruteur ne compte pas : une heure d'entretien
+est une heure, pour celui qui est venu le matin comme pour celui qui reste
+toute la journée, et c'est `recruiter-min-gap` qui empêche de remplir une
+journée courte. Chaque entretien est une charge, donc il se place **après**
+les objectifs qui font tenir les rencontres :
+
+```yaml
+objectives: [complete-candidates, meetings, recruiter-load]
+```
+
+Avant eux, le planning le plus léger est celui qui ne tient rien, et
+`-check` le dit. La sortie montre les recruteurs par charge, le plus chargé
+d'abord : `recruiter-load   2h00: 1, 1h30: 3` se lit un recruteur avec deux
+heures d'entretiens et trois avec une heure et demie. La recherche n'a pas
+de borne pour lui : la ligne n'est prouvée que si personne n'a d'entretien.
+
+Dans [example/fr/assessors.yaml](example/fr/assessors.yaml), neuf candidats
+rencontrent chacun le manager et un évaluateur parmi trois, et rien n'y
+empêche la recherche d'en donner six à l'un et aucun à un autre, si les
+journées en sont plus courtes. Avec `recruiter-load` après `priorities`,
+chaque évaluateur en reçoit trois : `recruiter-load   4h30: 1, 2h15: 3`, le
+manager que tout le monde rencontre, puis les trois évaluateurs.
 
 `candidate-wait` et `recruiter-span` comptent du temps ; `candidate-breaks`
 et `recruiter-breaks` comptent des **fois**. Un trou de trois heures est une
@@ -1163,7 +1198,9 @@ average (morning 10:32, afternoon 15:32)`.
   "unit":"minutes","direction":"min","proven":false}]}`. C'est ce que lit la
   démo pour tracer ses courbes. `fair-share` y est un seul score, la plus
   petite part qu'obtient un candidat, avec l'unité `"percent"`, et
-  `recruiter-fair-share` la plus petite part qu'obtient un recruteur. Les deux vont sur la sortie d'erreur, donc le
+  `recruiter-fair-share` la plus petite part qu'obtient un recruteur ;
+  `recruiter-load` est un seul score aussi, le temps du recruteur le plus
+  chargé, en minutes. Les deux vont sur la sortie d'erreur, donc le
   planning de la sortie standard reste propre.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint. Un second Ctrl+C tue le
@@ -1452,7 +1489,12 @@ nouveaux chaque semaine, cherche une centaine de gros problèmes, jusqu'à
 deux cents candidats, et dix de mille candidats et plus, où aucun meilleur
 planning n'est connu mais où chaque règle doit tenir, et ouvre une issue qui
 nomme la graine de celui qui échoue : `DEEP_FROM=<graine> DEEP_SEEDS=1 go test -run <test> ./planning/`
-le rejoue. Un tag de version (`git tag
+le rejoue. Il tourne en quatre parties côte à côte, chacune sur sa machine
+avec un quart des problèmes, et un dernier job fait le rapport de toutes ;
+une recherche exhaustive qui prend plus de cinq minutes sur un problème est
+abandonnée, et le problème compté dans le rapport à côté des meilleurs
+plannings que la recherche a manqués : ni l'un ni l'autre ne fait échouer
+le passage. Un tag de version (`git tag
 v0.1.0 && git push origin v0.1.0`) publie une version avec les zips prêts à
 l'emploi du tutoriel (`.github/workflows/release.yml`, `scripts/package.sh`),
 chacun avec une attestation de sa provenance, depuis la 0.36.0 : `gh
@@ -1529,9 +1571,10 @@ le long d'une chaîne d'entretiens (`-kempe`), un chemin alterné d'une
 coloration des arêtes (Gabow & Kariv, 1982), comme à un salon de l'emploi
 (Bartholdi & McCroan, 1990) ; et, pour savoir quand aucun planning ne peut
 recevoir plus de candidats, un sac à dos des heures de chaque recruteur
-(Kellerer et al., 2004). Trois objectifs en viennent aussi : le minimax
-lexicographique de l'allocation équitable, pour les candidats et pour les
-recruteurs (`fair-share` et `recruiter-fair-share` ; Luss, 1999), et le
+(Kellerer et al., 2004). Quatre objectifs en viennent aussi : le minimax
+lexicographique de l'allocation équitable, sur les rencontres des candidats
+et des recruteurs et sur le temps des recruteurs en entretien (`fair-share`,
+`recruiter-fair-share` et `recruiter-load` ; Luss, 1999), et le
 problème de la perturbation minimale des emplois du temps (`changes` ;
 Müller et al., 2005). Les organisations, dont n'importe quel délégué peut
 tenir chacune des rencontres, sont les préférences complexes des salons

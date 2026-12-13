@@ -5,19 +5,67 @@
 # must stay quick enough to run on every pull request; see scripts/deep.sh.
 # It changes nothing in the repository: on failure it opens an issue, and
 # closes it when a later run passes.
+#
+# The run is cut into parts, played side by side, each on its machine: every
+# version adds comparisons, and one machine no longer goes through them all
+# in the five hours a part is given. A part draws its share of the seeds;
+# the report job reads what the parts found, and speaks for them all. One
+# more line in the list of parts below is one more part.
 name: Deep
 
 on:
   schedule:
     - cron: "23 1 * * 0" # Sunday night
   workflow_dispatch: # "Run workflow" button, to try it
+    inputs:
+      seeds:
+        description: Problems per test, over all the parts (a few hundred at least)
+        default: "2000"
+      dry-run:
+        description: Print what would be done with the issue, and leave it alone
+        type: boolean
+        default: true
 
 permissions: {} # each job says what it needs
 
 jobs:
   deep:
+    name: deep, ${{ matrix.part }} part
     runs-on: ubuntu-latest
     timeout-minutes: 330
+    strategy:
+      fail-fast: false # the other parts are worth their report
+      matrix:
+        part: [first, second, third, fourth]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing is pushed
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: The tests, on many more problems
+        env:
+          DEEP_SEEDS: ${{ inputs.seeds }} # empty on the weekly run: the 2,000 of the script
+          DEEP_PART: ${{ strategy.job-index }}
+          DEEP_PARTS: ${{ strategy.job-total }}
+          DEEP_OUT: ${{ runner.temp }}/deep
+        run: sh scripts/deep.sh run
+      - name: What the part found, for the report
+        if: ${{ !cancelled() }} # a part that failed has the most to say
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deep-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/deep
+          retention-days: 7
+
+  report:
+    needs: deep
+    if: ${{ !cancelled() }} # after parts that failed too
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write # to open, update and close its one issue
@@ -25,10 +73,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # gh uses GH_TOKEN, not the token of .git
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          go-version-file: go.mod
-      - name: The tests, on many more problems
+          pattern: deep-*
+          path: ${{ runner.temp }}/deep
+          merge-multiple: true # each part has a directory of its own in it
+      - name: The report, and the issue
+        if: ${{ !cancelled() }} # with no part to read too: that is a failure to tell
         env:
           GH_TOKEN: ${{ github.token }}
-        run: sh scripts/deep.sh
+          DEEP_OUT: ${{ runner.temp }}/deep
+          DRY_RUN: ${{ inputs.dry-run && '1' || '' }}
+        run: sh scripts/deep.sh report

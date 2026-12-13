@@ -162,8 +162,15 @@ a des valeurs par défaut) :
   bien servis d'abord ; il répartit les candidats laissés de côté quand ils
   ne tiennent pas tous, donc il vient après ce qui passe avant :
   `[complete-candidates, recruiter-fair-share, meetings]`. Un choix ou une
-  équipe n'y compte pour aucun recruteur. « Replanifier en déplaçant le moins
-  d'entretiens possible » est `changes`, les entretiens du planning de
+  équipe n'y compte pour aucun recruteur. « Que personne ne fasse tous les
+  entretiens », « répartir le travail entre Sam et Tom » est
+  `recruiter-load`, le temps que chaque recruteur passe en entretien, le
+  plus chargé d'abord ; il agit là où l'on peut choisir qui fait le travail
+  (un choix comme `[Sam, Tom]`, une équipe, un invité), et chaque entretien
+  est une charge, donc il vient toujours après ce qui fait tenir les
+  rencontres : `[complete-candidates, meetings, recruiter-load]`.
+  « Replanifier en déplaçant le moins d'entretiens possible » est
+  `changes`, les entretiens du planning de
   départ que le nouveau déplace ou annule, après ce qui ne doit pas en
   souffrir : `[meetings, changes, recruiter-span]` ; « avec le moins de
   personnes à prévenir » est `changed-agendas`, les candidats et recruteurs

@@ -269,6 +269,28 @@ const (
 	// Problem.Doubts reports it when no meeting is asked of a recruiter by
 	// name.
 	MaxRecruiterFairShare
+	// MinRecruiterLoad shares the work out between the recruiters: it
+	// minimises the time the most loaded recruiter spends in interviews,
+	// then the time of the next most loaded, and so on down to the least —
+	// the lexicographic minimax of Luss (1999) on the recruiters' time. The
+	// load of a recruiter is the time their interviews cover, in minutes,
+	// over the whole period: as a guest or as the member of a jury who comes
+	// along (Request.With) like any other, and a sitting that holds several
+	// candidates at once (Recruiter.Capacity) counts its time once. How long
+	// a recruiter is there does not matter: an hour of interviews is an
+	// hour, for whoever came for the morning as for whoever stays all day,
+	// and Recruiter.MinGap is what keeps a short day from being filled.
+	//
+	// It tells schedules apart where there is a choice of who does the
+	// work: a choice between recruiters (Request.Choice), a team met by any
+	// one of its members, a guest who may stay at home, and which candidates
+	// are served when they do not all fit. Every interview is a load, so it
+	// is listed after the objectives that hold the meetings: before them,
+	// the lightest schedule holds nothing, which Problem.Doubts reports.
+	//
+	// It stands for one criterion, with its own Score, per recruiter: the
+	// load of the most loaded (Score.Rank 1), of the next (2), and so on.
+	MinRecruiterLoad
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -300,6 +322,7 @@ var objectiveNames = map[Objective][2]string{
 	MinChanges:             {"changes", "keep the interviews of the schedule to start from where they were: minimise those moved or cancelled"},
 	MinChangedAgendas:      {"changed-agendas", "minimise the people whose agenda differs from the schedule to start from: an interview moved, cancelled or added"},
 	MaxRecruiterFairShare:  {"recruiter-fair-share", "share the meetings out fairly between the recruiters: raise the share of what was asked of them that the worst-served recruiter gets, then the next, and so on"},
+	MinRecruiterLoad:       {"recruiter-load", "share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on"},
 }
 
 // AllObjectives lists every objective.
@@ -307,7 +330,7 @@ func AllObjectives() []Objective {
 	return []Objective{
 		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MaxRecruiterFairShare, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
-		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
+		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterLoad, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
 		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
 	}
 }
@@ -378,7 +401,8 @@ func ParseObjectives(list string) ([]Objective, error) {
 
 // criterion is one level of the lexicographic optimisation: an objective,
 // and the level it counts: the priority for MaxPriorities, the days left for
-// MaxUrgency, the share for MaxFairShare.
+// MaxUrgency, the share for MaxFairShare and MaxRecruiterFairShare, the rank
+// of the recruiter, from 1 for the most loaded, for MinRecruiterLoad.
 type criterion struct {
 	obj   Objective
 	level int
@@ -432,8 +456,9 @@ func searchCriteria(p *Problem, objectives []Objective) []criterion {
 // criteria expands the objectives into criteria: MaxPriorities stands for
 // one criterion per priority of the candidates who have requests, the
 // highest first, MaxUrgency for one per number of days left, the fewest
-// first, and MaxFairShare for one per share a candidate may get short of
-// all, the least first.
+// first, MaxFairShare for one per share a candidate may get short of all,
+// the least first, and MinRecruiterLoad for one per recruiter, the most
+// loaded first.
 func criteria(p *Problem, objectives []Objective) []criterion {
 	var out []criterion
 
@@ -444,6 +469,12 @@ func criteria(p *Problem, objectives []Objective) []criterion {
 		case MaxFairShare, MaxRecruiterFairShare:
 			for _, sh := range p.shareLevels(obj) {
 				out = append(out, criterion{obj: obj, share: sh})
+			}
+
+			continue
+		case MinRecruiterLoad:
+			for rank := range p.Recruiters {
+				out = append(out, criterion{obj: obj, level: rank + 1})
 			}
 
 			continue
@@ -504,6 +535,8 @@ func (cr criterion) score(value int) Score {
 		sc.DaysLeft = cr.level
 	case MaxFairShare, MaxRecruiterFairShare:
 		sc.Held, sc.Asked = cr.share.held, cr.share.asked
+	case MinRecruiterLoad:
+		sc.Rank = cr.level
 	default:
 	}
 

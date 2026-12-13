@@ -22,7 +22,8 @@ type Interview struct {
 }
 
 // Score is the value reached on one objective, or on one level of
-// MaxPriorities or MaxUrgency.
+// MaxPriorities, MaxUrgency, MaxFairShare, MaxRecruiterFairShare or
+// MinRecruiterLoad.
 type Score struct {
 	Objective Objective
 	// Priority is the priority level counted, for MaxPriorities.
@@ -35,6 +36,9 @@ type Score struct {
 	// MaxRecruiterFairShare, the recruiters who get Held of every Asked
 	// meetings asked of them.
 	Held, Asked int
+	// Rank is the recruiter counted, for MinRecruiterLoad: 1 for the most
+	// loaded, 2 for the next, and so on down to the least.
+	Rank int
 	// Value is a count for MaxPriorities and MaxUrgency (the complete
 	// candidates of the level), MaxFairShare (the candidates with the share),
 	// MaxRecruiterFairShare (the recruiters with the share),
@@ -42,7 +46,8 @@ type Score struct {
 	// MinRecruiters, MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits
 	// and MinPanelSpread, and minutes for the other
 	// objectives (for MinEndTimes: the sum of the end times, in minutes after
-	// midnight).
+	// midnight; for MinRecruiterLoad: the time the interviews of the
+	// recruiter of that rank cover).
 	Value int
 	// Proven tells whether Value is proven optimal, given the values reached
 	// on the previous objectives.
@@ -1149,7 +1154,8 @@ func candidateBreaks(s *Schedule, c int) int {
 
 // Evaluate computes the value of each objective of the options on the
 // schedule, MaxPriorities, MaxUrgency, MaxFairShare and
-// MaxRecruiterFairShare giving one score per level. Proven is left false.
+// MaxRecruiterFairShare giving one score per level, and MinRecruiterLoad
+// one per recruiter. Proven is left false.
 func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 	o, err := p.withDefaults(opts)
 	if err != nil {
@@ -1169,12 +1175,16 @@ func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 
 	var fair, rfair map[share]int // counted once for all the shares
 
+	var loads []int // and once for all the ranks
+
 	for i, cr := range crit {
 		switch {
 		case cr.obj == MaxFairShare && fair == nil:
 			fair = fairShares(p, held)
 		case cr.obj == MaxRecruiterFairShare && rfair == nil:
 			rfair = recruiterShares(p, held)
+		case cr.obj == MinRecruiterLoad && loads == nil:
+			loads = recruiterLoads(p, s.Interviews)
 		}
 
 		switch cr.obj {
@@ -1184,6 +1194,10 @@ func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 			continue
 		case MaxRecruiterFairShare:
 			scores[i] = cr.score(rfair[cr.share])
+
+			continue
+		case MinRecruiterLoad:
+			scores[i] = cr.score(loads[cr.level-1])
 
 			continue
 		default:
@@ -1355,6 +1369,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return fairShares(p, held)[cr.share]
 	case MaxRecruiterFairShare:
 		return recruiterShares(p, held)[cr.share]
+	case MinRecruiterLoad:
+		return recruiterLoads(p, s.Interviews)[cr.level-1]
 	case MaxGuestTime:
 		total := time.Duration(0)
 

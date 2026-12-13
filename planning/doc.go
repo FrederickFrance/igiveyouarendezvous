@@ -67,7 +67,8 @@
 // mobilised and their half-days, day by day, then the interviews and the
 // presence of the recruiters. [MaxFairShare], out of the default order,
 // shares the optional meetings out between the candidates, the worst served
-// first, and [MaxRecruiterFairShare] the meetings between the recruiters.
+// first, [MaxRecruiterFairShare] the meetings between the recruiters, and
+// [MinRecruiterLoad] the work, the most loaded recruiter first.
 //
 // # Search and check
 //
@@ -144,10 +145,11 @@
 // times exchanged along a chain of interviews, an alternating path of an
 // edge colouring (Gabow & Kariv, 1982), as at a job fair (Bartholdi &
 // McCroan, 1990); and, to know when no schedule can serve more candidates,
-// a knapsack of each recruiter's hours (Kellerer et al., 2004). Three
+// a knapsack of each recruiter's hours (Kellerer et al., 2004). Four
 // objectives come from it too: the lexicographic minimax of equitable
-// allocation, for the candidates and for the recruiters (MaxFairShare and
-// MaxRecruiterFairShare; Luss, 1999), and the minimal perturbation problem
+// allocation, on the meetings of the candidates and of the recruiters and
+// on the recruiters' time in interviews (MaxFairShare, MaxRecruiterFairShare
+// and MinRecruiterLoad; Luss, 1999), and the minimal perturbation problem
 // of timetabling (MinChanges; Müller et al., 2005). The
 // organisations, any one of whose delegates may hold each of their
 // meetings, are the complex preferences of trade events (Ernst et al.,

@@ -271,6 +271,7 @@
           "recruiter-idle",
           "recruiter-idle-spread",
           "recruiter-idle-max",
+          "recruiter-load",
           "panel-spread",
           "candidate-wait",
           "candidate-breaks",

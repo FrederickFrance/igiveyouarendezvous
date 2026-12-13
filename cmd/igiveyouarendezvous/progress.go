@@ -61,6 +61,23 @@ func progressJSON(pr planning.Progress) (string, error) {
 			continue
 		}
 
+		// The loads of the recruiters are one curve too: that of the most
+		// loaded, in minutes.
+		if isLoad(sc.Objective) {
+			j := fairRun(pr.Scores, i)
+			line.Scores = append(line.Scores, progressScore{
+				Objective: sc.Objective.String(),
+				Label:     label(sc),
+				Value:     loadMost(pr.Scores[i:j]),
+				Unit:      scoreUnit(sc.Objective),
+				Direction: scoreDirection(sc.Objective),
+				Proven:    fairProven(pr.Scores[i:j]),
+			})
+			i = j - 1
+
+			continue
+		}
+
 		line.Scores = append(line.Scores, progressScore{
 			Objective: sc.Objective.String(),
 			Label:     label(sc),
@@ -84,7 +101,7 @@ func progressJSON(pr planning.Progress) (string, error) {
 // scoreUnit tells what the value of an objective counts.
 func scoreUnit(obj planning.Objective) string {
 	switch obj {
-	case planning.MinRecruiterSpan, planning.MinCandidateWait, planning.MinEndTimes,
+	case planning.MinRecruiterSpan, planning.MinCandidateWait, planning.MinEndTimes, planning.MinRecruiterLoad,
 		planning.MinDayEnds, planning.MinCandidateDayEnds, planning.MinCandidateStays, planning.MinSpan, planning.MaxGuestTime:
 		return "minutes"
 	default:

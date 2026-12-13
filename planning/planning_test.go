@@ -523,19 +523,20 @@ func withoutTeams(all []planning.Objective) []planning.Objective {
 	return slices.DeleteFunc(all, func(o planning.Objective) bool { return o == planning.MaxTeamMembers })
 }
 
-// withoutLater leaves out the fair share, the changes, the changed agendas
-// and the recruiters' fair share, which came after the problems drawn at
-// random: they stay those they were, and so does what the tests say of the
-// search on them. A draw that changed with each new objective would turn
-// old misses of the search up as new failures, which the new objective has
-// nothing to do with; each has exhaustive comparisons of its own (see
-// TestFairShareAgainstBruteForce, TestChangesAgainstBruteForce,
-// TestChangedAgendasAgainstBruteForce and
-// TestRecruiterFairShareAgainstBruteForce), and the changes count nothing
+// withoutLater leaves out the fair share, the changes, the changed agendas,
+// the recruiters' fair share and their load, which came after the problems
+// drawn at random: they stay those they were, and so does what the tests
+// say of the search on them. A draw that changed with each new objective
+// would turn old misses of the search up as new failures, which the new
+// objective has nothing to do with; each has exhaustive comparisons of its
+// own (see TestFairShareAgainstBruteForce, TestChangesAgainstBruteForce,
+// TestChangedAgendasAgainstBruteForce,
+// TestRecruiterFairShareAgainstBruteForce and
+// TestRecruiterLoadAgainstBruteForce), and the changes count nothing
 // without a schedule to compare with anyway.
 func withoutLater(all []planning.Objective) []planning.Objective {
 	return slices.DeleteFunc(all, func(o planning.Objective) bool {
 		return o == planning.MaxFairShare || o == planning.MinChanges || o == planning.MinChangedAgendas ||
-			o == planning.MaxRecruiterFairShare
+			o == planning.MaxRecruiterFairShare || o == planning.MinRecruiterLoad
 	})
 }
