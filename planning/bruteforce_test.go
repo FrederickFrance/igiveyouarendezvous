@@ -88,19 +88,41 @@ func TestSearchKeepsAnOptimalStart(t *testing.T) {
 var exhaustiveResults sync.Map // seed → *exhaustiveResult
 
 type exhaustiveResult struct {
-	once  sync.Once
-	best  []int
-	sched *planning.Schedule
+	once    sync.Once
+	best    []int
+	sched   *planning.Schedule
+	givenUp bool // too large, in a deep run (see planning.DeepLimit)
 }
 
 // exhaustive returns bestSchedule for the problem of seed, computed once.
 func exhaustive(t *testing.T, seed uint64, p *planning.Problem, o planning.Options) ([]int, *planning.Schedule) {
 	t.Helper()
 
+	return exhaustiveWithin(t, seed, p, o, planning.DeepLimit(t), planning.DeepTooLarge)
+}
+
+// exhaustiveWithin is exhaustive with the limit of a deep run given, and
+// what giving up does (see bestScheduleWithin). A problem given up skips
+// the test that asked first, and leaves no result: the tests that ask after
+// it give it up as well, and are not failed for want of one.
+func exhaustiveWithin(
+	t *testing.T, seed uint64, p *planning.Problem, o planning.Options, limit time.Duration, giveUp func(testing.TB, time.Duration),
+) ([]int, *planning.Schedule) {
+	t.Helper()
+
 	v, _ := exhaustiveResults.LoadOrStore(seed, &exhaustiveResult{})
 	r := v.(*exhaustiveResult)
 
-	r.once.Do(func() { r.best, r.sched = bestSchedule(t, p, o) })
+	r.once.Do(func() {
+		r.givenUp = true // until the search returns: giving up leaves from inside it
+		r.best, r.sched = bestScheduleWithin(t, p, o, limit, giveUp)
+		r.givenUp = false
+	})
+
+	if r.givenUp {
+		giveUp(t, limit) // this test's comparison too: it does not return
+	}
+
 	require.NotNil(t, r.best, "the exhaustive search of seed %d failed", seed)
 
 	sched := *r.sched
@@ -210,9 +232,25 @@ func randomProblem(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 
 // bestSchedule enumerates every schedule, starting on the half-hours of
 // o.Day on the days that are not closed, and returns the best valid one and
-// its scores, in the lexicographic order of the objectives.
+// its scores, in the lexicographic order of the objectives. In a deep run,
+// a problem with too many schedules to go through is given up, and the test
+// skipped (see planning.DeepLimit).
 func bestSchedule(t *testing.T, p *planning.Problem, o planning.Options) ([]int, *planning.Schedule) {
 	t.Helper()
+
+	return bestScheduleWithin(t, p, o, planning.DeepLimit(t), planning.DeepTooLarge)
+}
+
+// bestScheduleWithin is bestSchedule with the limit of a deep run given,
+// nought being none, and giveUp, which is called past it and must skip the
+// test: planning.DeepTooLarge, which records the problem for the report of
+// the deep run.
+func bestScheduleWithin(
+	t *testing.T, p *planning.Problem, o planning.Options, limit time.Duration, giveUp func(testing.TB, time.Duration),
+) ([]int, *planning.Schedule) {
+	t.Helper()
+
+	deadline, schedules := time.Now().Add(limit), 0
 
 	var starts []time.Duration
 
@@ -281,6 +319,13 @@ func bestSchedule(t *testing.T, p *planning.Problem, o planning.Options) ([]int,
 
 	walk = func(r int) {
 		if r == len(p.Requests) {
+			// The clock, every few hundred schedules: reading it for each
+			// would take longer than going through them.
+			schedules++
+			if limit > 0 && schedules%256 == 0 && time.Now().After(deadline) {
+				giveUp(t, limit) // skips the test: it does not return
+			}
+
 			s := &planning.Schedule{Interviews: slices.Clone(interviews)}
 			for i := range s.Interviews {
 				s.Interviews[i].End = s.Interviews[i].Start + length(s.Interviews[i])

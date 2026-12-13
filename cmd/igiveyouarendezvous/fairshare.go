@@ -13,9 +13,10 @@ func isShare(obj planning.Objective) bool {
 	return obj == planning.MaxFairShare || obj == planning.MaxRecruiterFairShare
 }
 
-// fairRun returns the end of the run of scores of the share objective that
-// starts at i: it stands for one score per share a candidate, or a
-// recruiter, may get, which may be dozens in a forum, and is shown as one.
+// fairRun returns the end of the run of scores of the objective that starts
+// at i: a share objective stands for one score per share a candidate, or a
+// recruiter, may get, which may be dozens in a forum, and MinRecruiterLoad
+// for one per recruiter; each is shown as one.
 func fairRun(scores []planning.Score, i int) int {
 	j := i
 	for j < len(scores) && scores[j].Objective == scores[i].Objective {

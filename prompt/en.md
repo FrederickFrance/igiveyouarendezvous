@@ -149,8 +149,15 @@ has defaults):
   asked of each recruiter that are held, the worst served first; it shares
   out the candidates left out when not all of them fit, so it goes after
   what must come first: `[complete-candidates, recruiter-fair-share,
-  meetings]`. A choice or a team counts for no recruiter in it. "Plan again but move as few interviews as possible" is
-  `changes`, the interviews of the schedule given to start from that the
+  meetings]`. A choice or a team counts for no recruiter in it. "Nobody
+  should do all the interviews", "share the work between Sam and Tom" is
+  `recruiter-load`, the time each recruiter spends in interviews, the most
+  loaded first; it acts where there is a choice of who does the work (a
+  choice such as `[Sam, Tom]`, a team, a guest), and every interview is a
+  load, so it always goes after what holds the meetings:
+  `[complete-candidates, meetings, recruiter-load]`. "Plan again but move
+  as few interviews as possible" is `changes`, the interviews of the
+  schedule given to start from that the
   new one moves or cancels, after what must not suffer from it:
   `[meetings, changes, recruiter-span]`; "as few people to tell as
   possible" is `changed-agendas`, the candidates and recruiters whose

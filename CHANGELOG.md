@@ -7,6 +7,47 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.48.0] - 2026-12-13 "Samuel Vimes" 🥾
+
+### Added
+
+- **`recruiter-load`**, `MinRecruiterLoad` in the library: the work shared
+  out between the recruiters. It minimises the time the most loaded
+  recruiter spends in interviews, then the time of the next, and so on down
+  to the least loaded — the lexicographic minimax of Luss (1999) on the
+  recruiters' time, one score per recruiter (`Score.Rank`), shown as one
+  line: `recruiter-load   2h00: 1, 1h30: 3`. It tells schedules apart where
+  there is a choice of who does the work: a choice such as `[Sam, Tom]`
+  goes to whichever has the least to do, a team met by any one of its
+  members sends the least loaded, and when not every candidate fits, of the
+  ways to serve as many it takes the one that spares the busiest
+  recruiters. The load is the time the interviews of a recruiter take over
+  the whole period, as a guest or in a jury like any other; a sitting of
+  several candidates counts its time once, and how long a recruiter is
+  there does not matter. Every interview is a load, so it is listed after
+  the objectives that hold the meetings: before them the lightest schedule
+  holds nothing, and `-check` says so. Out of the default order.
+
+### Changed
+
+- **The weekly deep run plays in four parts side by side**
+  (`.github/workflows/deep.yml`, `scripts/deep.sh`), each on its machine
+  with a quarter of the 2,000 problems of every test, and a last job reports
+  for them all. Seven versions had each added comparisons with an exhaustive
+  search: one machine went through them in half an hour in November, and no
+  longer in the five hours a run is given.
+- **In a deep run, an exhaustive search that takes more than five minutes
+  on one problem is given up** (`DEEP_LIMIT`): the problem is counted in the
+  report, beside the best schedules the search missed, and fails nothing.
+  One small problem in a thousand has schedules by thousands of millions,
+  and the exhaustive search of one alone had lasted the best part of an
+  hour. The ordinary run of the tests has no limit, and changes in nothing.
+- **A deep run that is out of time says so**, with the tests that were
+  still running, where the issue it opened named no test at all; so does one
+  of which a part did not report.
+- The tests of the CI are given twenty minutes instead of the ten `go test`
+  gives a package: they take five there, and every version adds some.
+
 ## [0.47.0] - 2026-12-12 "Judy Hopps" 🐰
 
 ### Added

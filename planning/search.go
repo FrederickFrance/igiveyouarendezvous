@@ -792,7 +792,15 @@ type searcher struct {
 	rfFrom, rfTo int
 	rfHeld       []int
 	rfMeeting    []int
-	shareSkips   [][2]int // the ranges of crit vector leaves to others: those of the shares, in order
+	shareSkips   [][2]int // the ranges of crit vector leaves to others: those of the shares and of the loads, in order
+	// The criteria of MinRecruiterLoad are loadFrom to loadTo, one per
+	// recruiter, the most loaded first. loadOff[h] is what the fixed
+	// interviews of recruiter h count beside the slots they take (see
+	// fixLoads), and loads the buffer score sorts them in; both nil without
+	// the objective.
+	loadFrom, loadTo int
+	loadOff          []time.Duration
+	loads            []int
 	// changesAt is the index of MinChanges in crit, or -1; kept[o] are the
 	// starts at which option o holds an interview of Options.Previous as
 	// it was, nil without them or without MinChanges and MinChangedAgendas
@@ -914,6 +922,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 
 	s.indexFairShares()
 	s.indexRecruiterShares()
+	s.indexLoads()
 	s.indexShareSkips()
 	s.indexChanges()
 
@@ -2290,6 +2299,7 @@ func (s *searcher) apply(pr *prepared) {
 	}
 
 	s.keepFixed(pr.fixed)
+	s.fixLoads(pr.fixed)
 	s.bound = s.bounds()
 
 	for c, plan := range pr.plans {
@@ -3283,6 +3293,12 @@ type node struct {
 	// agendaDelta is the recruiters whose agenda the interviews placed
 	// change, less those they put back as it was (see agendaIncrease).
 	agendaDelta int
+	// loadTop is the highest load, in minutes, that the interviews placed
+	// bring a recruiter to, each counted on what the recruiter has now (see
+	// loadAfter): what steers MinRecruiterLoad, whose score has the loads
+	// themselves, with heldDelta after it when two placements bring
+	// somebody as high (see vector).
+	loadTop int
 }
 
 // indexJuries sets the tables of MinRecruiterPlaces and MinPanelSpread,
@@ -3306,6 +3322,10 @@ func (s *searcher) recruiterDeltas(n *node, opt *option, h, t, offset int) {
 	n.spanDelta += s.spanIncrease(u, t, t+opt.length)
 	n.gapDelta += s.gapIncrease(h, u, t, t+opt.length)
 	n.heldDelta += opt.length
+
+	if s.loadFrom < s.loadTo {
+		n.loadTop = max(n.loadTop, s.loadAfter(h, opt.length))
+	}
 
 	if s.first[u] < 0 {
 		n.usedDelta++
@@ -3882,7 +3902,13 @@ func (s *searcher) vector(dst []int, c int, n node) {
 	// count one share each, are left to fairShare: going through them one
 	// by one here, for every placement tried, took half the time of the
 	// search. Those of MaxRecruiterFairShare are counted by score, and are
-	// nought here.
+	// nought here; so are those of MinRecruiterLoad, one per recruiter, but
+	// the first two, which hold what steers the placement: the highest load
+	// it brings a recruiter to (see node.loadTop), then the time it takes
+	// of the recruiters in all, which tells apart two placements that
+	// bring somebody as high — an interview with a guest who comes, or
+	// with two members of a team, from the same with one. Nothing else is
+	// ever written on the others, which stay nought.
 	from := 0
 
 	for _, skip := range s.shareSkips {
@@ -3893,13 +3919,21 @@ func (s *searcher) vector(dst []int, c int, n node) {
 	s.vectorOf(dst, c, n, from, len(s.crit))
 	clear(dst[s.rfFrom:s.rfTo])
 	s.fairShare(dst, c, n.requests)
+
+	if s.loadFrom < s.loadTo {
+		dst[s.loadFrom] = n.loadTop
+	}
+
+	if s.loadFrom+1 < s.loadTo {
+		dst[s.loadFrom+1] = n.heldDelta
+	}
 }
 
-// indexShareSkips sets the ranges of the criteria of MaxFairShare and
-// MaxRecruiterFairShare, which vector leaves to others, in the order of
-// crit.
+// indexShareSkips sets the ranges of the criteria of MaxFairShare,
+// MaxRecruiterFairShare and MinRecruiterLoad, which vector leaves to others,
+// in the order of crit.
 func (s *searcher) indexShareSkips() {
-	for _, skip := range [][2]int{{s.fairFrom, s.fairTo}, {s.rfFrom, s.rfTo}} {
+	for _, skip := range [][2]int{{s.fairFrom, s.fairTo}, {s.rfFrom, s.rfTo}, {s.loadFrom, s.loadTo}} {
 		if skip[0] < skip[1] {
 			s.shareSkips = append(s.shareSkips, skip)
 		}
@@ -3973,7 +4007,7 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 			dst[i] = n.halfDelta
 		case MinRecruiterPlaces:
 			dst[i] = n.placeDelta
-		case MinPanelSpread, MaxFairShare, MaxRecruiterFairShare: // the share: never here (see vector)
+		case MinPanelSpread, MaxFairShare, MaxRecruiterFairShare, MinRecruiterLoad: // the shares and the loads: never here (see vector)
 			dst[i] = 0 // a share of the whole, counted by score
 		case MinRecruiterVisits:
 			dst[i] = n.usedDelta + n.gapDelta
@@ -4874,6 +4908,10 @@ func (s *searcher) score() []int {
 
 	if s.rfLevel != nil {
 		s.recruiterFairShare(score)
+	}
+
+	if s.loadFrom < s.loadTo {
+		s.recruiterLoad(score)
 	}
 
 	if s.wholeAt >= 0 && s.wholeLo >= 0 {

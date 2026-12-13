@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"testing"
+	"time"
 )
 
 // deepSeeds returns the seeds of a test that draws random problems: the
@@ -61,15 +62,59 @@ func deepMissed(t testing.TB, format string, args ...any) {
 
 	line := fmt.Sprintf("%s: %s", t.Name(), fmt.Sprintf(format, args...))
 	t.Log("missed the best schedule: " + line)
+	deepRecord(t, "DEEP_MISSES", os.Getenv("DEEP_MISSES"), line)
+}
 
-	name := os.Getenv("DEEP_MISSES")
+// deepLimit returns how long the exhaustive search of one problem may take
+// in a deep run: DEEP_LIMIT, a duration such as 5m, which the deep run
+// sets. Nought, without it, is no limit: the problems the tests always
+// draw are searched to the end, as they always were.
+//
+// The schedules of a small problem are counted in thousands, and those of
+// one problem in a thousand, with a few requests more that nothing
+// constrains, in thousands of millions: the exhaustive search of one such
+// problem lasted the best part of an hour, and a deep run stopped by the
+// clock says nothing of the thousands of problems it went through.
+func deepLimit(t testing.TB) time.Duration {
+	t.Helper()
+
+	text := os.Getenv("DEEP_LIMIT")
+	if text == "" {
+		return 0
+	}
+
+	limit, err := time.ParseDuration(text)
+	if err != nil || limit <= 0 {
+		t.Fatalf("DEEP_LIMIT=%q: a duration, such as 5m", text)
+	}
+
+	return limit
+}
+
+// deepTooLarge gives up a problem whose exhaustive search takes longer than
+// limit (see deepLimit): it records it, a line of the file named by
+// DEEP_TOO_LARGE, which the deep run counts and reports, and skips the
+// test. Nothing was learnt of the search on that problem, and nothing
+// failed: its best schedule is not known.
+func deepTooLarge(t testing.TB, limit time.Duration) {
+	t.Helper()
+
+	deepRecord(t, "DEEP_TOO_LARGE", os.Getenv("DEEP_TOO_LARGE"), t.Name())
+	t.Skipf("too large for the exhaustive search: given up after %v", limit)
+}
+
+// deepRecord adds line to the file name, which the variable of the
+// environment called variable gave; without a name, it does nothing.
+func deepRecord(t testing.TB, variable, name, line string) {
+	t.Helper()
+
 	if name == "" {
 		return
 	}
 
 	f, err := os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
-		t.Fatalf("DEEP_MISSES: %v", err)
+		t.Fatalf("%s: %v", variable, err)
 	}
 
 	_, err = fmt.Fprintln(f, line)
@@ -78,7 +123,7 @@ func deepMissed(t testing.TB, format string, args ...any) {
 	}
 
 	if err != nil {
-		t.Fatalf("DEEP_MISSES: %v", err)
+		t.Fatalf("%s: %v", variable, err)
 	}
 }
 

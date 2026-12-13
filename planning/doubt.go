@@ -71,6 +71,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.optionalTeamDoubts(o)...)
 	out = append(out, p.fairShareDoubts(o)...)
 	out = append(out, p.recruiterFairShareDoubts(o)...)
+	out = append(out, p.loadDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
 
 	return out
@@ -226,6 +227,24 @@ func (p *Problem) recruiterFairShareDoubts(o Options) []Doubt {
 		About: "objectives",
 		Text: fmt.Sprintf("%q and no meeting asked of a recruiter by name: a choice or a team is asked of whichever of "+
 			"them comes, and counts for nobody, so it counts nothing", MaxRecruiterFairShare.String()),
+	}}
+}
+
+// loadDoubts reports MinRecruiterLoad when nothing before it holds the
+// meetings: every interview is a load, so the lightest schedule is the one
+// that holds nothing, which is hardly what the objectives listed after it
+// are there for.
+func (p *Problem) loadDoubts(o Options) []Doubt {
+	at := slices.Index(o.Objectives, MinRecruiterLoad)
+	if at < 0 || slices.ContainsFunc(o.Objectives[:at], holdsMeetings) {
+		return nil
+	}
+
+	return []Doubt{{
+		About: "objectives",
+		Text: fmt.Sprintf("%q before every objective that holds the meetings: every interview is a load, so the "+
+			"lightest schedule holds nothing — list it after %q or %q, to share out the work they ask for",
+			MinRecruiterLoad.String(), MaxCompleteCandidates.String(), MaxMeetings.String()),
 	}}
 }
 

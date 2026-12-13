@@ -206,9 +206,9 @@ type Request struct {
 	// how long), with the shares of MaxFairShare and, for a guest asked by
 	// name, MaxRecruiterFairShare: they come when one of them ranks before
 	// the objectives their presence weighs on (MinRecruiters,
-	// MinRecruiterSpan and the like), only where they cost nothing when they
-	// rank after them, and never when none is among the objectives, which
-	// Problem.Doubts reports.
+	// MinRecruiterSpan, MinRecruiterLoad and the like), only where they cost
+	// nothing when they rank after them, and never when none is among the
+	// objectives, which Problem.Doubts reports.
 	//
 	// A candidate whose every request is optional needs nothing: what they
 	// hold is a bonus from end to end, counted as meetings and never as a

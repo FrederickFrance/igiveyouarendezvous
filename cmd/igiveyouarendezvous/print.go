@@ -171,7 +171,7 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 
 	tw = tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
 
-	n := 0 // the lines, the shares of a share objective making one
+	n := 0 // the lines, the shares of a share objective making one, and the loads of the recruiters
 
 	for i := 0; i < len(s.Scores); i++ {
 		sc := s.Scores[i]
@@ -179,9 +179,12 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 
 		text, proven := scoreText(p, s, pe, sc), sc.Proven
 
-		if isShare(sc.Objective) {
-			j := fairRun(s.Scores, i)
+		switch j := fairRun(s.Scores, i); {
+		case isShare(sc.Objective):
 			text, proven = fairText(p, s.Scores[i:j]), fairProven(s.Scores[i:j])
+			i = j - 1
+		case isLoad(sc.Objective):
+			text, proven = loadText(s.Scores[i:j]), fairProven(s.Scores[i:j])
 			i = j - 1
 		}
 
@@ -705,6 +708,14 @@ func progressText(scores []planning.Score) string {
 			j := fairRun(scores, i)
 			held, asked := fairLeast(scores[i:j])
 			parts = append(parts, sc.Objective.String()+" least "+shareText(held, asked))
+			i = j - 1
+
+			continue
+		}
+
+		if isLoad(sc.Objective) { // the most loaded recruiter, for all of them
+			j := fairRun(scores, i)
+			parts = append(parts, sc.Objective.String()+" most "+hours(loadMost(scores[i:j])))
 			i = j - 1
 
 			continue

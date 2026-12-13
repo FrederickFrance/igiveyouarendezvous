@@ -907,6 +907,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `recruiter-idle` | minimise the free time inside the recruiters' days: from their first interview to the end of their last, less the interviews themselves |
 | `recruiter-idle-spread` | minimise the difference between the recruiter with the most free time inside their day and the one with the least, among those with at least two interviews that day |
 | `recruiter-idle-max` | minimise the longest free time inside a recruiter's day: the day where somebody waits the most |
+| `recruiter-load` | share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on (see below) |
 | `panel-spread` | minimise the difference between the jury that holds the most interviews and the one that holds the least, among the juries by name (`panels`): days of the same length; a jury nobody meets holds none |
 | `candidate-wait` | minimise the time candidates wait between two interviews of a day (useful when `max-gap` is not `0`) |
 | `candidate-breaks` | minimise the times a candidate is left waiting between two interviews of a day, counting each wait once however long it lasts |
@@ -980,6 +981,39 @@ leaving one of them with half their day empty. Listed after
 before it, it may serve fewer to share out better. The output sums it up
 the same way, the recruiters by the share they get:
 `recruiter-fair-share   3/4: 1, all: 5`.
+
+`recruiter-load` shares out **the work**, where `recruiter-fair-share`
+shares out the meetings asked for: it shortens the time the most loaded
+recruiter spends in interviews, then the time of the next, and so on down
+to the least loaded. It tells schedules apart where there is a choice of
+who does the work: a candidate who asks for `[Sam, Tom]` goes to whichever
+of the two has the least to do, a team met by any one of its members sends
+the least loaded, and when not every candidate fits, of the ways to serve
+as many it takes the one that spares the busiest recruiters. A recruiter's
+load is the time their interviews take over the whole period, as a guest or
+in a jury like any other; a sitting of several candidates (`capacity`)
+counts its time once. How long a recruiter is there does not matter: an
+hour of interviews is an hour, for whoever came for the morning as for
+whoever stays all day, and `recruiter-min-gap` is what keeps a short day
+from being filled. Every interview is a load, so it goes **after** the
+objectives that hold the meetings:
+
+```yaml
+objectives: [complete-candidates, meetings, recruiter-load]
+```
+
+Before them, the lightest schedule is the one that holds nothing, and
+`-check` says so. The output shows the recruiters by load, the most loaded
+first: `recruiter-load   2h00: 1, 1h30: 3` is one recruiter with two hours
+of interviews and three with an hour and a half. The search has no bound
+for it: the line is proven only when nobody has an interview.
+
+In [example/assessors.yaml](example/assessors.yaml), nine candidates each
+meet the manager and one of three assessors, and nothing there keeps the
+search from giving six of them to one assessor and none to another, when
+the days are the shorter for it. With `recruiter-load` after `priorities`,
+each assessor hears three: `recruiter-load   4h30: 1, 2h15: 3`, the manager
+whom everybody meets, then the three assessors.
 
 `candidate-wait` and `recruiter-span` count time; `candidate-breaks` and
 `recruiter-breaks` count **times**. One gap of three hours is one break and
@@ -1108,7 +1142,8 @@ half-days, the output says when the candidates of each leave: `leave at
   "direction":"min","proven":false}]}`. The demo draws its curves from it.
   `fair-share` is one score there, the least share a candidate gets, with
   the unit `"percent"`, and `recruiter-fair-share` the least share a
-  recruiter gets.
+  recruiter gets; `recruiter-load` is one score too, the time of the most
+  loaded recruiter, in minutes.
   Both go to the standard error output, so the schedule on the standard
   output stays clean.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
@@ -1388,7 +1423,11 @@ problems, new ones each week, searches a hundred big ones, of up to two
 hundred candidates, and ten of a thousand and more, where no best schedule
 is known but every rule must hold, and opens an issue naming the seed of
 any that fails: `DEEP_FROM=<seed> DEEP_SEEDS=1 go test -run <test> ./planning/`
-plays it again. A version tag (`git tag v0.1.0
+plays it again. It runs in four parts side by side, each on its machine
+with a quarter of the problems, and a last job reports for them all; an
+exhaustive search that takes more than five minutes on one problem is
+given up, and the problem counted in the report beside the best schedules
+the search missed: neither fails the run. A version tag (`git tag v0.1.0
 && git push origin v0.1.0`) publishes a release with the ready-to-use zips of
 the tutorial (`.github/workflows/release.yml`, `scripts/package.sh`), each
 with an attestation of where it comes from, from 0.36.0 on: `gh attestation
@@ -1460,9 +1499,10 @@ Karp, 1962); two times exchanged along a chain of interviews (`-kempe`), an
 alternating path of an edge colouring (Gabow & Kariv, 1982), as at a job
 fair (Bartholdi & McCroan, 1990); and, to know when no schedule can serve
 more candidates, a knapsack of each recruiter's hours (Kellerer et al.,
-2004). Three objectives come from it too: the lexicographic minimax of
-equitable allocation, for the candidates and for the recruiters
-(`fair-share` and `recruiter-fair-share`; Luss, 1999), and the minimal
+2004). Four objectives come from it too: the lexicographic minimax of
+equitable allocation, on the meetings of the candidates and of the
+recruiters and on the recruiters' time in interviews (`fair-share`,
+`recruiter-fair-share` and `recruiter-load`; Luss, 1999), and the minimal
 perturbation problem of timetabling (`changes`; Müller et al., 2005). The
 organisations, any one of whose delegates may hold each of their meetings,
 are the complex preferences of trade events (Ernst et al., 2008).
