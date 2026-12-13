@@ -2,6 +2,7 @@ package planning_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,11 +66,11 @@ func TestDoubtsReportARequiredCandidateWithoutRoom(t *testing.T) {
 	require.Contains(t, doubts[0].Text, "they cannot be served at all")
 }
 
-// A guest is invited for the meetings held or for the time spent with them,
-// and for nothing else: without either objective no guest ever comes, and the file that says "optional"
-// plans as if the word were not there. It is said once, with the first of
-// them, and not at all when the objective is there or when nobody is
-// optional.
+// A guest is invited for the meetings held, for the time spent with them,
+// or for the shares, and for nothing else: without any of these objectives
+// no guest ever comes, and the file that says "optional" plans as if the
+// word were not there. It is said once, with the first of them, and not at
+// all when the objective is there or when nobody is optional.
 func TestDoubtsReportGuestsNothingPaysFor(t *testing.T) {
 	t.Parallel()
 
@@ -96,18 +97,32 @@ func TestDoubtsReportGuestsNothingPaysFor(t *testing.T) {
 	require.Len(t, doubts, 1)
 	require.Equal(t, "objectives", doubts[0].About)
 	require.Equal(t, `2 optional meetings (the first: The cathedral with Friend) and nothing to hold them for: `+
-		`a guest costs their time like anybody, and only "meetings" and "guest-time" count them — add one `+
-		`of them to the objectives, before those on the recruiters' time, or the guests all stay at home`,
+		`a guest costs their time like anybody, and only "meetings", "guest-time" and "fair-share" count them, `+
+		`and "recruiter-fair-share" a guest asked by name — add one of them to the objectives, before those `+
+		`on the recruiters' time, or the guests all stay at home`,
 		doubts[0].Text)
 
-	// With the meetings among the objectives, wherever they rank, or the
-	// guests' time.
+	// With the meetings among the objectives, wherever they rank, the
+	// guests' time, or a share: a guest held is a larger share of what the
+	// candidate asked for, and of what was asked of the recruiter.
 	objectives := o.Objectives
-	o.Objectives = append(slices.Clone(objectives), planning.MaxMeetings)
-	require.Empty(t, p.Doubts(o))
+	for _, obj := range []planning.Objective{planning.MaxMeetings, planning.MaxGuestTime, planning.MaxFairShare,
+		planning.MaxRecruiterFairShare} {
+		o.Objectives = append(slices.Clone(objectives), obj)
+		require.Empty(t, p.Doubts(o), obj)
+	}
 
-	o.Objectives = append(slices.Clone(objectives), planning.MaxGuestTime)
-	require.Empty(t, p.Doubts(o))
+	// The recruiters' share counts the guests asked by name, not those of a
+	// choice, asked of whichever comes.
+	p.Requests[3].Choice, p.Requests[3].Meeting = 1, 1
+	p.Requests = append(p.Requests, planning.Request{Candidate: 1, Recruiter: 1, Optional: true, Choice: 1, Meeting: 1})
+	o.Objectives = append(slices.Clone(objectives), planning.MaxRecruiterFairShare)
+	doubts = p.Doubts(o)
+	require.Len(t, doubts, 1)
+	require.True(t, strings.HasPrefix(doubts[0].Text, "2 optional meetings (the first: A drink with Friend)"), doubts[0].Text)
+
+	p.Requests = p.Requests[:4]
+	p.Requests[3].Choice, p.Requests[3].Meeting = 0, 0
 
 	// With the objectives of the program, which count the meetings.
 	o.Objectives = nil

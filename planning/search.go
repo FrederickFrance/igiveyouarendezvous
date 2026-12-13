@@ -782,6 +782,17 @@ type searcher struct {
 	// criteria are fairFrom to fairTo, one after the other.
 	fairLevel        [][]int
 	fairFrom, fairTo int
+	// rfLevel[r][k], for MaxRecruiterFairShare: the criterion recruiter r
+	// counts on with k of the meetings asked of them held, -1 with all of
+	// them; empty for a recruiter asked for none, and nil when it is no
+	// objective. Its criteria are rfFrom to rfTo; rfHeld counts the
+	// meetings held with each recruiter, and rfMeeting is the meeting each
+	// request is one of, -1 for none (see recruiterMeetings).
+	rfLevel      [][]int
+	rfFrom, rfTo int
+	rfHeld       []int
+	rfMeeting    []int
+	shareSkips   [][2]int // the ranges of crit vector leaves to others: those of the shares, in order
 	// changesAt is the index of MinChanges in crit, or -1; kept[o] are the
 	// starts at which option o holds an interview of Options.Previous as
 	// it was, nil without them or without MinChanges and MinChangedAgendas
@@ -902,6 +913,8 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 	}
 
 	s.indexFairShares()
+	s.indexRecruiterShares()
+	s.indexShareSkips()
 	s.indexChanges()
 
 	for o, opt := range in.options {
@@ -2204,6 +2217,10 @@ func (s *searcher) apply(pr *prepared) {
 	for _, iv := range pr.fixed {
 		if s.org != nil {
 			s.holdFixedShared(iv)
+		}
+
+		if s.rfLevel != nil {
+			s.holdRecruiterShares(iv.Requests, true)
 		}
 
 		// The slots the interview overlaps, even when it is off the grid.
@@ -3864,10 +3881,31 @@ func (s *searcher) vector(dst []int, c int, n node) {
 	// The criteria of MaxFairShare, which may be hundreds in a forum and
 	// count one share each, are left to fairShare: going through them one
 	// by one here, for every placement tried, took half the time of the
-	// search.
-	s.vectorOf(dst, c, n, 0, s.fairFrom)
-	s.vectorOf(dst, c, n, s.fairTo, len(s.crit))
+	// search. Those of MaxRecruiterFairShare are counted by score, and are
+	// nought here.
+	from := 0
+
+	for _, skip := range s.shareSkips {
+		s.vectorOf(dst, c, n, from, skip[0])
+		from = skip[1]
+	}
+
+	s.vectorOf(dst, c, n, from, len(s.crit))
+	clear(dst[s.rfFrom:s.rfTo])
 	s.fairShare(dst, c, n.requests)
+}
+
+// indexShareSkips sets the ranges of the criteria of MaxFairShare and
+// MaxRecruiterFairShare, which vector leaves to others, in the order of
+// crit.
+func (s *searcher) indexShareSkips() {
+	for _, skip := range [][2]int{{s.fairFrom, s.fairTo}, {s.rfFrom, s.rfTo}} {
+		if skip[0] < skip[1] {
+			s.shareSkips = append(s.shareSkips, skip)
+		}
+	}
+
+	slices.SortFunc(s.shareSkips, func(a, b [2]int) int { return a[0] - b[0] })
 }
 
 // vectorOf is vector on the criteria from to to.
@@ -3935,7 +3973,7 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 			dst[i] = n.halfDelta
 		case MinRecruiterPlaces:
 			dst[i] = n.placeDelta
-		case MinPanelSpread, MaxFairShare: // the share: never here (see vector)
+		case MinPanelSpread, MaxFairShare, MaxRecruiterFairShare: // the share: never here (see vector)
 			dst[i] = 0 // a share of the whole, counted by score
 		case MinRecruiterVisits:
 			dst[i] = n.usedDelta + n.gapDelta
@@ -4515,6 +4553,10 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 			}
 		}
 
+		if s.rfLevel != nil {
+			s.holdRecruiterShares(opt.requests, busy)
+		}
+
 		// One interview takes one room however many recruiters sit in it,
 		// which is why this is counted here and not in the loop above.
 		if s.atSlot != nil && !shared {
@@ -4828,6 +4870,10 @@ func (s *searcher) score() []int {
 
 	if s.panelSpreadAt >= 0 {
 		score[s.panelSpreadAt] += spreadOf(s.juryAt)
+	}
+
+	if s.rfLevel != nil {
+		s.recruiterFairShare(score)
 	}
 
 	if s.wholeAt >= 0 && s.wholeLo >= 0 {

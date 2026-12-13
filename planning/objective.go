@@ -247,6 +247,28 @@ const (
 	// MinChanges, with objectives before it, Search first searches on
 	// those alone (see Search).
 	MinChangedAgendas
+	// MaxRecruiterFairShare is MaxFairShare on the recruiters' side: the
+	// share of the meetings asked of a recruiter that are held is raised for
+	// whoever has the least, then for the next, and so on, at whatever cost
+	// to the best served. A meeting is asked of a recruiter when a request
+	// names them, as a guest too (Request.Optional); one of an organisation
+	// counts once, whichever delegate holds it. A choice or a team is asked
+	// of whichever of them comes, and the members of a jury who come along
+	// (Request.With) are brought rather than asked: these count for nobody.
+	//
+	// Where MaxFairShare can only share out the meetings nobody needs, a
+	// candidate being served whole or not at all, this one shares out the
+	// losses when not every candidate fits: of the ways to leave ten
+	// candidates out, MaxCompleteCandidates sees no difference, and this
+	// one picks the one that spreads what is lost between the recruiters,
+	// rather than leaving one of them with half their day empty.
+	//
+	// Like MaxFairShare, it stands for one criterion, with its own Score, per
+	// share a recruiter may get short of all, the least first: how many
+	// recruiters get exactly that share, the fewer the better.
+	// Problem.Doubts reports it when no meeting is asked of a recruiter by
+	// name.
+	MaxRecruiterFairShare
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -277,12 +299,13 @@ var objectiveNames = map[Objective][2]string{
 	MaxFairShare:           {"fair-share", "share the meetings out fairly: raise the share of what they asked that the worst-served candidate gets, then the next, and so on"},
 	MinChanges:             {"changes", "keep the interviews of the schedule to start from where they were: minimise those moved or cancelled"},
 	MinChangedAgendas:      {"changed-agendas", "minimise the people whose agenda differs from the schedule to start from: an interview moved, cancelled or added"},
+	MaxRecruiterFairShare:  {"recruiter-fair-share", "share the meetings out fairly between the recruiters: raise the share of what was asked of them that the worst-served recruiter gets, then the next, and so on"},
 }
 
 // AllObjectives lists every objective.
 func AllObjectives() []Objective {
 	return []Objective{
-		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MinRecruiters,
+		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MaxRecruiterFairShare, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
 		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
@@ -418,8 +441,8 @@ func criteria(p *Problem, objectives []Objective) []criterion {
 		var levels []int
 
 		switch obj {
-		case MaxFairShare:
-			for _, sh := range p.shareLevels() {
+		case MaxFairShare, MaxRecruiterFairShare:
+			for _, sh := range p.shareLevels(obj) {
 				out = append(out, criterion{obj: obj, share: sh})
 			}
 
@@ -479,7 +502,7 @@ func (cr criterion) score(value int) Score {
 		sc.Priority = cr.level
 	case MaxUrgency:
 		sc.DaysLeft = cr.level
-	case MaxFairShare:
+	case MaxFairShare, MaxRecruiterFairShare:
 		sc.Held, sc.Asked = cr.share.held, cr.share.asked
 	default:
 	}
@@ -544,11 +567,17 @@ func (p *Problem) meetingsAsked() []int {
 // shareLevels returns the shares a candidate may get short of all, given
 // the meetings each one asks for, the least first: the levels of
 // MaxFairShare. A candidate who asks for three may get 0, 1/3 or 2/3; one
-// who asks for two, 0 or 1/2.
-func (p *Problem) shareLevels() []share {
+// who asks for two, 0 or 1/2. For MaxRecruiterFairShare, the same for the
+// recruiters, given the meetings asked of each one.
+func (p *Problem) shareLevels(obj Objective) []share {
 	var out []share
 
-	for _, n := range p.meetingsAsked() {
+	asked := p.meetingsAsked()
+	if obj == MaxRecruiterFairShare {
+		asked, _ = p.recruiterMeetings()
+	}
+
+	for _, n := range asked {
 		for k := range n {
 			if sh := shareOf(k, n); !slices.Contains(out, sh) {
 				out = append(out, sh)

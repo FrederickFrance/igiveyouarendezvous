@@ -896,6 +896,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `meetings` | maximise the meetings held |
 | `team-members` | maximise the members of the teams present at the meetings with them; last by default when a candidate meets a team (see `teams`) |
 | `fair-share` | share the meetings out fairly between the candidates: raise the share of what they asked that the worst served gets, then the next, and so on (see below) |
+| `recruiter-fair-share` | the same between the recruiters: raise the share of the meetings asked of them that the worst served recruiter gets, then the next, and so on (see below) |
 | `recruiters` | minimise the recruiters who have at least one interview, day by day: a recruiter who comes on two days counts two |
 | `recruiter-half-days` | minimise the half-days (morning, afternoon) in which recruiters have an interview, summed over the recruiters and the days |
 | `recruiter-places` | minimise the places where recruiters have an interview, day by day: the rooms a member of several juries goes to; without places, the days they come |
@@ -961,6 +962,24 @@ nobody has left out and the others past the third: `fair-share   1/3: 2,
 1/2: 5, all: 14`. The search has no bound for a share some candidate is
 left with: the line is proven only when everybody gets all they asked for.
 In a large forum, each move of the search takes longer with it.
+
+`recruiter-fair-share` does the same **between the recruiters**: the share
+of the meetings asked of a recruiter that are held, raised for whoever has
+the least, then for the next. A meeting is asked of a recruiter when a
+request names them, as a guest too; one of an organisation counts once,
+whichever delegate holds it. A choice (`[Sam, Tom]`) and a team are asked of
+whichever of them comes, and the members of a jury who come along (`with`)
+are brought rather than asked: these count for nobody, and when nothing else
+is asked, `-check` says that it counts nothing. Where `fair-share` only
+shares out the optional meetings, this one shares out **the losses when not
+every candidate fits**: of the ways to leave ten candidates out,
+`complete-candidates` sees no difference, and `recruiter-fair-share` picks
+the one that spreads what is lost between the recruiters, rather than
+leaving one of them with half their day empty. Listed after
+`complete-candidates`, it chooses among the schedules that serve as many;
+before it, it may serve fewer to share out better. The output sums it up
+the same way, the recruiters by the share they get:
+`recruiter-fair-share   3/4: 1, all: 5`.
 
 `candidate-wait` and `recruiter-span` count time; `candidate-breaks` and
 `recruiter-breaks` count **times**. One gap of three hours is one break and
@@ -1088,7 +1107,8 @@ half-days, the output says when the candidates of each leave: `leave at
   [{"objective":"day-end","label":"day-end","value":1283,"unit":"minutes",
   "direction":"min","proven":false}]}`. The demo draws its curves from it.
   `fair-share` is one score there, the least share a candidate gets, with
-  the unit `"percent"`.
+  the unit `"percent"`, and `recruiter-fair-share` the least share a
+  recruiter gets.
   Both go to the standard error output, so the schedule on the standard
   output stays clean.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
@@ -1440,8 +1460,9 @@ Karp, 1962); two times exchanged along a chain of interviews (`-kempe`), an
 alternating path of an edge colouring (Gabow & Kariv, 1982), as at a job
 fair (Bartholdi & McCroan, 1990); and, to know when no schedule can serve
 more candidates, a knapsack of each recruiter's hours (Kellerer et al.,
-2004). Two objectives come from it too: the lexicographic minimax of
-equitable allocation (`fair-share`; Luss, 1999), and the minimal
+2004). Three objectives come from it too: the lexicographic minimax of
+equitable allocation, for the candidates and for the recruiters
+(`fair-share` and `recruiter-fair-share`; Luss, 1999), and the minimal
 perturbation problem of timetabling (`changes`; Müller et al., 2005). The
 organisations, any one of whose delegates may hold each of their meetings,
 are the complex preferences of trade events (Ernst et al., 2008).

@@ -203,10 +203,11 @@ type Request struct {
 	//
 	// A guest costs their time like anybody, and MaxMeetings and
 	// MaxGuestTime are the only objectives that count them (how often, and
-	// how long): they come when one of them ranks before the
-	// objectives their presence weighs on (MinRecruiters, MinRecruiterSpan
-	// and the like), only where they cost nothing when they rank after
-	// them, and never when neither is among the objectives, which
+	// how long), with the shares of MaxFairShare and, for a guest asked by
+	// name, MaxRecruiterFairShare: they come when one of them ranks before
+	// the objectives their presence weighs on (MinRecruiters,
+	// MinRecruiterSpan and the like), only where they cost nothing when they
+	// rank after them, and never when none is among the objectives, which
 	// Problem.Doubts reports.
 	//
 	// A candidate whose every request is optional needs nothing: what they

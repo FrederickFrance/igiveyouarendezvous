@@ -31,10 +31,13 @@ type Score struct {
 	DaysLeft int
 	// Held and Asked are the share counted, for MaxFairShare: the
 	// candidates who get Held of every Asked meetings they asked for, in
-	// lowest terms (0 and 1 for those who get none).
+	// lowest terms (0 and 1 for those who get none); for
+	// MaxRecruiterFairShare, the recruiters who get Held of every Asked
+	// meetings asked of them.
 	Held, Asked int
 	// Value is a count for MaxPriorities and MaxUrgency (the complete
 	// candidates of the level), MaxFairShare (the candidates with the share),
+	// MaxRecruiterFairShare (the recruiters with the share),
 	// MaxCompleteCandidates, MaxMeetings, MinInterviews,
 	// MinRecruiters, MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits
 	// and MinPanelSpread, and minutes for the other
@@ -1145,8 +1148,8 @@ func candidateBreaks(s *Schedule, c int) int {
 }
 
 // Evaluate computes the value of each objective of the options on the
-// schedule, MaxPriorities, MaxUrgency and MaxFairShare giving one score per
-// level. Proven is left false.
+// schedule, MaxPriorities, MaxUrgency, MaxFairShare and
+// MaxRecruiterFairShare giving one score per level. Proven is left false.
 func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 	o, err := p.withDefaults(opts)
 	if err != nil {
@@ -1164,17 +1167,26 @@ func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 	crit := criteria(p, o.Objectives)
 	scores := make([]Score, len(crit))
 
-	var fair map[share]int // counted once for all the shares
+	var fair, rfair map[share]int // counted once for all the shares
 
 	for i, cr := range crit {
-		if cr.obj == MaxFairShare {
-			if fair == nil {
-				fair = fairShares(p, held)
-			}
+		switch {
+		case cr.obj == MaxFairShare && fair == nil:
+			fair = fairShares(p, held)
+		case cr.obj == MaxRecruiterFairShare && rfair == nil:
+			rfair = recruiterShares(p, held)
+		}
 
+		switch cr.obj {
+		case MaxFairShare:
 			scores[i] = cr.score(fair[cr.share])
 
 			continue
+		case MaxRecruiterFairShare:
+			scores[i] = cr.score(rfair[cr.share])
+
+			continue
+		default:
 		}
 
 		scores[i] = cr.score(evaluate(p, o, s, cr, held))
@@ -1341,6 +1353,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return meetingsHeld(p, held)
 	case MaxFairShare:
 		return fairShares(p, held)[cr.share]
+	case MaxRecruiterFairShare:
+		return recruiterShares(p, held)[cr.share]
 	case MaxGuestTime:
 		total := time.Duration(0)
 
