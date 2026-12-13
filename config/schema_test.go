@@ -274,8 +274,10 @@ func TestTheReadmesKnowTheSameKeys(t *testing.T) {
 			want("`"+key+"`", "key travel."+key)
 		}
 
+		// An objective has its row in the table, and not only a word in a
+		// paragraph that mentions it.
 		for _, objective := range planning.AllObjectives() {
-			want("`"+objective.String()+"`", "objective "+objective.String())
+			want("\n| `"+objective.String()+"` |", "objective "+objective.String())
 		}
 	}
 }

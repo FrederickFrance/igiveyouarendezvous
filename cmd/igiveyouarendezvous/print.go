@@ -171,7 +171,7 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 
 	tw = tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
 
-	n := 0 // the lines, the shares of fair-share making one
+	n := 0 // the lines, the shares of a share objective making one
 
 	for i := 0; i < len(s.Scores); i++ {
 		sc := s.Scores[i]
@@ -179,7 +179,7 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 
 		text, proven := scoreText(p, s, pe, sc), sc.Proven
 
-		if sc.Objective == planning.MaxFairShare {
+		if isShare(sc.Objective) {
 			j := fairRun(s.Scores, i)
 			text, proven = fairText(p, s.Scores[i:j]), fairProven(s.Scores[i:j])
 			i = j - 1
@@ -701,10 +701,10 @@ func progressText(scores []planning.Score) string {
 	for i := 0; i < len(scores); i++ {
 		sc := scores[i]
 
-		if sc.Objective == planning.MaxFairShare { // the least share, for all of them
+		if isShare(sc.Objective) { // the least share, for all of them
 			j := fairRun(scores, i)
 			held, asked := fairLeast(scores[i:j])
-			parts = append(parts, "fair-share least "+shareText(held, asked))
+			parts = append(parts, sc.Objective.String()+" least "+shareText(held, asked))
 			i = j - 1
 
 			continue

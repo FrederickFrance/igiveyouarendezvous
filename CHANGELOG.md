@@ -7,6 +7,34 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.47.0] - 2026-12-12 "Judy Hopps" 🐰
+
+### Added
+
+- **`recruiter-fair-share`**, `MaxRecruiterFairShare` in the library: the
+  fair share on the recruiters' side. The share of the meetings asked of a
+  recruiter that are held is raised for whoever has the least, then for the
+  next, and so on — the lexicographic minimax of `fair-share` (Luss, 1999),
+  one score per share, shown as one line: `recruiter-fair-share   3/4: 1,
+  all: 5`. A meeting is asked of a recruiter when a request names them, as a
+  guest too; one of an organisation counts once. A choice and a team are
+  asked of whichever of them comes, and the members of a jury who come
+  along (`with`) are brought: these count for nobody, and `-check` says so
+  when nothing else is asked. Where `fair-share` only shares out the
+  optional meetings, this one shares out the losses when not every
+  candidate fits: of the ways to leave candidates out that serve as many,
+  it picks the one that spreads what is lost between the recruiters. Out of
+  the default order. `Problem.Sharing` tells how many candidates or
+  recruiters a share objective shares out between.
+
+### Fixed
+
+- `-check` said that the guests all stay at home when neither `meetings`
+  nor `guest-time` is among the objectives, even with `fair-share`, which
+  counts them too: a guest held is a larger share of what the candidate
+  asked for. It now names the objectives that count the guests, the
+  recruiters' share among them for a guest asked by name.
+
 ## [0.46.0] - 2026-12-11 "Agent Smith" 🕶️
 
 ### Added

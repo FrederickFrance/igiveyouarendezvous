@@ -941,6 +941,7 @@ choix d'un candidat ont des lieux.
 | `meetings` | maximise les rencontres tenues |
 | `team-members` | maximise les membres des équipes présents aux rencontres avec elles ; en dernier par défaut quand un candidat rencontre une équipe (voir `teams`) |
 | `fair-share` | répartit équitablement les rencontres entre les candidats : relève la part de ce qu'il a demandé qu'obtient le moins bien servi, puis celle du suivant, et ainsi de suite (voir plus bas) |
+| `recruiter-fair-share` | la même chose entre les recruteurs : relève la part des rencontres qu'on lui a demandées qu'obtient le recruteur le moins bien servi, puis celle du suivant, et ainsi de suite (voir plus bas) |
 | `recruiters` | minimise les recruteurs qui ont au moins un entretien, jour par jour : un recruteur qui vient deux jours compte deux |
 | `recruiter-half-days` | minimise les demi-journées (matin, après-midi) où des recruteurs ont un entretien, sommées sur les recruteurs et les jours |
 | `recruiter-places` | minimise les lieux où des recruteurs ont un entretien, jour par jour : les salles où va un membre de plusieurs jurys ; sans lieux, les jours où ils viennent |
@@ -1010,6 +1011,25 @@ que personne n'a ni celles qui suivent la troisième : `fair-share   1/3: 2,
 candidat : la ligne n'est prouvée que lorsque chacun obtient tout ce qu'il
 a demandé. Dans un grand forum, chaque mouvement de la recherche prend plus
 de temps avec lui.
+
+`recruiter-fair-share` fait de même **entre les recruteurs** : la part des
+rencontres demandées à un recruteur qui sont tenues, relevée pour celui qui
+en a le moins, puis pour le suivant. Une rencontre est demandée à un
+recruteur quand une demande le nomme, comme invité aussi ; celle d'une
+organisation compte une fois, quel que soit le délégué qui la tient. Un
+choix (`[Sam, Tom]`) et une équipe sont demandés à celui d'entre eux qui
+vient, et les membres d'un jury qui l'accompagnent (`with`) sont amenés
+plutôt que demandés : ils ne comptent pour personne, et quand rien d'autre
+n'est demandé, `-check` dit qu'il ne compte rien. Là où `fair-share` ne
+répartit que les rencontres facultatives, celui-ci répartit **les pertes
+quand tous les candidats ne tiennent pas** : entre les façons de laisser
+dix candidats de côté, `complete-candidates` ne voit pas de différence, et
+`recruiter-fair-share` choisit celle qui répartit la perte entre les
+recruteurs, plutôt que de laisser à l'un d'eux une demi-journée vide. Placé
+après `complete-candidates`, il choisit parmi les plannings qui en
+reçoivent autant ; avant, il peut en recevoir moins pour mieux répartir. La
+sortie le résume de la même façon, les recruteurs par part obtenue :
+`recruiter-fair-share   3/4: 1, all: 5`.
 
 `candidate-wait` et `recruiter-span` comptent du temps ; `candidate-breaks`
 et `recruiter-breaks` comptent des **fois**. Un trou de trois heures est une
@@ -1142,7 +1162,8 @@ average (morning 10:32, afternoon 15:32)`.
   "scores":[{"objective":"day-end","label":"day-end","value":1283,
   "unit":"minutes","direction":"min","proven":false}]}`. C'est ce que lit la
   démo pour tracer ses courbes. `fair-share` y est un seul score, la plus
-  petite part qu'obtient un candidat, avec l'unité `"percent"`. Les deux vont sur la sortie d'erreur, donc le
+  petite part qu'obtient un candidat, avec l'unité `"percent"`, et
+  `recruiter-fair-share` la plus petite part qu'obtient un recruteur. Les deux vont sur la sortie d'erreur, donc le
   planning de la sortie standard reste propre.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint. Un second Ctrl+C tue le
@@ -1508,9 +1529,10 @@ le long d'une chaîne d'entretiens (`-kempe`), un chemin alterné d'une
 coloration des arêtes (Gabow & Kariv, 1982), comme à un salon de l'emploi
 (Bartholdi & McCroan, 1990) ; et, pour savoir quand aucun planning ne peut
 recevoir plus de candidats, un sac à dos des heures de chaque recruteur
-(Kellerer et al., 2004). Deux objectifs en viennent aussi : le minimax
-lexicographique de l'allocation équitable (`fair-share` ; Luss, 1999), et
-le problème de la perturbation minimale des emplois du temps (`changes` ;
+(Kellerer et al., 2004). Trois objectifs en viennent aussi : le minimax
+lexicographique de l'allocation équitable, pour les candidats et pour les
+recruteurs (`fair-share` et `recruiter-fair-share` ; Luss, 1999), et le
+problème de la perturbation minimale des emplois du temps (`changes` ;
 Müller et al., 2005). Les organisations, dont n'importe quel délégué peut
 tenir chacune des rencontres, sont les préférences complexes des salons
 professionnels (Ernst et al., 2008).

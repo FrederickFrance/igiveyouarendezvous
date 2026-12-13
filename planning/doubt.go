@@ -70,6 +70,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.teamDoubts(o)...)
 	out = append(out, p.optionalTeamDoubts(o)...)
 	out = append(out, p.fairShareDoubts(o)...)
+	out = append(out, p.recruiterFairShareDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
 
 	return out
@@ -123,22 +124,31 @@ func (p *Problem) gridDoubts(o Options) []Doubt {
 }
 
 // guestDoubts reports the optional meetings nothing pays for. A guest costs
-// the time they spend like anybody, and the meetings held and the guests'
-// time are the only objectives that count them (see Request.Optional): when
-// neither MaxMeetings nor MaxGuestTime is among the objectives, no guest is
-// ever invited, which is hardly what
+// the time they spend like anybody, and the meetings held, the guests' time
+// and the shares are the only objectives that count them (see
+// Request.Optional): when neither MaxMeetings, MaxGuestTime nor
+// MaxFairShare is among the objectives, nor MaxRecruiterFairShare for a
+// guest asked by name, no guest is ever invited, which is hardly what
 // "optional" was written for. With it after the objectives on the
 // recruiters' time, a guest comes only where it costs nothing, and that may
 // well be what is meant: nothing is said then.
 func (p *Problem) guestDoubts(o Options) []Doubt {
-	if slices.Contains(o.Objectives, MaxMeetings) || slices.Contains(o.Objectives, MaxGuestTime) {
-		return nil
+	for _, obj := range []Objective{MaxMeetings, MaxGuestTime, MaxFairShare} {
+		if slices.Contains(o.Objectives, obj) {
+			return nil
+		}
+	}
+
+	var named []int // the guests MaxRecruiterFairShare counts: those asked by name
+
+	if slices.Contains(o.Objectives, MaxRecruiterFairShare) {
+		_, named = p.recruiterMeetings()
 	}
 
 	first, n := -1, 0
 
 	for r := range p.Requests {
-		if p.guest(r) {
+		if p.guest(r) && (len(named) == 0 || named[r] < 0) {
 			n++
 
 			if first < 0 {
@@ -154,10 +164,10 @@ func (p *Problem) guestDoubts(o Options) []Doubt {
 	return []Doubt{{
 		About: "objectives",
 		Text: fmt.Sprintf("%s (the first: %s with %s) and nothing to hold them for: a guest costs their time "+
-			"like anybody, and only %q and %q count them — add one of them to the objectives, before "+
-			"those on the recruiters' time, or the guests all stay at home",
+			"like anybody, and only %q, %q and %q count them, and %q a guest asked by name — add one of "+
+			"them to the objectives, before those on the recruiters' time, or the guests all stay at home",
 			plural(n, "optional meeting"), candidateOf(p, first), recruiterOf(p, first),
-			MaxMeetings.String(), MaxGuestTime.String()),
+			MaxMeetings.String(), MaxGuestTime.String(), MaxFairShare.String(), MaxRecruiterFairShare.String()),
 	}}
 }
 
@@ -201,6 +211,21 @@ func (p *Problem) fairShareDoubts(o Options) []Doubt {
 			"counts the candidates served, as %q does — it shares out the optional meetings: guests, optional "+
 			"meetings with a team, the meetings of a forum where nobody needs any one of them",
 			MaxFairShare.String(), MaxCompleteCandidates.String()),
+	}}
+}
+
+// recruiterFairShareDoubts reports MaxRecruiterFairShare when no meeting is
+// asked of a recruiter by name: choices and teams count for nobody (see
+// MaxRecruiterFairShare), and it then counts nothing.
+func (p *Problem) recruiterFairShareDoubts(o Options) []Doubt {
+	if !slices.Contains(o.Objectives, MaxRecruiterFairShare) || p.Sharing(MaxRecruiterFairShare) > 0 {
+		return nil
+	}
+
+	return []Doubt{{
+		About: "objectives",
+		Text: fmt.Sprintf("%q and no meeting asked of a recruiter by name: a choice or a team is asked of whichever of "+
+			"them comes, and counts for nobody, so it counts nothing", MaxRecruiterFairShare.String()),
 	}}
 }
 

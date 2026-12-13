@@ -156,7 +156,13 @@ a des valeurs par défaut) :
   demandé qu'obtient chaque candidat, les moins bien servis d'abord ; il ne
   répartit que des rencontres facultatives, donc il sert à un forum où
   toutes les rencontres sont `optional: true`, avant `meetings` :
-  `[fair-share, meetings]`. « Replanifier en déplaçant le moins
+  `[fair-share, meetings]`. « Qu'aucun recruteur ne garde une journée vide
+  pendant que les autres sont pleins » est `recruiter-fair-share`, la part
+  des rencontres demandées à chaque recruteur qui sont tenues, les moins
+  bien servis d'abord ; il répartit les candidats laissés de côté quand ils
+  ne tiennent pas tous, donc il vient après ce qui passe avant :
+  `[complete-candidates, recruiter-fair-share, meetings]`. Un choix ou une
+  équipe n'y compte pour aucun recruteur. « Replanifier en déplaçant le moins
   d'entretiens possible » est `changes`, les entretiens du planning de
   départ que le nouveau déplace ou annule, après ce qui ne doit pas en
   souffrir : `[meetings, changes, recruiter-span]` ; « avec le moins de

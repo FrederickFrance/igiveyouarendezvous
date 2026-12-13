@@ -7,12 +7,18 @@ import (
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
 
-// fairRun returns the end of the run of MaxFairShare scores that starts at
-// i: the objective stands for one score per share a candidate may get,
-// which may be dozens in a forum, and is shown as one.
+// isShare tells whether obj stands for one score per share: MaxFairShare
+// and MaxRecruiterFairShare.
+func isShare(obj planning.Objective) bool {
+	return obj == planning.MaxFairShare || obj == planning.MaxRecruiterFairShare
+}
+
+// fairRun returns the end of the run of scores of the share objective that
+// starts at i: it stands for one score per share a candidate, or a
+// recruiter, may get, which may be dozens in a forum, and is shown as one.
 func fairRun(scores []planning.Score, i int) int {
 	j := i
-	for j < len(scores) && scores[j].Objective == planning.MaxFairShare {
+	for j < len(scores) && scores[j].Objective == scores[i].Objective {
 		j++
 	}
 
@@ -24,16 +30,12 @@ func fairRun(scores []planning.Score, i int) int {
 // what the objective is about.
 const fairShown = 3
 
-// fairText sums up the scores of MaxFairShare: how many candidates got
-// each share, the least first, those nobody got left out and the rest
-// past the first few, then how many got all they asked for.
+// fairText sums up the scores of a share objective: how many candidates,
+// or recruiters, got each share, the least first, those nobody got left out
+// and the rest past the first few, then how many got all they asked for, or
+// all that was asked of them.
 func fairText(p *planning.Problem, run []planning.Score) string {
-	asking := map[int]bool{}
-	for i := range p.Requests {
-		asking[p.Requests[i].Candidate] = true
-	}
-
-	whole := len(asking)
+	whole := p.Sharing(run[0].Objective)
 
 	var parts []string
 
@@ -64,8 +66,9 @@ func shareText(held, asked int) string {
 	return fmt.Sprintf("%d/%d", held, asked)
 }
 
-// fairLeast returns the least share some candidate got, from the scores
-// of MaxFairShare: 1/1 when everybody got all they asked for.
+// fairLeast returns the least share some candidate, or recruiter, got,
+// from the scores of a share objective: 1/1 when everybody got all of
+// theirs.
 func fairLeast(run []planning.Score) (held, asked int) {
 	for _, sc := range run {
 		if sc.Value > 0 {

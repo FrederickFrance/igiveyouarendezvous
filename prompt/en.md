@@ -144,7 +144,12 @@ has defaults):
   what each candidate asked for that they get, the worst served first; it
   only shares out optional meetings, so it is for a forum where every
   meeting is `optional: true`, before `meetings`: `[fair-share,
-  meetings]`. "Plan again but move as few interviews as possible" is
+  meetings]`. "No recruiter should be left with an empty day while the
+  others are full" is `recruiter-fair-share`, the share of the meetings
+  asked of each recruiter that are held, the worst served first; it shares
+  out the candidates left out when not all of them fit, so it goes after
+  what must come first: `[complete-candidates, recruiter-fair-share,
+  meetings]`. A choice or a team counts for no recruiter in it. "Plan again but move as few interviews as possible" is
   `changes`, the interviews of the schedule given to start from that the
   new one moves or cancels, after what must not suffer from it:
   `[meetings, changes, recruiter-span]`; "as few people to tell as

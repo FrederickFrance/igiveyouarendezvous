@@ -42,10 +42,10 @@ func progressJSON(pr planning.Progress) (string, error) {
 	for i := 0; i < len(pr.Scores); i++ {
 		sc := pr.Scores[i]
 
-		// The shares of fair-share are one curve, of the least share some
-		// candidate gets, in percent: one curve per share, dozens in a
-		// forum, would bury the others.
-		if sc.Objective == planning.MaxFairShare {
+		// The shares of a share objective are one curve, of the least share
+		// some candidate, or recruiter, gets, in percent: one curve per
+		// share, dozens in a forum, would bury the others.
+		if isShare(sc.Objective) {
 			j := fairRun(pr.Scores, i)
 			held, asked := fairLeast(pr.Scores[i:j])
 			line.Scores = append(line.Scores, progressScore{

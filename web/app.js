@@ -31,6 +31,7 @@ const objectives = [
   { name: "meetings", en: "Meetings held", fr: "Rencontres tenues" },
   { name: "team-members", en: "Most team members at their meetings", fr: "Le plus de membres d'équipe à leurs rencontres" },
   { name: "fair-share", en: "Meetings shared out fairly, the worst served first", fr: "Rencontres réparties équitablement, les moins bien servis d'abord" },
+  { name: "recruiter-fair-share", en: "Meetings shared out fairly between the recruiters, the worst served first", fr: "Rencontres réparties équitablement entre les recruteurs, les moins bien servis d'abord" },
   { name: "recruiters", en: "Fewest recruiters, day by day", fr: "Le moins de recruteurs, jour par jour" },
   { name: "recruiter-half-days", en: "Fewest half-days for recruiters", fr: "Le moins de demi-journées pour les recruteurs" },
   { name: "recruiter-places", en: "Fewest rooms for each recruiter", fr: "Le moins de salles pour chaque recruteur" },
