@@ -44,8 +44,8 @@ func TestGuestsAgainstBruteForce(t *testing.T) {
 
 			cancel()
 
-			best, _ := bestSchedule(t, p, o)
-			if best == nil { // no schedule holds the required candidates
+			best := bestSchedule(t, p, o)
+			if best.values == nil { // no schedule holds the required candidates
 				require.ErrorContains(t, err, "required, and left out of the schedule", "seed %d", seed)
 
 				return
@@ -59,7 +59,7 @@ func TestGuestsAgainstBruteForce(t *testing.T) {
 			// A bound is a value no schedule beats: not even the best of all.
 			for i, sc := range s.Scores {
 				if sc.Bound != 0 {
-					require.LessOrEqual(t, best[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
+					require.LessOrEqual(t, best.values[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
 				}
 			}
 		})

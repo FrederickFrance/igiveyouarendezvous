@@ -201,8 +201,8 @@ func TestFairShareAgainstBruteForce(t *testing.T) {
 
 			cancel()
 
-			best, _ := bestSchedule(t, p, o)
-			if best == nil { // no schedule holds the required candidates
+			best := bestSchedule(t, p, o)
+			if best.values == nil { // no schedule holds the required candidates
 				require.ErrorContains(t, err, "required, and left out of the schedule", "seed %d", seed)
 
 				return
@@ -255,7 +255,7 @@ func TestFairShareOfTeamsAgainstBruteForce(t *testing.T) {
 			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
 			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 
-			best, _ := bestSchedule(t, p, o)
+			best := bestSchedule(t, p, o)
 			requireBest(t, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
 		})
 	}

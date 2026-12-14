@@ -217,7 +217,7 @@ func TestChangesAgainstBruteForce(t *testing.T) {
 
 			cancel()
 
-			best, _ := bestSchedule(t, p, o)
+			best := bestSchedule(t, p, o)
 			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
 			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 
@@ -225,7 +225,7 @@ func TestChangesAgainstBruteForce(t *testing.T) {
 
 			for i, sc := range s.Scores {
 				if sc.Objective == planning.MinChanges {
-					require.GreaterOrEqual(t, best[i], sc.Bound, "seed %d: the best schedule beats the bound of the changes", seed)
+					require.GreaterOrEqual(t, best.values[i], sc.Bound, "seed %d: the best schedule beats the bound of the changes", seed)
 				}
 			}
 		})
@@ -254,7 +254,7 @@ func TestChangedAgendasAgainstBruteForce(t *testing.T) {
 
 			cancel()
 
-			best, _ := bestSchedule(t, p, o)
+			best := bestSchedule(t, p, o)
 			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
 			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 
@@ -262,7 +262,7 @@ func TestChangedAgendasAgainstBruteForce(t *testing.T) {
 
 			for i, sc := range s.Scores {
 				if sc.Objective == planning.MinChangedAgendas {
-					require.GreaterOrEqual(t, best[i], sc.Bound, "seed %d: the best schedule beats the bound of the agendas", seed)
+					require.GreaterOrEqual(t, best.values[i], sc.Bound, "seed %d: the best schedule beats the bound of the agendas", seed)
 				}
 			}
 		})

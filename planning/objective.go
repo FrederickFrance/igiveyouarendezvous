@@ -290,6 +290,15 @@ const (
 	//
 	// It stands for one criterion, with its own Score, per recruiter: the
 	// load of the most loaded (Score.Rank 1), of the next (2), and so on.
+	//
+	// A load is proven (Score.Proven) when the objectives before it are,
+	// and no schedule that does as well on them loads that recruiter less,
+	// the more loaded ones being proven too: the work nobody else can do is
+	// counted to each recruiter, and the work several can do is shared out
+	// as evenly as can be, as an optimal semi-matching (Harvey et al.,
+	// 2006), the times left aside. Where the times get in the way, or an
+	// interview would have to be cut between two recruiters, among other
+	// cases, the best load is above that bound, and is not proven.
 	MinRecruiterLoad
 )
 

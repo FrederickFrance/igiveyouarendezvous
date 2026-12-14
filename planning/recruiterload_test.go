@@ -204,21 +204,30 @@ func TestARecruiterLoadBeforeTheMeetingsIsADoubt(t *testing.T) {
 	doubts := about(planning.MinRecruiterLoad, planning.MaxMeetings)
 	require.Len(t, doubts, 1)
 	require.Equal(t, "objectives", doubts[0].About)
-	require.Equal(t, `"recruiter-load" before every objective that holds the meetings: every interview is a load, so the `+
-		`lightest schedule holds nothing — list it after "complete-candidates" or "meetings", to share out the work they ask for`,
+	require.Equal(t, `"recruiter-load" before every objective that holds the meetings: no schedule does better on it than `+
+		`the one that holds nothing, so nothing is held — list it after "complete-candidates" or "meetings"`,
 		doubts[0].Text)
 
 	require.Len(t, about(planning.MinRecruiterLoad), 1, "alone")
-	require.Len(t, about(planning.MinSpan, planning.MinRecruiterLoad, planning.MaxCompleteCandidates), 1, "what comes before holds nothing")
+	require.Len(t, about(planning.MinCandidateWait, planning.MinRecruiterLoad, planning.MaxCompleteCandidates), 1,
+		"what comes before holds nothing")
 
 	for _, first := range []planning.Objective{
-		planning.MaxCompleteCandidates, planning.MaxMeetings, planning.MaxPriorities, planning.MaxFairShare, planning.MaxRecruiterFairShare,
+		planning.MaxCompleteCandidates, planning.MaxMeetings, planning.MaxPriorities, planning.MaxFairShare,
 	} {
 		require.Empty(t, about(first, planning.MinRecruiterLoad), "after %v", first)
-		require.Empty(t, about(first, planning.MinSpan, planning.MinRecruiterLoad), "after %v, not right after", first)
+		require.Empty(t, about(first, planning.MinCandidateWait, planning.MinRecruiterLoad), "after %v, not right after", first)
 	}
 
-	require.Empty(t, about(planning.MinSpan, planning.MaxMeetings), "not among the objectives")
+	// The recruiters' shares ask for Bruno, who meets Sam by name, and not
+	// for Anne, who meets whichever of the two.
+	doubts = about(planning.MaxRecruiterFairShare, planning.MinRecruiterLoad)
+	require.Len(t, doubts, 1)
+	require.Equal(t, `1 candidate (the first: Anne) asked for by nothing listed before "recruiter-load", which is at its best when `+
+		`nothing is held: they are met only where it loses nothing — list "complete-candidates" or "meetings" before it`,
+		doubts[0].Text)
+
+	require.Empty(t, about(planning.MinCandidateWait, planning.MaxMeetings), "not among the objectives")
 	require.Empty(t, about(), "the default order leaves it out")
 	require.NotContains(t, planning.DefaultObjectives(), planning.MinRecruiterLoad)
 
@@ -264,8 +273,8 @@ func recruiterLoadSearch(t *testing.T, seed uint64, p *planning.Problem, o plann
 
 	cancel()
 
-	best, _ := bestSchedule(t, p, o)
-	if best == nil { // no schedule holds the required candidates
+	best := bestSchedule(t, p, o)
+	if best.values == nil { // no schedule holds the required candidates
 		require.ErrorContains(t, err, "required, and left out of the schedule", "seed %d", seed)
 
 		return
@@ -282,8 +291,12 @@ func recruiterLoadSearch(t *testing.T, seed uint64, p *planning.Problem, o plann
 // where somebody chooses who does the work: with juries to choose from,
 // some of two members (see TestGatherAgainstBruteForce), with guests and
 // choices (see TestGuestsAgainstBruteForce), with teams any member of which
-// may come (see TestTeamsAgainstBruteForce) and with sittings of several
-// candidates, whose time counts once (see TestSittingsAgainstBruteForce).
+// may come (see TestTeamsAgainstBruteForce), with sittings of several
+// candidates, whose time counts once (see TestSittingsAgainstBruteForce),
+// and with an organisation, any delegate of which may hold its meetings
+// (see TestOrganisationsAgainstBruteForce). What the search says is proven
+// is the best there is (see requireBest): the bound of the load is no more
+// than the load of any schedule, on every one of them.
 func TestRecruiterLoadAgainstBruteForce(t *testing.T) {
 	t.Parallel()
 
@@ -300,6 +313,7 @@ func TestRecruiterLoadAgainstBruteForce(t *testing.T) {
 		draw  func(*rand.Rand) (*planning.Problem, planning.Options)
 	}{
 		{"juries", 10, randomJuries}, {"guests", 30, randomGuests}, {"teams", 30, randomTeam}, {"sittings", 30, randomSitting},
+		{"organisations", 20, planning.RandomOrganisation},
 	} {
 		for seed := range planning.DeepSeeds(t, family.seeds) {
 			t.Run(fmt.Sprint(family.name, " ", seed), func(t *testing.T) {

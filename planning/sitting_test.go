@@ -521,13 +521,13 @@ func TestSittingsAgainstBruteForce(t *testing.T) {
 			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
 			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 
-			best, _ := bestSchedule(t, p, o)
+			best := bestSchedule(t, p, o)
 			requireBest(t, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
 
 			// A bound is a value no schedule beats: not even the best of all.
 			for i, sc := range s.Scores {
 				if sc.Bound != 0 {
-					require.LessOrEqual(t, best[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
+					require.LessOrEqual(t, best.values[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
 				}
 			}
 		})

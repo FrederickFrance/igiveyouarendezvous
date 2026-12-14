@@ -680,8 +680,8 @@ func TestTheOrderOfTheObjectivesIsAChoice(t *testing.T) {
 		objectives string
 		want       []string
 	}{
-		{first + "," + then + ",recruiter-idle", []string{"meetings 24/24", "recruiters 8/15", "recruiter-span 30h00", "recruiter-idle 630"}},
-		{first + ",recruiter-idle," + then, []string{"meetings 24/24", "recruiter-idle 0", "recruiters 9/15", "recruiter-span 19h30"}},
+		{first + "," + then + ",recruiter-idle", []string{"meetings 24/24", "recruiters 8/15", "recruiter-span 30h00", "recruiter-idle 10h30"}},
+		{first + ",recruiter-idle," + then, []string{"meetings 24/24", "recruiter-idle 0 min", "recruiters 9/15", "recruiter-span 19h30"}},
 	} {
 		for _, name := range []string{"panel.yaml", filepath.Join("fr", "panel.yaml")} {
 			var out bytes.Buffer

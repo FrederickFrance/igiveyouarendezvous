@@ -83,8 +83,8 @@ func TestAnExhaustiveSearchPastItsLimitIsGivenUp(t *testing.T) {
 
 	var all, within []int
 
-	require.False(t, stopped(func() { all, _ = bestScheduleWithin(t, p, o, 0, stop) }), "no limit")
-	require.False(t, stopped(func() { within, _ = bestScheduleWithin(t, p, o, time.Hour, stop) }), "an hour for a moment's work")
+	require.False(t, stopped(func() { all = bestScheduleWithin(t, p, o, 0, stop).values }), "no limit")
+	require.False(t, stopped(func() { within = bestScheduleWithin(t, p, o, time.Hour, stop).values }), "an hour for a moment's work")
 	require.Equal(t, []int{4}, all, "every interview is held")
 	require.Equal(t, all, within)
 }
@@ -101,10 +101,10 @@ func TestAnExhaustiveSearchThatReturnsGivesNothingUp(t *testing.T) {
 	p.Candidates, p.Requests = p.Candidates[:2], p.Requests[:4]
 
 	for _, asks := range []string{"first", "after it"} {
-		var best []int
+		var best optimum
 
-		require.False(t, stopped(func() { best, _ = exhaustiveWithin(t, seed, p, o, 0, stop) }), asks)
-		require.Equal(t, []int{4}, best, asks)
+		require.False(t, stopped(func() { best = exhaustiveWithin(t, seed, p, o, 0, stop) }), asks)
+		require.Equal(t, []int{4}, best.values, asks)
 	}
 }
 

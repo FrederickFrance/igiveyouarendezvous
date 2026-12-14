@@ -32,6 +32,8 @@ candidates:
 // The loads of recruiter-load, one score for each recruiter, are one line
 // of the objectives, the recruiters by the time they spend in interviews,
 // and one curve of the progress: the time of the most loaded, in minutes.
+// Four hours of interviews for two recruiters, one of them Sam's for sure:
+// two hours each is the lightest there is, and the line says so.
 func TestRunSumsUpTheRecruiterLoad(t *testing.T) {
 	t.Parallel()
 
@@ -39,7 +41,7 @@ func TestRunSumsUpTheRecruiterLoad(t *testing.T) {
 	require.NoError(t, run(t.Context(), []string{"-iterations", "2000", "-progress-json"}, strings.NewReader(sharedWork), &out, &progress))
 
 	text := out.String()
-	require.Regexp(t, `\n  1\. meetings +4/4 .*\n  2\. recruiter-load +2h00: 2 +not proven\n`, text)
+	require.Regexp(t, `\n  1\. meetings +4/4 +proven optimal\n  2\. recruiter-load +2h00: 2 +proven optimal\n`, text)
 	require.NotContains(t, text, "  3. ", "one line for the two recruiters")
 
 	var last progressLine
@@ -52,7 +54,7 @@ func TestRunSumsUpTheRecruiterLoad(t *testing.T) {
 
 	require.Len(t, last.Scores, 2, "meetings and recruiter-load, one score each")
 	require.Equal(t, progressScore{
-		Objective: "recruiter-load", Label: "recruiter-load", Value: 120, Unit: "minutes", Direction: "min",
+		Objective: "recruiter-load", Label: "recruiter-load", Value: 120, Unit: "minutes", Direction: "min", Proven: true,
 	}, last.Scores[1])
 
 	// The same on the lines of -progress.
@@ -111,7 +113,9 @@ func TestTheLoadsAreSummedUpByTime(t *testing.T) {
 // candidates each meet the manager and one of three assessors. With the
 // load after the priorities, each assessor hears three of them, two hours
 // and a quarter each, and the manager, whom everybody meets half an hour,
-// four hours and a half.
+// four hours and a half. Everybody is served, so the manager has their
+// nine half-hours and the assessors nine interviews to share: three each
+// is the best there is, and it is proven.
 func TestTheLoadSharesOutTheAssessorsOfTheExample(t *testing.T) {
 	t.Parallel()
 
@@ -126,6 +130,6 @@ func TestTheLoadSharesOutTheAssessorsOfTheExample(t *testing.T) {
 
 		var out, errs bytes.Buffer
 		require.NoError(t, run(t.Context(), []string{"-iterations", "3000", "-seed", "1", "-workers", "1"}, strings.NewReader(with), &out, &errs), name)
-		require.Regexp(t, `\n  2\. priority 1 +8/8 .*\n  3\. recruiter-load +4h30: 1, 2h15: 3 +not proven\n`, out.String(), name)
+		require.Regexp(t, `\n  2\. priority 1 +8/8 .*\n  3\. recruiter-load +4h30: 1, 2h15: 3 +proven optimal\n`, out.String(), name)
 	}
 }

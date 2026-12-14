@@ -420,7 +420,10 @@ func (s *searcher) completeOrganisations(score []int) {
 }
 
 // possibleOrganisations counts the organisations criterion cr could count
-// complete: each meeting of theirs possible for one of their delegates.
+// complete: each meeting of theirs held already, by an interview kept from
+// the schedule to start from, or possible for one of their delegates. A
+// delegate whose interviews are all kept has nothing left possible, and yet
+// holds what they hold (see holdFixedShared).
 func (s *searcher) possibleOrganisations(cr criterion) int {
 	t := s.org
 	if t == nil {
@@ -433,7 +436,8 @@ func (s *searcher) possibleOrganisations(cr criterion) int {
 		ok := len(meetings) > 0 && cr.countsOrganisation(s.in.p, org)
 
 		for _, k := range meetings {
-			ok = ok && slices.ContainsFunc(t.parts[k], func(sp sPart) bool { return s.possible[sp.candidate]&sp.bit != 0 })
+			ok = ok && (t.held[k] > 0 ||
+				slices.ContainsFunc(t.parts[k], func(sp sPart) bool { return s.possible[sp.candidate]&sp.bit != 0 }))
 		}
 
 		if ok {
@@ -474,16 +478,18 @@ func (s *searcher) ownMeetings(o int) int {
 
 // sharedMeetings returns as many meetings as the organisations can hold, or
 // more: each of their meetings whole, a choice and a team counting one, as
-// in MaxMeetings, once whichever delegate holds it.
+// in MaxMeetings, once whichever delegate holds it — the delegate whose copy
+// counts the most, the copies being free to differ (a guest in one of them,
+// say).
 func (s *searcher) sharedMeetings() int {
 	if s.org == nil {
 		return 0
 	}
 
-	type unit struct{ shared, choice, team int }
+	type unit struct{ shared, delegate, choice, team int }
 
 	seen := map[unit]bool{}
-	first := map[int]int{} // the delegate whose copy of each shared meeting is counted
+	copies := map[[2]int]int{} // [shared meeting, delegate]: the meetings of that copy
 
 	for i := range s.in.p.Requests {
 		req := &s.in.p.Requests[i]
@@ -491,23 +497,31 @@ func (s *searcher) sharedMeetings() int {
 			continue
 		}
 
-		if d, ok := first[req.Shared]; ok && d != req.Candidate {
-			continue
-		}
-
-		first[req.Shared] = req.Candidate
-
-		u := unit{req.Shared, req.Choice, -1 - i}
+		u := unit{req.Shared, req.Candidate, req.Choice, -1 - i}
 
 		switch {
 		case req.Team > 0:
-			u = unit{req.Shared, 0, 0}
+			u = unit{req.Shared, req.Candidate, 0, 0}
 		case req.Choice > 0:
 			u.team = 0
 		}
 
-		seen[u] = true
+		if !seen[u] {
+			seen[u] = true
+			copies[[2]int{req.Shared, req.Candidate}]++
+		}
 	}
 
-	return len(seen)
+	most := map[int]int{} // [shared meeting]: the most of its copies
+
+	for k, n := range copies {
+		most[k[0]] = max(most[k[0]], n)
+	}
+
+	total := 0
+	for _, n := range most {
+		total += n
+	}
+
+	return total
 }

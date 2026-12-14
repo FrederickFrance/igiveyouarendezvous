@@ -61,13 +61,6 @@ func loadsOf(n int, interviews []Interview) []time.Duration {
 	return out
 }
 
-// holdsMeetings tells whether obj makes a meeting worth holding: the
-// objectives that are maximised, and the fair shares, where whoever is left
-// out is the worst served.
-func holdsMeetings(obj Objective) bool {
-	return obj.Maximised() || obj == MaxFairShare || obj == MaxRecruiterFairShare
-}
-
 // indexLoads sets the range of the criteria of MinRecruiterLoad, one per
 // recruiter, and what counting them needs. The loads are read from the busy
 // slots, by score: nothing is kept as the plans are marked, so nothing can

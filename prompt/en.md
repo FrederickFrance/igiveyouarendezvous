@@ -163,7 +163,15 @@ has defaults):
   possible" is `changed-agendas`, the candidates and recruiters whose
   agenda changes, an interview added included, always after `meetings`:
   `[meetings, changed-agendas]`. Both count nothing unless the command is
-  given that schedule (`-start`), so tell me to give it.
+  given that schedule (`-start`), so tell me to give it. Whatever the
+  order, never list before what holds the meetings (`priorities`,
+  `complete-candidates` or `meetings`) an objective that the first
+  interview costs: `interviews`, `recruiters`, `recruiter-half-days`,
+  `recruiter-places`, `recruiter-visits`, `recruiter-span`,
+  `recruiter-load`, `candidate-stay`, `candidate-day-end`, `earliest`,
+  `day-end` or `span`. The best schedule for any of them holds nothing,
+  and nothing would be held; the waits, the breaks and the idle time may
+  come before, which only asks for interviews held one after the other.
 
 Some keys serve one use only: leave them out unless my rules call for them.
 

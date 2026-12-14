@@ -48,14 +48,22 @@ func (d Doubt) String() string {
 
 // Doubts returns what looks like a mistake in the problem without being
 // one, in a stable order: the journeys first, then the availabilities, then
-// the people, then the guests, then the teams, then the gaps the grid does not hold. It returns nothing for a problem that does
-// not hold together — that is what [Problem.Validate] is for, and it comes
-// first.
+// the people, then the guests, then the teams, then the objectives listed
+// where they hold the meetings back, then the gaps the grid does not hold.
+// It returns nothing for a problem that does not hold together — that is
+// what [Problem.Validate] is for, and it comes first.
 //
 // The list is deliberately short of cases that merely cost time: a break
 // that shortens a window, two interviews that could be held jointly. A
 // checker that cries wolf is a checker nobody reads.
 func (p *Problem) Doubts(opts Options) []Doubt {
+	// The doubts read the requests as they are, and a request naming
+	// somebody who is not there is for Validate to report, not for them to
+	// stumble on.
+	if p.Validate(opts) != nil {
+		return nil
+	}
+
 	o, err := p.withDefaults(opts)
 	if err != nil {
 		return nil
@@ -71,7 +79,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.optionalTeamDoubts(o)...)
 	out = append(out, p.fairShareDoubts(o)...)
 	out = append(out, p.recruiterFairShareDoubts(o)...)
-	out = append(out, p.loadDoubts(o)...)
+	out = append(out, p.emptyingDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
 
 	return out
@@ -230,22 +238,162 @@ func (p *Problem) recruiterFairShareDoubts(o Options) []Doubt {
 	}}
 }
 
-// loadDoubts reports MinRecruiterLoad when nothing before it holds the
-// meetings: every interview is a load, so the lightest schedule is the one
-// that holds nothing, which is hardly what the objectives listed after it
-// are there for.
-func (p *Problem) loadDoubts(o Options) []Doubt {
-	at := slices.Index(o.Objectives, MinRecruiterLoad)
-	if at < 0 || slices.ContainsFunc(o.Objectives[:at], holdsMeetings) {
+// emptiesSchedules tells whether obj is at its best on the schedule that
+// holds nothing, and nowhere else: the first interview costs it something,
+// whatever it is. The waits, the breaks and the idle time are not of them —
+// interviews held one after the other cost them nothing, and listing them
+// first asks for exactly that — nor are the objectives that compare with a
+// schedule to start from, which giving everything up serves worst.
+func emptiesSchedules(obj Objective) bool {
+	switch obj {
+	case MinInterviews, MinRecruiters, MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits,
+		MinRecruiterSpan, MinRecruiterLoad, MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan:
+		return true
+	default:
+		return false
+	}
+}
+
+// fillsGaps tells whether obj may gain by an interview that nothing else
+// asks for: one that fills a recruiter's free time, joins two runs of
+// theirs, or evens the juries out. The waits and the breaks of the
+// candidates gain nothing by another candidate, whose own are added, and
+// the runs of the recruiters (MinRecruiterVisits) are at their fewest with
+// none.
+func fillsGaps(obj Objective) bool {
+	switch obj {
+	case MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterBreaks, MinPanelSpread:
+		return true
+	default:
+		return false
+	}
+}
+
+// asksFor returns the candidates obj makes worth meeting, and whether it
+// chooses them: the meetings and the candidates' shares ask for everybody,
+// the objectives that count the candidates served say which candidates
+// matter, where the guests' time, the members of the teams and the
+// recruiters' shares only bring along the candidates who happen to have a
+// guest, a team or a recruiter asked by name.
+func (p *Problem) asksFor(obj Objective) (asked []bool, chooses bool) {
+	asked = make([]bool, len(p.Candidates))
+	spare := p.spares()
+	of := p.organisationOf()
+
+	var named []int
+
+	if obj == MaxRecruiterFairShare {
+		_, named = p.recruiterMeetings()
+	}
+
+	for r := range p.Requests {
+		req := &p.Requests[r]
+		c := req.Candidate
+
+		// Who counts for the candidates served: those who need something,
+		// and the delegates of an organisation, which counts as one.
+		days := p.Candidates[c].DaysLeft
+		if req.Shared > 0 && of[c] >= 0 {
+			days = p.Organisations[of[c]].DaysLeft
+		}
+
+		// A required candidate is held whatever the order, and counted by
+		// none of these objectives (see criterion.counts).
+		counted := (!spare[r] || req.Shared > 0) && !p.Candidates[c].Required
+
+		switch obj {
+		case MaxMeetings, MaxFairShare:
+			asked[c] = true
+		case MaxCompleteCandidates, MaxPriorities:
+			asked[c] = asked[c] || counted
+		case MaxUrgency:
+			asked[c] = asked[c] || counted && days > 0
+		case MaxGuestTime:
+			asked[c] = asked[c] || p.guest(r)
+		case MaxTeamMembers:
+			asked[c] = asked[c] || req.Team > 0
+		case MaxRecruiterFairShare:
+			asked[c] = asked[c] || named[r] >= 0
+		default:
+		}
+	}
+
+	return asked, countsCandidates(obj)
+}
+
+// emptyingDoubts reports the first objective that is at its best when
+// nothing is held (see emptiesSchedules) and comes before what holds the
+// meetings: listed there, it keeps at home whoever nothing before it asks
+// for, which is hardly what the objectives listed after it are there for.
+// Nothing is said once an objective before it chooses candidates, even
+// some of them only: the urgent ones first and the others where they cost
+// nothing may well be what is meant.
+func (p *Problem) emptyingDoubts(o Options) []Doubt {
+	at := slices.IndexFunc(o.Objectives, emptiesSchedules)
+	if at < 0 {
 		return nil
 	}
 
-	return []Doubt{{
-		About: "objectives",
-		Text: fmt.Sprintf("%q before every objective that holds the meetings: every interview is a load, so the "+
-			"lightest schedule holds nothing — list it after %q or %q, to share out the work they ask for",
-			MinRecruiterLoad.String(), MaxCompleteCandidates.String(), MaxMeetings.String()),
-	}}
+	held := make([]bool, len(p.Candidates))
+	minimised := false
+
+	for _, obj := range o.Objectives[:at] {
+		if (obj == MinChanges || obj == MinChangedAgendas) && o.Previous != nil {
+			return nil // the schedule to start from holds its meetings
+		}
+
+		asked, chooses := p.asksFor(obj)
+		if chooses && slices.Contains(asked, true) {
+			return nil
+		}
+
+		for c, a := range asked {
+			held[c] = held[c] || a
+		}
+
+		minimised = minimised || fillsGaps(obj)
+	}
+
+	some := slices.Contains(held, true)
+	first, n := -1, 0
+
+	for r := range p.Requests {
+		c := p.Requests[r].Candidate
+		if p.Candidates[c].Required {
+			some = true
+		} else if !held[c] {
+			held[c] = true // counted once
+			n++
+
+			if first < 0 {
+				first = c
+			}
+		}
+	}
+
+	name := o.Objectives[at].String()
+
+	switch {
+	case n == 0:
+		return nil
+	case !some:
+		return []Doubt{{
+			About: "objectives",
+			Text: fmt.Sprintf("%q before every objective that holds the meetings: no schedule does better on it than "+
+				"the one that holds nothing, so nothing is held — list it after %q or %q",
+				name, MaxCompleteCandidates.String(), MaxMeetings.String()),
+		}}
+	case minimised: // meeting them may serve what is listed before it (see fillsGaps)
+		return nil
+	default:
+		return []Doubt{{
+			About: "objectives",
+			Text: fmt.Sprintf("%s (the first: %s) asked for by nothing listed before %q, which is at its best when "+
+				"nothing is held: they are met only where it loses nothing — list %q or %q before it",
+				plural(n, "candidate"), p.Candidates[first].Name, name,
+				MaxCompleteCandidates.String(), MaxMeetings.String()),
+		}}
+	}
 }
 
 // optionalTeamDoubts reports the optional meetings with a team nothing

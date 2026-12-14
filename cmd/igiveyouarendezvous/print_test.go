@@ -67,6 +67,30 @@ func TestCandidatesDayEndText(t *testing.T) {
 	require.Equal(t, "min", scoreDirection(planning.MinCandidateStays))
 }
 
+// The free time inside the recruiters' days is a time like their span: it
+// is written in hours, and told as minutes to whoever reads the progress.
+func TestTheIdleTimeOfTheRecruitersIsWrittenAsATime(t *testing.T) {
+	t.Parallel()
+
+	for _, obj := range []planning.Objective{
+		planning.MinRecruiterIdle, planning.MinRecruiterIdleSpread, planning.MinRecruiterIdleMax,
+	} {
+		for value, want := range map[int]string{0: "0 min", 45: "45 min", 60: "1h00", 630: "10h30"} {
+			require.Equal(t, want,
+				scoreText(&planning.Problem{}, &planning.Schedule{}, period{}, planning.Score{Objective: obj, Value: value}), obj)
+		}
+
+		require.Equal(t, "minutes", scoreUnit(obj), obj)
+		require.Equal(t, "min", scoreDirection(obj), obj)
+	}
+
+	// The breaks are counted, however long each one is.
+	for _, obj := range []planning.Objective{planning.MinRecruiterBreaks, planning.MinCandidateBreaks} {
+		require.Equal(t, "3", scoreText(&planning.Problem{}, &planning.Schedule{}, period{}, planning.Score{Objective: obj, Value: 3}), obj)
+		require.Equal(t, "count", scoreUnit(obj), obj)
+	}
+}
+
 // A meeting impossible only because it is held with an absent person, at
 // once or in a panel, is explained by the absence alone.
 func TestImpossibleWithAbsentPeople(t *testing.T) {

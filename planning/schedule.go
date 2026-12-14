@@ -56,7 +56,10 @@ type Score struct {
 	// known: the most candidates the recruiters have the hours for, say. It
 	// says how much room is left above a Value that is not proven — "147
 	// served, at most 154 possible" is of use, "147, not proven" is not.
-	// Zero when nothing better than the obvious is known.
+	// Zero when nothing better than the obvious is known, and for
+	// MinRecruiterLoad: what bounds a load only holds for the schedules that
+	// do as well on the objectives before it, and proves without being
+	// told.
 	Bound int
 }
 

@@ -285,7 +285,7 @@ candidates:
 | `day` | `08:00-12:00` | default availability of everybody, every day; several spans allowed: `08:00-12:00, 14:00-17:00` |
 | `breaks` | none | breaks such as lunch (`12:00-13:30`): no interview then, and two interviews of a candidate on a day never lie on both sides |
 | `duration` | `1h` | default interview length (`45m`, `1h30`, `90`) |
-| `step` | automatic | time grid; by default the coarsest one on which every duration, time and pause falls |
+| `step` | automatic | time grid, in whole minutes; by default the coarsest one on which every duration, time and pause falls |
 | `min-gap` | `0` | the least time between two interviews of a candidate: a duration (`30m`, `2h`) or calendar days (`3d`) |
 | `max-gap` | `0` | the most time between two interviews of a candidate: a duration, calendar days (`1d`: the next day at the latest) or `unlimited`; `0` and `0`: back to back |
 | `joint-groups` | none | groups of recruiters who may interview together (see below) |
@@ -1005,15 +1005,22 @@ objectives: [complete-candidates, meetings, recruiter-load]
 Before them, the lightest schedule is the one that holds nothing, and
 `-check` says so. The output shows the recruiters by load, the most loaded
 first: `recruiter-load   2h00: 1, 1h30: 3` is one recruiter with two hours
-of interviews and three with an hour and a half. The search has no bound
-for it: the line is proven only when nobody has an interview.
+of interviews and three with an hour and a half. The line is proven when
+the objectives before it are and the loads are the lightest there can be:
+each recruiter with the work nobody else can do, and the work several can
+do shared out as evenly as it can be, whatever the times (an optimal
+semi-matching: Harvey et al., 2006). Where the times get in the way of
+that sharing, or an interview would have to be cut between two recruiters,
+among other cases where the bound is not reached, the loads may well be the
+best there are, and the line still says `not proven`.
 
 In [example/assessors.yaml](example/assessors.yaml), nine candidates each
 meet the manager and one of three assessors, and nothing there keeps the
 search from giving six of them to one assessor and none to another, when
 the days are the shorter for it. With `recruiter-load` after `priorities`,
 each assessor hears three: `recruiter-load   4h30: 1, 2h15: 3`, the manager
-whom everybody meets, then the three assessors.
+whom everybody meets, then the three assessors — and `proven optimal`:
+nine interviews for three assessors are three each at best.
 
 `candidate-wait` and `recruiter-span` count time; `candidate-breaks` and
 `recruiter-breaks` count **times**. One gap of three hours is one break and
@@ -1080,6 +1087,20 @@ days, no free time between two interviews, and 19 h 30 of presence instead
 of 30 h. Neither schedule is the better one. Whether a recruiter's day or
 everybody's waiting costs more is yours to say, and the order is how you
 say it.
+
+One thing an order cannot do is list, before the objectives that hold the
+meetings, one that the first interview costs: `interviews`, `recruiters`,
+`recruiter-half-days`, `recruiter-places`, `recruiter-visits`,
+`recruiter-span`, `recruiter-load`, `candidate-stay`, `candidate-day-end`,
+`earliest`, `day-end` or `span`. No schedule does better on any of them
+than the one that holds nothing, so nothing is held, and `-check` says so.
+The waits, the breaks and the idle time are another matter: interviews
+held one after the other cost them nothing, and `recruiter-idle` before the
+days, above, asks for exactly that. When only `guest-time`, `team-members`
+or `recruiter-fair-share` comes before one of the twelve, they bring along
+whoever has a guest, a team or a recruiter asked by name, and `-check`
+counts the candidates that nothing asks for: they are met only where it
+costs nothing.
 
 When the waiting is to be shared fairly, there are two ways of meaning it:
 `recruiter-idle-max` shortens the longest wait and never makes anybody
@@ -1497,9 +1518,11 @@ strict order (Ehrgott, 2005); the exact re-timing of one recruiter's day
 (`-exact`), a dynamic programme over the subsets of its interviews (Held &
 Karp, 1962); two times exchanged along a chain of interviews (`-kempe`), an
 alternating path of an edge colouring (Gabow & Kariv, 1982), as at a job
-fair (Bartholdi & McCroan, 1990); and, to know when no schedule can serve
-more candidates, a knapsack of each recruiter's hours (Kellerer et al.,
-2004). Four objectives come from it too: the lexicographic minimax of
+fair (Bartholdi & McCroan, 1990); to know when no schedule can serve more
+candidates, a knapsack of each recruiter's hours (Kellerer et al., 2004);
+and, to know when none shares the work out better, an optimal
+semi-matching of the work that several recruiters can do (Harvey et al.,
+2006). Four objectives come from it too: the lexicographic minimax of
 equitable allocation, on the meetings of the candidates and of the
 recruiters and on the recruiters' time in interviews (`fair-share`,
 `recruiter-fair-share` and `recruiter-load`; Luss, 1999), and the minimal
@@ -1525,6 +1548,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
+- Harvey, N. J. A., Ladner, R. E., Lovász, L., & Tamir, T. (2006).
+  Semi-matchings for bipartite graphs and load balancing. *Journal of
+  Algorithms, 59*(1), 53–78. https://doi.org/10.1016/j.jalgor.2005.01.003
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015

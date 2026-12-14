@@ -40,13 +40,13 @@ func TestAgainstBruteForce(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, planning.Check(p, o, s))
 
-			best, _ := exhaustive(t, seed, p, o)
+			best := exhaustive(t, seed, p, o)
 			requireBest(t, best, s.Scores, "seed %d, objectives %v, options %+v", seed, o.Objectives, o)
 
 			// A bound is a value no schedule beats: not even the best of all.
 			for i, sc := range s.Scores {
 				if sc.Bound != 0 {
-					require.LessOrEqual(t, best[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
+					require.LessOrEqual(t, best.values[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
 				}
 			}
 		})
@@ -68,7 +68,9 @@ func TestSearchKeepsAnOptimalStart(t *testing.T) {
 
 			rnd := rand.New(rand.NewPCG(seed, 7))
 			p, o := randomProblem(rnd)
-			best, start := exhaustive(t, seed, p, o)
+			best := exhaustive(t, seed, p, o)
+
+			start := best.sched
 
 			s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed + 100, Iterations: 1, Start: start})
 			require.NoError(t, err)
@@ -78,7 +80,7 @@ func TestSearchKeepsAnOptimalStart(t *testing.T) {
 				got[i] = sc.Value
 			}
 
-			require.Equal(t, best, got, "seed %d", seed)
+			require.Equal(t, best.values, got, "seed %d", seed)
 		})
 	}
 }
@@ -89,13 +91,12 @@ var exhaustiveResults sync.Map // seed → *exhaustiveResult
 
 type exhaustiveResult struct {
 	once    sync.Once
-	best    []int
-	sched   *planning.Schedule
+	best    optimum
 	givenUp bool // too large, in a deep run (see planning.DeepLimit)
 }
 
 // exhaustive returns bestSchedule for the problem of seed, computed once.
-func exhaustive(t *testing.T, seed uint64, p *planning.Problem, o planning.Options) ([]int, *planning.Schedule) {
+func exhaustive(t *testing.T, seed uint64, p *planning.Problem, o planning.Options) optimum {
 	t.Helper()
 
 	return exhaustiveWithin(t, seed, p, o, planning.DeepLimit(t), planning.DeepTooLarge)
@@ -107,7 +108,7 @@ func exhaustive(t *testing.T, seed uint64, p *planning.Problem, o planning.Optio
 // it give it up as well, and are not failed for want of one.
 func exhaustiveWithin(
 	t *testing.T, seed uint64, p *planning.Problem, o planning.Options, limit time.Duration, giveUp func(testing.TB, time.Duration),
-) ([]int, *planning.Schedule) {
+) optimum {
 	t.Helper()
 
 	v, _ := exhaustiveResults.LoadOrStore(seed, &exhaustiveResult{})
@@ -115,7 +116,7 @@ func exhaustiveWithin(
 
 	r.once.Do(func() {
 		r.givenUp = true // until the search returns: giving up leaves from inside it
-		r.best, r.sched = bestScheduleWithin(t, p, o, limit, giveUp)
+		r.best = bestScheduleWithin(t, p, o, limit, giveUp)
 		r.givenUp = false
 	})
 
@@ -123,12 +124,14 @@ func exhaustiveWithin(
 		giveUp(t, limit) // this test's comparison too: it does not return
 	}
 
-	require.NotNil(t, r.best, "the exhaustive search of seed %d failed", seed)
+	require.NotNil(t, r.best.values, "the exhaustive search of seed %d failed", seed)
 
-	sched := *r.sched
-	sched.Interviews = slices.Clone(r.sched.Interviews)
+	sched := *r.best.sched
+	sched.Interviews = slices.Clone(r.best.sched.Interviews)
+	best := r.best
+	best.sched = &sched
 
-	return r.best, &sched
+	return best
 }
 
 // randomProblem draws 3 candidates and 3 recruiters on a 08:00-11:00 day.
@@ -235,7 +238,7 @@ func randomProblem(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 // its scores, in the lexicographic order of the objectives. In a deep run,
 // a problem with too many schedules to go through is given up, and the test
 // skipped (see planning.DeepLimit).
-func bestSchedule(t *testing.T, p *planning.Problem, o planning.Options) ([]int, *planning.Schedule) {
+func bestSchedule(t *testing.T, p *planning.Problem, o planning.Options) optimum {
 	t.Helper()
 
 	return bestScheduleWithin(t, p, o, planning.DeepLimit(t), planning.DeepTooLarge)
@@ -247,7 +250,7 @@ func bestSchedule(t *testing.T, p *planning.Problem, o planning.Options) ([]int,
 // the deep run.
 func bestScheduleWithin(
 	t *testing.T, p *planning.Problem, o planning.Options, limit time.Duration, giveUp func(testing.TB, time.Duration),
-) ([]int, *planning.Schedule) {
+) optimum {
 	t.Helper()
 
 	deadline, schedules := time.Now().Add(limit), 0
@@ -287,6 +290,7 @@ func bestScheduleWithin(
 
 	var (
 		best       []int
+		each       []int
 		bestSched  *planning.Schedule
 		interviews []planning.Interview
 	)
@@ -354,6 +358,8 @@ func bestScheduleWithin(
 				}
 			}
 
+			each = bestOfEach(each, scores)
+
 			return
 		}
 
@@ -388,7 +394,70 @@ func bestScheduleWithin(
 
 	walk(0)
 
-	return best, bestSched
+	return optimum{values: best, each: each, sched: bestSched, problem: p, options: o}
+}
+
+// bestOfEach returns each, the best value of every criterion so far,
+// with those of scores, a schedule more, taken in where they are better.
+func bestOfEach(each []int, scores []planning.Score) []int {
+	if each == nil {
+		each = make([]int, len(scores))
+		for i, sc := range scores {
+			each[i] = sc.Value
+		}
+	}
+
+	for i, sc := range scores {
+		a, b := sc.Value, each[i]
+		if sc.Objective.Maximised() {
+			a, b = -a, -b
+		}
+
+		if a < b {
+			each[i] = sc.Value
+		}
+	}
+
+	return each
+}
+
+// optimum is what the exhaustive search finds: the values of the best
+// schedule there is, objective by objective, that schedule, and, criterion
+// by criterion, the best value of any valid schedule, the lexicographic
+// order aside. A bound is a value no schedule beats, whatever comes before
+// it: each is what it is held to.
+type optimum struct {
+	values []int
+	each   []int
+	sched  *planning.Schedule
+
+	// The problem the schedule is the best of, for keptFrom.
+	problem *planning.Problem
+	options planning.Options
+}
+
+// keptFrom returns the values of the schedule the search gives from the
+// best schedule there is, in one move, or nil when the optimum has no
+// problem to search again. The search keeps a schedule to start from
+// unless it finds better: one that gives the best up is a defect of the
+// search, whatever a heuristic may miss on its own.
+func keptFrom(t testing.TB, oracle optimum) []int {
+	t.Helper()
+
+	if oracle.problem == nil || oracle.sched == nil {
+		return nil
+	}
+
+	s, err := planning.Search(context.Background(), oracle.problem, oracle.options,
+		planning.SearchOptions{Seed: 1, Iterations: 1, Workers: 1, Start: oracle.sched})
+	require.NoError(t, err, "searching again from the best schedule")
+
+	kept := make([]int, len(s.Scores))
+	for i, sc := range s.Scores {
+		kept[i] = sc.Value
+	}
+
+	return kept
 }
 
 // requiredServed tells whether every required candidate holds all they
@@ -420,19 +489,38 @@ func requiredServed(p *planning.Problem, held []bool) bool {
 	return true
 }
 
-// requireBest requires the search to have found the best schedule, best,
-// which an exhaustive search gave. A schedule better than the best is a
-// defect, of the search or of the exhaustive search, wherever the problem
-// comes from. A worse one fails the tests on the problems they always draw,
-// where the search is known to find the best; in a deep run, on thousands of
-// other problems, it is a miss of the heuristic, recorded and counted (see
-// planning.DeepMissed), not a failure.
-func requireBest(t *testing.T, best []int, scores []planning.Score, format string, args ...any) {
+// requireBest requires the search to have found the best schedule, which
+// the exhaustive search gave (see optimum). A schedule better than the best
+// is a defect, of the search or of the exhaustive search, wherever the
+// problem comes from; so is a score said proven at another value than the
+// best, and a bound that a valid schedule beats. A worse schedule fails the
+// tests on the problems they always draw, where the search is known to find
+// the best; in a deep run, on thousands of other problems, it is a miss of
+// the heuristic, recorded and counted (see planning.DeepMissed), not a
+// failure.
+func requireBest(t testing.TB, oracle optimum, scores []planning.Score, format string, args ...any) {
 	t.Helper()
+
+	best := oracle.values
+
+	// A bound holds against every schedule, the best of each criterion on
+	// its own included: what comes before it does not matter to it.
+	if i := wrongBound(scores, oracle.each); i >= 0 {
+		t.Fatalf("the bound %d of objective %d is beaten by a valid schedule, which has %d; "+format,
+			append([]any{scores[i].Bound, i + 1, oracle.each[i]}, args...)...)
+	}
 
 	got := make([]int, len(scores))
 	for i, sc := range scores {
 		got[i] = sc.Value
+	}
+
+	// What the search says is proven is the best there is: a proof that is
+	// wrong is a defect wherever the problem comes from, and no miss of the
+	// heuristic.
+	if i := wrongProof(scores, best); i >= 0 {
+		t.Fatalf("objective %d is said proven at %d, and the best schedule has %d: %v against %v; "+format,
+			append([]any{i + 1, got[i], best[i], got, best}, args...)...)
 	}
 
 	if slices.Equal(best, got) {
@@ -449,7 +537,121 @@ func requireBest(t *testing.T, best []int, scores []planning.Score, format strin
 		return
 	}
 
+	// A miss is the heuristic's only when the search, given the best, keeps
+	// it: otherwise the search cannot hold or does not see the best, and no
+	// number of moves would have found it.
+	if kept := keptFrom(t, oracle); kept != nil && !slices.Equal(kept, best) {
+		t.Fatalf("the search gives the best schedule up: %v from it, against %v; "+format, append([]any{kept, best}, args...)...)
+	}
+
 	planning.DeepMissed(t, "%v instead of %v; "+format, append([]any{got, best}, args...)...)
+}
+
+// wrongBound returns the first objective whose bound in scores is beaten
+// by each, the best value of a valid schedule criterion by criterion, or
+// -1. A bound of nought is no bound.
+func wrongBound(scores []planning.Score, each []int) int {
+	for i, sc := range scores {
+		if sc.Bound != 0 && i < len(each) && better([]planning.Score{{Objective: sc.Objective, Value: each[i]}}, []int{sc.Bound}) {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// wrongProof returns the first objective that scores say is proven at a
+// value that is not the one of best, the best schedule there is, or -1. A
+// proof holds given the objectives before it, so the first one that is not
+// said proven ends what there is to check.
+func wrongProof(scores []planning.Score, best []int) int {
+	for i, sc := range scores {
+		if !sc.Proven {
+			break
+		}
+
+		if sc.Value != best[i] {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// The exhaustive comparisons tell a proof that is wrong from a schedule
+// that is merely not the best: the first objective said proven at another
+// value than the best there is, and nothing past the first objective that
+// is not said proven.
+func TestAProofThatIsWrongIsTold(t *testing.T) {
+	t.Parallel()
+
+	scores := func(values []int, proven ...bool) []planning.Score {
+		out := make([]planning.Score, len(values))
+		for i, v := range values {
+			out[i] = planning.Score{Objective: planning.MinInterviews, Value: v, Proven: i < len(proven) && proven[i]}
+		}
+
+		return out
+	}
+
+	best := []int{3, 60, 5}
+
+	require.Equal(t, -1, wrongProof(scores([]int{3, 60, 5}, true, true, true), best))
+	require.Equal(t, -1, wrongProof(scores([]int{3, 90, 7}), best), "worse, and not said proven")
+	require.Equal(t, -1, wrongProof(scores([]int{3, 90, 7}, true), best), "the first is the best there is")
+	require.Equal(t, 1, wrongProof(scores([]int{3, 90, 5}, true, true, true), best))
+	require.Equal(t, 0, wrongProof(scores([]int{2, 60, 5}, true), best))
+	require.Equal(t, 2, wrongProof(scores([]int{3, 60, 4}, true, true, true), best), "better than the best there is")
+	require.Equal(t, -1, wrongProof(scores([]int{3, 90, 7}, true, false, true), best), "what follows an objective not proven is not proven")
+
+	// And the comparison fails for good on it, naming the objective and
+	// the problem, where the best schedule passes.
+	told := &failedForGood{TB: t}
+	require.Panics(t, func() {
+		requireBest(told, optimum{values: best, each: best}, scores([]int{3, 90, 5}, true, true, true), "seed %d", 7)
+	})
+	require.Contains(t, told.message, "objective 2 is said proven at 90, and the best schedule has 60")
+	require.Contains(t, told.message, "seed 7")
+
+	told = &failedForGood{TB: t}
+	require.NotPanics(t, func() {
+		requireBest(told, optimum{values: best, each: best}, scores([]int{3, 60, 5}, true, true, true), "seed %d", 7)
+	})
+	require.Empty(t, told.message)
+}
+
+// The search given the best schedule there is keeps it, in one move: what
+// tells a miss of the heuristic from a defect in a deep run. Without a
+// problem, there is nothing to search again.
+func TestKeptFromTheBestIsTheBest(t *testing.T) {
+	t.Parallel()
+
+	if testing.Short() {
+		t.Skip("exhaustive search")
+	}
+
+	for seed := range uint64(5) {
+		p, o := randomJuries(rand.New(rand.NewPCG(seed, 61)))
+		best := bestSchedule(t, p, o)
+
+		require.Equal(t, best.values, keptFrom(t, best), "seed %d", seed)
+	}
+
+	require.Nil(t, keptFrom(t, optimum{values: []int{1}}))
+}
+
+// failedForGood is a test that keeps what it is failed for good with, and
+// leaves the comparison there, by a panic where a test leaves for good.
+type failedForGood struct {
+	testing.TB
+
+	message string
+}
+
+func (f *failedForGood) Fatalf(format string, args ...any) {
+	f.message = fmt.Sprintf(format, args...)
+
+	panic(f)
 }
 
 // better compares lexicographically; the first two objectives are maximised.
