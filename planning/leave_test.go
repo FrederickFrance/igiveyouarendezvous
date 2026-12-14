@@ -257,7 +257,7 @@ func TestLeavingEarlyAgainstBruteForce(t *testing.T) {
 			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
 			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 
-			best, _ := bestSchedule(t, p, o)
+			best := bestSchedule(t, p, o)
 			requireBest(t, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
 		})
 	}

@@ -434,7 +434,8 @@ type Options struct {
 	// (the MinGap of the recruiters and of the candidates) falls, the
 	// journeys rounded up to 5 minutes (2h07 counts as 2h10). A MinGap of a
 	// candidate that a written step does not divide is rounded up to it,
-	// and Problem.Doubts says so.
+	// and Problem.Doubts says so. It is a whole number of minutes, as every
+	// time and duration of the problem is.
 	Step time.Duration
 	// MinGap and MaxGap bound the gap between two consecutive interviews of
 	// a candidate. Both zero (the default): the interviews follow each other
@@ -572,6 +573,10 @@ func (o Options) withDefaults() (Options, error) {
 		return o, errors.New("planning: negative duration")
 	case o.Step < 0:
 		return o, errors.New("planning: negative step")
+	case o.Step%time.Minute != 0:
+		// The times are counted in minutes, the bounds of the search among
+		// them: a grid between two minutes is one they would get wrong.
+		return o, fmt.Errorf("planning: step %s is not a whole number of minutes", o.Step)
 	case o.MaxJointSize < 0:
 		return o, errors.New("planning: negative maximum joint size")
 	}

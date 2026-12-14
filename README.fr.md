@@ -301,7 +301,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `day` | `08:00-12:00` | disponibilité par défaut de tout le monde, chaque jour ; plusieurs plages possibles : `08:00-12:00, 14:00-17:00` |
 | `breaks` | aucune | pauses comme le déjeuner (`12:00-13:30`) : pas d'entretien pendant, et jamais deux entretiens d'un candidat d'une même journée de part et d'autre |
 | `duration` | `1h` | durée d'entretien par défaut (`45m`, `1h30`, `90`) |
-| `step` | automatique | grille horaire ; par défaut la plus grossière sur laquelle tombent toutes les durées, heures et pauses |
+| `step` | automatique | grille horaire, en minutes entières ; par défaut la plus grossière sur laquelle tombent toutes les durées, heures et pauses |
 | `min-gap` | `0` | le temps minimal entre deux entretiens d'un candidat : une durée (`30m`, `2h`) ou des jours calendaires (`3d`) |
 | `max-gap` | `0` | le temps maximal entre deux entretiens d'un candidat : une durée, des jours calendaires (`1d` : le lendemain au plus tard) ou `unlimited` ; `0` et `0` : enchaînés |
 | `joint-groups` | aucun | groupes de recruteurs qui peuvent recevoir ensemble (voir plus bas) |
@@ -1056,15 +1056,24 @@ objectives: [complete-candidates, meetings, recruiter-load]
 Avant eux, le planning le plus léger est celui qui ne tient rien, et
 `-check` le dit. La sortie montre les recruteurs par charge, le plus chargé
 d'abord : `recruiter-load   2h00: 1, 1h30: 3` se lit un recruteur avec deux
-heures d'entretiens et trois avec une heure et demie. La recherche n'a pas
-de borne pour lui : la ligne n'est prouvée que si personne n'a d'entretien.
+heures d'entretiens et trois avec une heure et demie. La ligne est prouvée
+quand les objectifs qui la précèdent le sont et que les charges sont les
+plus légères possibles : à chaque recruteur le travail que personne d'autre
+ne peut faire, et le travail que plusieurs peuvent faire réparti aussi
+également que possible, horaires mis à part (un semi-couplage optimal :
+Harvey et al., 2006). Là où les horaires gênent cette répartition, ou
+lorsqu'il faudrait couper un entretien entre deux recruteurs, entre autres
+cas où la borne n'est pas atteinte, les charges peuvent être les meilleures
+qui soient sans que la ligne le dise : elle affiche `not proven`.
 
 Dans [example/fr/assessors.yaml](example/fr/assessors.yaml), neuf candidats
 rencontrent chacun le manager et un évaluateur parmi trois, et rien n'y
 empêche la recherche d'en donner six à l'un et aucun à un autre, si les
 journées en sont plus courtes. Avec `recruiter-load` après `priorities`,
 chaque évaluateur en reçoit trois : `recruiter-load   4h30: 1, 2h15: 3`, le
-manager que tout le monde rencontre, puis les trois évaluateurs.
+manager que tout le monde rencontre, puis les trois évaluateurs — et
+`proven optimal` : neuf entretiens pour trois évaluateurs, c'est trois
+chacun au mieux.
 
 `candidate-wait` et `recruiter-span` comptent du temps ; `candidate-breaks`
 et `recruiter-breaks` comptent des **fois**. Un trou de trois heures est une
@@ -1134,6 +1143,20 @@ n'attend : 9 journées, aucun temps libre entre deux entretiens, et 19 h 30
 de présence au lieu de 30 h. Aucun des deux plannings n'est le meilleur.
 C'est à vous de dire ce qui coûte le plus, la journée d'un recruteur ou
 l'attente de tous, et l'ordre est la façon de le dire.
+
+Ce qu'un ordre ne peut pas faire, c'est placer, avant les objectifs qui
+font tenir les rencontres, un objectif auquel le premier entretien coûte :
+`interviews`, `recruiters`, `recruiter-half-days`, `recruiter-places`,
+`recruiter-visits`, `recruiter-span`, `recruiter-load`, `candidate-stay`,
+`candidate-day-end`, `earliest`, `day-end` ou `span`. Aucun planning ne fait
+mieux, pour l'un d'eux, que celui qui ne tient rien : rien n'est donc tenu,
+et `-check` le dit. Les attentes, les coupures et le temps libre sont une
+autre affaire : des entretiens tenus à la suite ne leur coûtent rien, et
+`recruiter-idle` avant les journées, ci-dessus, demande exactement cela.
+Quand seuls `guest-time`, `team-members` ou `recruiter-fair-share` précèdent
+l'un des douze, ils font venir ceux qui ont un invité, une équipe ou un
+recruteur demandé par son nom, et `-check` compte les candidats que rien ne
+demande : ils ne sont rencontrés que là où cela ne coûte rien.
 
 Quand l'attente doit être partagée équitablement, il y a deux façons de
 l'entendre : `recruiter-idle-max` raccourcit la plus longue attente et ne
@@ -1569,9 +1592,11 @@ la journée d'un recruteur (`-exact`), une programmation dynamique sur les
 sous-ensembles de ses entretiens (Held & Karp, 1962) ; deux heures échangées
 le long d'une chaîne d'entretiens (`-kempe`), un chemin alterné d'une
 coloration des arêtes (Gabow & Kariv, 1982), comme à un salon de l'emploi
-(Bartholdi & McCroan, 1990) ; et, pour savoir quand aucun planning ne peut
+(Bartholdi & McCroan, 1990) ; pour savoir quand aucun planning ne peut
 recevoir plus de candidats, un sac à dos des heures de chaque recruteur
-(Kellerer et al., 2004). Quatre objectifs en viennent aussi : le minimax
+(Kellerer et al., 2004) ; et, pour savoir quand aucun ne répartit mieux le
+travail, un semi-couplage optimal du travail que plusieurs recruteurs
+peuvent faire (Harvey et al., 2006). Quatre objectifs en viennent aussi : le minimax
 lexicographique de l'allocation équitable, sur les rencontres des candidats
 et des recruteurs et sur le temps des recruteurs en entretien (`fair-share`,
 `recruiter-fair-share` et `recruiter-load` ; Luss, 1999), et le
@@ -1598,6 +1623,9 @@ professionnels (Ernst et al., 2008).
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
+- Harvey, N. J. A., Ladner, R. E., Lovász, L., & Tamir, T. (2006).
+  Semi-matchings for bipartite graphs and load balancing. *Journal of
+  Algorithms, 59*(1), 53–78. https://doi.org/10.1016/j.jalgor.2005.01.003
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015

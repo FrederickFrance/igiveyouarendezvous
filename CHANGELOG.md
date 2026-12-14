@@ -7,6 +7,110 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.49.0] - 2026-12-14 "Phoenix Wright" 👉
+
+### Added
+
+- **`recruiter-load` can be proven.** The line says `proven optimal` when
+  the objectives before it are proven and no schedule that does as well on
+  them loads the recruiters less, the most loaded first. The work nobody
+  else can do is counted to each recruiter: what every plan of a candidate
+  takes of them, among the plans that hold what the objectives before the
+  load make the candidate hold. The work several can do — a choice such as
+  `[Sam, Tom]`, a team met by any one of its members — is shared out as
+  evenly as it can be, the times left aside, which is an optimal
+  semi-matching (Harvey, Ladner, Lovász & Tamir, 2006). A recruiter who
+  receives several candidates at once is counted by their seats, and the
+  interviews kept from a schedule to start from as they are. In
+  [example/assessors.yaml](example/assessors.yaml) with `recruiter-load`
+  after `priorities`: `recruiter-load   4h30: 1, 2h15: 3   proven optimal`.
+  Where the times get in the way of that sharing, or an interview would
+  have to be cut between two recruiters, among other cases where the bound
+  is not reached, the line stays `not proven`. In
+  the library, `Score.Proven` says it rank by rank, and `Score.Bound` stays
+  nought for a load: its bound only holds for the schedules that do as well
+  on what comes before.
+- **`-check` names the objective that keeps every meeting away.** No
+  schedule does better on `interviews`, `recruiters`,
+  `recruiter-half-days`, `recruiter-places`, `recruiter-visits`,
+  `recruiter-span`, `recruiter-load`, `candidate-stay`,
+  `candidate-day-end`, `earliest`, `day-end` or `span` than the one that
+  holds nothing: listed before every objective that holds the meetings, any
+  of them leaves the schedule empty, as `[recruiter-span, meetings]` did
+  without a word. `-check` says so for the twelve, where it only knew
+  `recruiter-load`, and also when what comes before holds nobody in the
+  file at hand: `urgency` where no candidate has days left, `guest-time`
+  without a guest, `team-members` without a team. When only `guest-time`,
+  `team-members` or `recruiter-fair-share` comes before, it counts the
+  candidates that nothing asks for, who are met only where it costs
+  nothing. The waits, the breaks and the idle time are left alone:
+  interviews held one after the other cost them nothing.
+
+### Changed
+
+- **`recruiter-idle`, `recruiter-idle-spread` and `recruiter-idle-max` are
+  written as times**, `10h30` where the output had `630`, and
+  `-progress-json` gives them the unit `"minutes"` where it said `"count"`
+  of what were minutes already: the page of the demo writes them as times
+  too.
+- The doubt of `-check` about `recruiter-load` before the meetings is the
+  one above, and reads accordingly.
+- **A `step` is a whole number of minutes.** `step: 90s` was accepted, and
+  counted as one minute a slot where the times are counted in minutes:
+  the bound of the candidates served came out at one where two could be
+  held. Every other time and duration was a whole number of minutes
+  already; the step now is too, and anything else is refused.
+- **A negative `Patience`, `Iterations` or `Workers` is refused** by the
+  library: a negative patience stopped nothing, and the search ran on for
+  ever.
+
+### Fixed
+
+Scores said `proven optimal` that a schedule beats, found by a review of
+0.48 and by reviews of the code. Each case is now a test, and the
+exhaustive comparisons check every bound against the best value of its
+objective over every valid schedule, where they compared it with the best
+schedule in the order of the objectives only.
+
+- **A recruiter met on their own and in a jury they sit in**, both in one
+  interview, had their time counted twice in the bound of the candidates
+  served: two candidates whom the hours held were said to be one at most,
+  and a schedule holding one was proven optimal. A recruiter in two
+  meetings of a candidate is now counted on the candidate's plans, once
+  per interview.
+- **The defences kept from a schedule to start from were left out of
+  `panel-spread`**: the juries looked even with the defences planned
+  alone, and a schedule moving a defence to the busier jury was proven
+  optimal.
+- **An interview kept off the grid** — from half past nine, on a grid of
+  hours — takes whole slots inside the search, where `Evaluate` counts its
+  times: a break after it could be counted away, and the breaks proven at
+  one where nought was possible. The objectives counted on the slots are
+  never said proven while such an interview is kept: the spans, breaks and
+  idle times of the recruiters, their half-days and visits, `day-end` and
+  `span`, and, to be safe, the waits, breaks, stays and day ends of the
+  candidates, `earliest` and `guest-time`. `recruiter-load` was counted to
+  the minute already.
+- **An organisation whose meetings are all held by interviews kept** was
+  complete in the score and impossible in the bound of `complete-candidates`,
+  `priorities` and `urgency`: a schedule a candidate short of the best was
+  proven optimal.
+- **The copies of a meeting of an organisation may differ** between its
+  delegates, a guest in one of them: the bound of `meetings` counted the
+  first delegate's copy, and could be below what a schedule held. It
+  counts the fullest copy.
+- **A jury member also met on their own**, by the same candidate, kept no
+  gap (`min-gap`) or journey between those two interviews of theirs: the
+  search built a schedule its own check refused, and stopped on an error.
+- `-check`, on what is new above: a required candidate silenced the doubt
+  about an objective that holds nothing, the candidates served counting
+  them although they count nobody required; `changes` and
+  `changed-agendas` silenced it without a schedule to compare with, where
+  they count nothing; the waits and breaks of the candidates silenced the
+  count of the candidates left out, although another candidate does
+  nothing for them. `Problem.Doubts` returns nothing for a problem that
+  does not hold together, as it says, where it could panic.
+
 ## [0.48.0] - 2026-12-13 "Samuel Vimes" 🥾
 
 ### Added

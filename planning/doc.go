@@ -144,8 +144,10 @@
 // programme over the subsets of its interviews (Held & Karp, 1962); two
 // times exchanged along a chain of interviews, an alternating path of an
 // edge colouring (Gabow & Kariv, 1982), as at a job fair (Bartholdi &
-// McCroan, 1990); and, to know when no schedule can serve more candidates,
-// a knapsack of each recruiter's hours (Kellerer et al., 2004). Four
+// McCroan, 1990); to know when no schedule can serve more candidates, a
+// knapsack of each recruiter's hours (Kellerer et al., 2004); and, to know
+// when none shares the work out better, an optimal semi-matching of the
+// work that several recruiters can do (Harvey et al., 2006). Four
 // objectives come from it too: the lexicographic minimax of equitable
 // allocation, on the meetings of the candidates and of the recruiters and
 // on the recruiters' time in interviews (MaxFairShare, MaxRecruiterFairShare
@@ -173,6 +175,9 @@
 //   - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring
 //     bipartite graphs and multigraphs. SIAM Journal on Computing, 11(1),
 //     117–129. https://doi.org/10.1137/0211009
+//   - Harvey, N. J. A., Ladner, R. E., Lovász, L., & Tamir, T. (2006).
+//     Semi-matchings for bipartite graphs and load balancing. Journal of
+//     Algorithms, 59(1), 53–78. https://doi.org/10.1016/j.jalgor.2005.01.003
 //   - Held, M., & Karp, R. M. (1962). A dynamic programming approach to
 //     sequencing problems. Journal of the Society for Industrial and Applied
 //     Mathematics, 10(1), 196–210. https://doi.org/10.1137/0110015

@@ -41,13 +41,14 @@ func TestPeriodsAgainstBruteForce(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, planning.Check(p, o, s))
 
-			best, start := bestSchedule(t, p, o)
+			best := bestSchedule(t, p, o)
+			start := best.sched
 			requireBest(t, best, s.Scores, "seed %d, options %+v, requests %+v", seed, o, p.Requests)
 
 			// The optimum, as a start, is kept.
 			s, err = planning.Search(ctx, p, o, planning.SearchOptions{Seed: seed, Iterations: 1, Start: start})
 			require.NoError(t, err)
-			require.Equal(t, best, values(s.Scores), "seed %d", seed)
+			require.Equal(t, best.values, values(s.Scores), "seed %d", seed)
 		})
 	}
 }

@@ -193,8 +193,8 @@ func recruiterShareSearch(t *testing.T, seed uint64, p *planning.Problem, o plan
 
 	cancel()
 
-	best, _ := bestSchedule(t, p, o)
-	if best == nil { // no schedule holds the required candidates
+	best := bestSchedule(t, p, o)
+	if best.values == nil { // no schedule holds the required candidates
 		require.ErrorContains(t, err, "required, and left out of the schedule", "seed %d", seed)
 
 		return

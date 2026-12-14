@@ -177,7 +177,15 @@ a des valeurs par défaut) :
   dont l'agenda change, entretien ajouté compris, toujours après
   `meetings` : `[meetings, changed-agendas]`. Les deux ne comptent rien si
   la commande ne reçoit pas ce planning (`-start`), alors dis-moi de le lui
-  donner.
+  donner. Quel que soit l'ordre, ne place jamais avant ce qui fait tenir
+  les rencontres (`priorities`, `complete-candidates` ou `meetings`) un
+  objectif auquel le premier entretien coûte : `interviews`, `recruiters`,
+  `recruiter-half-days`, `recruiter-places`, `recruiter-visits`,
+  `recruiter-span`, `recruiter-load`, `candidate-stay`,
+  `candidate-day-end`, `earliest`, `day-end` ou `span`. Le meilleur
+  planning pour l'un d'eux ne tient rien, et rien ne serait tenu ; les
+  attentes, les coupures et le temps libre peuvent venir avant, ce qui
+  demande seulement des entretiens tenus à la suite.
 
 Certaines clés ne servent qu'à un usage : laisse-les de côté sauf si mes
 règles les demandent.

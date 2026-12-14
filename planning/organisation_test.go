@@ -171,7 +171,7 @@ func TestOrganisationsAgainstBruteForce(t *testing.T) {
 
 			cancel()
 
-			best, _ := bestSchedule(t, p, o)
+			best := bestSchedule(t, p, o)
 			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
 			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 
@@ -179,7 +179,7 @@ func TestOrganisationsAgainstBruteForce(t *testing.T) {
 
 			for i, sc := range s.Scores {
 				if sc.Objective.Maximised() && sc.Bound != 0 {
-					require.LessOrEqual(t, best[i], sc.Bound, "seed %d: the best schedule beats the bound of %v", seed, sc.Objective)
+					require.LessOrEqual(t, best.values[i], sc.Bound, "seed %d: the best schedule beats the bound of %v", seed, sc.Objective)
 				}
 			}
 		})

@@ -876,26 +876,29 @@ func (in *instance) parts() (part, parts []int) {
 // gap between its own interviews.
 func (in *instance) repeats() []bool {
 	out := make([]bool, len(in.p.Candidates))
+	partOf, _ := in.parts()
 
 	for c, requests := range in.requestsOf {
-		part := map[int]int{} // recruiter → their meeting, 0 outside meetings
+		// recruiter → the part they are in: two requests outside meetings
+		// are two parts, a jury brought along (Request.With) to one and
+		// the same member met on their own in the other.
+		part := map[int]int{}
 
 		// With a place to an alternative, two interviews of the candidate
 		// may be at two places, and a recruiter in both needs the journey.
 		elsewhere := in.travel && slices.ContainsFunc(requests, func(r int) bool { return in.p.Requests[r].Place != "" })
 
 		for _, r := range requests {
-			req := in.p.Requests[r]
 			for _, h := range in.p.people(r) {
 				if in.p.Recruiters[h].MinGap <= 0 && !elsewhere {
 					continue
 				}
 
-				if m, ok := part[h]; ok && m != req.Meeting {
+				if k, ok := part[h]; ok && k != partOf[r] {
 					out[c] = true
 				}
 
-				part[h] = req.Meeting
+				part[h] = partOf[r]
 			}
 		}
 	}

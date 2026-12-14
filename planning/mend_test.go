@@ -54,8 +54,8 @@ func TestTheSpreadOfTheBreaksDoesNotHoldTheSearchBack(t *testing.T) {
 	}
 	require.NoError(t, p.Validate(o))
 
-	best, _ := bestSchedule(t, p, o)
-	require.Equal(t, 5, best[0], "the best schedule holds five meetings")
+	best := bestSchedule(t, p, o)
+	require.Equal(t, 5, best.values[0], "the best schedule holds five meetings")
 
 	for seed := range uint64(5) {
 		s, err := planning.Search(context.Background(), p, o, planning.SearchOptions{Seed: seed, Iterations: 3000, Workers: 1})
@@ -67,6 +67,6 @@ func TestTheSpreadOfTheBreaksDoesNotHoldTheSearchBack(t *testing.T) {
 			got[i] = sc.Value
 		}
 
-		require.Equal(t, best, got, "seed %d", seed)
+		require.Equal(t, best.values, got, "seed %d", seed)
 	}
 }

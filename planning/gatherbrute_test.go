@@ -41,7 +41,7 @@ func TestJuriesAgainstBruteForce(t *testing.T) {
 
 			cancel()
 
-			best, _ := bestSchedule(t, p, o)
+			best := bestSchedule(t, p, o)
 
 			require.NoError(t, err, "seed %d, options %+v, problem %+v", seed, o, p)
 			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
@@ -50,7 +50,7 @@ func TestJuriesAgainstBruteForce(t *testing.T) {
 
 			for i, sc := range s.Scores {
 				if sc.Bound != 0 {
-					require.LessOrEqual(t, best[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
+					require.LessOrEqual(t, best.values[i], sc.Bound, "seed %d, %v: the best schedule beats the bound", seed, sc.Objective)
 				}
 			}
 		})
@@ -61,8 +61,9 @@ func TestJuriesAgainstBruteForce(t *testing.T) {
 // its room, some of two members, and three candidates, one or two of them
 // with a supervisor. Most candidates choose their jury; some are heard by
 // everybody at once, some meet their supervisor apart, at the office or
-// anywhere; one, now and then, has no choice of jury. It is kept small for
-// the exhaustive search: seven requests at most, four starts.
+// anywhere; one, now and then, has no choice of jury, and a supervisor, now
+// and then, sits in a jury too. It is kept small for the exhaustive search:
+// seven requests at most, four starts.
 func randomJuries(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 	rooms := []string{"A", "B", "C"}[:2+rnd.IntN(2)]
 
@@ -132,9 +133,31 @@ func randomJuries(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 
 	first := []planning.Objective{planning.MaxCompleteCandidates, planning.MaxMeetings}[rnd.IntN(2)]
 
-	return p, planning.Options{
+	o := planning.Options{
 		Day:        []planning.Interval{{Start: clock(8, 0), End: clock(10, 0)}},
 		MaxGap:     planning.Gap{Duration: []time.Duration{0, planning.NoLimit, planning.NoLimit}[rnd.IntN(3)]},
 		Objectives: append([]planning.Objective{first}, after...),
 	}
+
+	// Now and then, a supervisor sits in one of the juries as well: met on
+	// their own and in the jury, in one interview for a candidate heard by
+	// everybody at once. Drawn last, so that the rest of the problem is the
+	// one the seed always drew.
+	var members []int
+
+	for j := range juries {
+		members = append(members, juries[j].With...)
+	}
+
+	if len(members) > 0 && rnd.IntN(3) == 0 {
+		for r := range p.Requests {
+			if p.Requests[r].Recruiter >= supervisors {
+				p.Requests[r].Recruiter = members[rnd.IntN(len(members))]
+
+				break
+			}
+		}
+	}
+
+	return p, o
 }

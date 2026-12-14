@@ -280,6 +280,12 @@ type Progress struct {
 //     in Computer Science, Vol. 1520, pp. 417–431). Springer.
 //     https://doi.org/10.1007/3-540-49481-2_30
 func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Schedule, error) {
+	// A negative patience stopped nothing, and a negative number of moves
+	// or of searches meant something nobody wrote.
+	if so.Iterations < 0 || so.Patience < 0 || so.Workers < 0 {
+		return nil, errNegative
+	}
+
 	if ctx.Done() == nil && so.Iterations == 0 && so.Patience == 0 {
 		return nil, errNoStop
 	}
@@ -556,6 +562,12 @@ type solution struct {
 }
 
 type searcher struct {
+	// offGrid tells that an interview kept from the schedule to start from
+	// is off the grid or out of the days: the slots it takes are rounded
+	// out, and the times the search counts on them (see countsSlots) are
+	// not those of Evaluate. Their scores are then never said proven.
+	offGrid bool
+
 	in     *instance
 	rnd    *rand.Rand
 	crit   []criterion
@@ -1388,7 +1400,16 @@ func (s *searcher) capacity() int {
 		of := make([]int, len(free))
 		shortest := map[int]int{} // of each choice (see Request.Choice), by unit
 
+		twice := s.meetsTwice(c)
+		if twice {
+			cost = s.planTimes(c, minutes, of)
+		}
+
 		for _, r := range s.in.requestsOf[c] {
+			if twice {
+				break // counted on the plans themselves
+			}
+
 			req := s.in.p.Requests[r]
 			if s.spare[r] {
 				continue
@@ -1433,6 +1454,74 @@ func (s *searcher) capacity() int {
 	}
 
 	return fit
+}
+
+// meetsTwice tells whether a recruiter is in two of the meetings candidate
+// c needs (see Problem.units): held in one interview, such as a meeting with
+// Bea and one with the jury Bea sits in, they sit there once (see
+// Problem.gather), and adding the meetings up would count them twice.
+func (s *searcher) meetsTwice(c int) bool {
+	first := map[int]int{} // [recruiter]: the first meeting they are in
+
+	for _, r := range s.in.requestsOf[c] {
+		if s.spare[r] {
+			continue
+		}
+
+		for _, h := range s.in.p.people(r) {
+			if u, ok := first[h]; !ok {
+				first[h] = s.unitOf[r]
+			} else if u != s.unitOf[r] {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// planTimes adds to of the least time, in minutes, that the plans of
+// candidate c holding all they need take of each recruiter, and returns the
+// least time they take of the recruiters all together, each counted once
+// per interview however many meetings bring them (see leastTimes). For a
+// candidate with too many parts to tabulate, it counts only what holds
+// whatever the plan: a meeting brings all its people for at least its own
+// length, in one interview or another.
+func (s *searcher) planTimes(c, minutes int, of []int) int {
+	var people []int
+
+	for _, o := range s.optionsOf[c] {
+		for _, h := range s.in.options[o].recruiters {
+			if !slices.Contains(people, h) {
+				people = append(people, h)
+			}
+		}
+	}
+
+	if least, ok := s.leastTimes(c, false, people, [][]int{people}); ok {
+		for i, h := range people {
+			of[h] += least[i] * minutes
+		}
+
+		return least[len(people)] * minutes
+	}
+
+	cost := 0
+
+	for _, r := range s.in.requestsOf[c] {
+		if s.spare[r] || s.in.p.Requests[r].Choice > 0 || s.anyOne[r] {
+			continue
+		}
+
+		length := int(s.in.p.length([]int{r}, s.in.o) / time.Minute)
+		cost = max(cost, length*len(s.in.p.people(r)))
+
+		for _, h := range s.in.p.people(r) {
+			of[h] = max(of[h], length)
+		}
+	}
+
+	return cost
 }
 
 // fitting returns how many of costs fit into room, the smallest first.
@@ -1515,6 +1604,8 @@ func (s *searcher) bounds() []int {
 		default: // no obvious bound: zero is never beaten
 		}
 	}
+
+	s.loadBounds(b)
 
 	return b
 }
@@ -1625,10 +1716,51 @@ func (s *searcher) proven(score []int) []bool {
 	out := make([]bool, len(score))
 
 	for i := range score {
-		out[i] = score[i] == s.bound[i] && (i == 0 || out[i-1])
+		out[i] = score[i] == s.bound[i] && (i == 0 || out[i-1]) && (!s.offGrid || !countsSlots(s.crit[i].obj))
 	}
 
 	return out
+}
+
+// noteFixed counts what an interview kept from the schedule to start from
+// changes besides the slots it takes (see apply): the juries count it as
+// they count the others (see mark), or a spread left without it is one the
+// search would even out and Evaluate would not; and off the grid, or out of
+// the days, it takes whole slots, or none, which are not its times (see
+// offGrid).
+func (s *searcher) noteFixed(iv Interview) {
+	if s.juryAt != nil {
+		for _, r := range iv.Requests {
+			if r >= 0 && r < len(s.jury) && s.jury[r] >= 0 {
+				s.juryAt[s.jury[r]]++
+			}
+		}
+	}
+
+	g := s.in.g
+	d := dayOf(iv.Start)
+	start, end := timesOfDay(Interval{iv.Start, iv.End})
+
+	if d < 0 || d >= s.days || (start-g.start)%g.step != 0 || (end-g.start)%g.step != 0 ||
+		start < g.start || end > g.start+time.Duration(s.perDay)*g.step {
+		s.offGrid = true
+	}
+}
+
+// countsSlots tells whether the search counts obj on the slots the
+// interviews take, where Evaluate counts their times: the same for an
+// interview on the grid, and not for one kept off it, whose slots are
+// rounded out (see offGrid). The load is counted to the minute (see
+// fixLoads), and the rest counts interviews, people or places.
+func countsSlots(obj Objective) bool {
+	switch obj {
+	case MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax,
+		MinRecruiterVisits, MinRecruiterHalfDays, MinCandidateWait, MinCandidateBreaks, MinCandidateStays,
+		MinCandidateDayEnds, MinEndTimes, MinDayEnds, MinSpan, MaxGuestTime:
+		return true
+	default:
+		return false
+	}
 }
 
 // run searches until a stopping criterion; onBest is called with each new
@@ -2231,6 +2363,8 @@ func (s *searcher) apply(pr *prepared) {
 		if s.rfLevel != nil {
 			s.holdRecruiterShares(iv.Requests, true)
 		}
+
+		s.noteFixed(iv)
 
 		// The slots the interview overlaps, even when it is off the grid.
 		d := dayOf(iv.Start)
@@ -5033,9 +5167,11 @@ func (s *searcher) evaluate(sched *Schedule, score []int) error {
 	for i, proven := range s.proven(score)[own : own+len(scores)] {
 		scores[i].Proven = proven
 
-		if bound := s.bound[own+i]; bound != 0 {
+		// The bound of a load holds while the objectives before it are at
+		// their best, and is no bound otherwise: it proves, and is kept in.
+		if bound, cr := s.bound[own+i], s.crit[own+i]; bound != 0 && cr.obj != MinRecruiterLoad {
 			scores[i].Bound = bound
-			if cr := s.crit[own+i]; cr.obj.Maximised() {
+			if cr.obj.Maximised() {
 				scores[i].Bound = -bound // the maxima are counted downwards inside
 			}
 		}
@@ -5203,6 +5339,10 @@ var errKempe = errors.New("planning: the share of the moves that exchange two ti
 // errCutFrom is returned for a number of interviews to cut from that is
 // neither nought nor two or more: a cut keeps one interview at least.
 var errCutFrom = errors.New("planning: the interviews a candidate needs for a cut are 0, for no cuts, or at least 2")
+
+// errNegative is returned for a negative number of moves, patience or
+// number of searches.
+var errNegative = errors.New("planning: the iterations, the patience and the workers cannot be negative")
 
 // errNoStop is returned when nothing would stop the search.
 var errNoStop = errors.New("planning: the search needs a deadline, a number of iterations or a patience")
