@@ -130,7 +130,7 @@ them in French.
 
 ## Install
 
-Go 1.27.4 or later, no C dependency:
+Go 1.27.5 or later, no C dependency:
 
 ```sh
 go install github.com/FrederickFrance/igiveyouarendezvous/cmd/igiveyouarendezvous@latest
@@ -233,7 +233,8 @@ read whatever the name. Without a file name (or with `-`), the problem is read
 from the standard input.
 
 The command exits with code 0 when all is well, 2 when fixed appointments no
-longer hold (see below), and 1 on an error.
+longer hold (see below), 130 when stopped by Ctrl+C (the best schedule found
+so far is printed and written all the same), and 1 on an error.
 
 The command prints the schedule by time (with the dates, over several days),
 the agenda of each recruiter day by day, the value reached on each objective
@@ -278,7 +279,7 @@ candidates:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `from`, `to` | none | the period to plan, both days included (`to`: `from` by default); `-from` and `-to` replace them |
+| `from`, `to` | none | the period to plan, both days included (`to`: `from` by default), a year at most (366 days); `-from` and `-to` replace them |
 | `not-before` | none | to plan again in the middle of the period: no new interview before this date (see below) |
 | `weekdays` | `[mon, tue, wed, thu, fri]` | the days of the week with interviews (`mon` or `monday`…) |
 | `closed` | none | dates without interviews: `[2026-11-11, 2026-12-25]` |
@@ -524,9 +525,9 @@ The meeting with a team may itself be optional,
 without it, and it takes place, or not at all, with the members the team
 cannot do without and those of the others who are free — the whole team
 for a candidate who would only gain by meeting it, when their day allows.
-Held, it counts one meeting in `meetings` and its members in
-`team-members`: one of the two must be among the `objectives` for it to
-take place, which `-check` reports. Full example: [a hiring team, two
+Held, it counts one meeting in `meetings` and in the share of `fair-share`,
+and its members in `team-members`: one of the three must be among the
+`objectives` for it to take place, which `-check` reports. Full example: [a hiring team, two
 candidates at a time](example/team.yaml).
 
 **Organisations.** An organisation sends several delegates, and any one of
@@ -579,7 +580,8 @@ candidates:
       - {with: [Host, Camera, Nathan], duration: 2h, rank: 2}
 ```
 
-`times` repeats a meeting, `rank` orders the meetings as in `meet` (`1`
+`times` repeats a meeting (64 times at most, the most interviews a
+candidate holds), `rank` orders the meetings as in `meet` (`1`
 first, `X` any time). A meeting lasts its `duration`, or else the
 candidate's, or else the default `duration` of the file, never a
 recruiter's, since they are several. The candidate meets all of `meet` and
@@ -1168,8 +1170,9 @@ half-days, the output says when the candidates of each leave: `leave at
   Both go to the standard error output, so the schedule on the standard
   output stays clean.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
-  found so far, as if the timeout had been reached. A second Ctrl+C kills the
-  program.
+  found so far, as if the timeout had been reached, and writes its files; the
+  exit code, 130, tells a script that the search was cut short. A second
+  Ctrl+C kills the program.
 - **Resuming**: with `-out plan.yaml`, the schedule is also written to a plan
   file. `-start plan.yaml` starts from it, so that an interrupted or too short
   run can go on later. `-start` and `-out` may name the same file, which is
@@ -1201,6 +1204,16 @@ candidates:
         time: 09:00-09:30
         recruiters: [recruiter 1]
 ```
+
+An interview that holds a meeting or a recruiter with a rank also says
+`rank: 2`: two meetings of the same people at two ranks are told apart by
+it. One that holds an alternative of a choice of which an alternative
+sits in a room of its own says `place: Room B`, or `place: ""` for one
+without (written so: an empty value says nothing of rooms): two juries of
+the same people in two rooms are told apart by it. In a plan that gives
+ranks, an interview without one holds nothing of a rank; a plan without
+any, as plans written before 0.50 are, is read by the order of the
+interviews.
 
 - **A fixed candidate** has been convened: their appointments are kept
   exactly as they are, and the search plans around them. The fixed plans are

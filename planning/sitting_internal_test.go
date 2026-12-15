@@ -95,7 +95,7 @@ func TestTheSittingsAreKeptThroughTheMoves(t *testing.T) {
 				s.undo()
 			}
 
-			require.NoError(t, Check(p, o, standing(s)), "seed %d, move %d", seed, i)
+			require.NoError(t, checkRules(p, o, standing(s)), "seed %d, move %d", seed, i)
 
 			want := make([]sitting, len(s.sit[0]))
 			busy := newBitset(len(want))
@@ -181,11 +181,9 @@ func TestADayWithSittingsIsNotRetimed(t *testing.T) {
 			in, err := newInstance(p, o)
 			require.NoError(t, err)
 
-			prep, err := prepare(in, nil)
-			require.NoError(t, err)
+			prep := prepare(in, nil)
 
-			s, err := newSearcher(in, seed)
-			require.NoError(t, err)
+			s := newSearcher(in, seed)
 
 			s.exact = 0.5
 			s.apply(prep)
@@ -243,13 +241,11 @@ func TestAFixedSittingCountsOnce(t *testing.T) {
 		in, err := newInstance(p, o)
 		require.NoError(t, err)
 
-		prep, err := prepare(in, start)
-		require.NoError(t, err)
+		prep := prepare(in, start)
 		require.Empty(t, prep.rejected, "%s off the grid", off)
 		require.Len(t, prep.fixed, 2)
 
-		s, err := newSearcher(in, 1)
-		require.NoError(t, err)
+		s := newSearcher(in, 1)
 
 		s.apply(prep)
 
@@ -393,7 +389,7 @@ func TestTheEngineAndTheScoreboardAgreeOnSittings(t *testing.T) {
 			}
 
 			sched := standing(s)
-			require.NoError(t, Check(p, o, sched), "seed %d, move %d", seed, move)
+			require.NoError(t, checkRules(p, o, sched), "seed %d, move %d", seed, move)
 
 			scores, err := Evaluate(p, o, sched)
 			require.NoError(t, err)

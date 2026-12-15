@@ -4,8 +4,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"syscall/js"
 )
 
@@ -53,29 +51,11 @@ func plan(_ js.Value, a []js.Value) any {
 			defer executor.Release()
 
 			stderr := &lineWriter{line: func(line string) { progress.Invoke(line) }}
-			output, written, err := runInMemory(context.Background(), args, problem, inputs, stderr,
-				func(text, plan, table string) { best.Invoke(text, plan, table) })
+			result := demoResult(func() (string, map[string]string, error) {
+				return runInMemory(context.Background(), args, problem, inputs, stderr,
+					func(text, plan, table string) { best.Invoke(text, plan, table) })
+			})
 			stderr.Flush()
-
-			produced := map[string]any{}
-			for name, text := range written {
-				produced[name] = text
-			}
-
-			result := map[string]any{"output": output, "files": produced}
-
-			switch {
-			// -check prints its report and then says, by its error, that
-			// it found something. The report is the answer, not a failure:
-			// the page shows it as a report and the exit code stays for
-			// whoever drives the command from a script.
-			case errors.Is(err, errDoubts):
-				result["doubts"] = true
-			case errors.Is(err, errAlerts): // reported with the schedule
-				result["alerts"] = true
-			case err != nil && !errors.Is(err, flag.ErrHelp):
-				result["error"] = err.Error()
-			}
 
 			resolve.Invoke(js.ValueOf(result))
 		}()

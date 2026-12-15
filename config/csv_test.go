@@ -75,3 +75,18 @@ func TestParseSeparator(t *testing.T) {
 	_, err := ParseSeparator("|")
 	require.EqualError(t, err, `invalid separator "|": a comma, a semicolon or "tab"`)
 }
+
+// An interview that ends at midnight, the end of its day, ends at 24:00 of
+// its date, as in the plan: 00:00 would be before it starts.
+func TestTheCSVEndsADayAtMidnight(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "Alice"}}, Candidates: []planning.Candidate{{Name: "Zoé"}}}
+	s := &planning.Schedule{Interviews: []planning.Interview{
+		{Candidate: 0, Recruiters: []int{0}, Start: 23 * time.Hour, End: planning.DayLength},
+	}}
+
+	var buf bytes.Buffer
+	require.NoError(t, WriteCSV(&buf, p, s, "2026-11-09", ';'))
+	require.Contains(t, buf.String(), "2026-11-09;23:00;24:00;Zoé;Alice;no\n")
+}

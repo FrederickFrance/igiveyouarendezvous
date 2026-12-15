@@ -47,8 +47,7 @@ func TestTheSearchReadsVisitsThatStartTogetherAsCheckDoes(t *testing.T) {
 		in, err := newInstance(p, o)
 		require.NoError(t, err, name)
 
-		s, err := newSearcher(in, 1)
-		require.NoError(t, err, name)
+		s := newSearcher(in, 1)
 
 		option := func(c int, recruiters ...int) int {
 			for _, o := range s.optionsOf[c] {

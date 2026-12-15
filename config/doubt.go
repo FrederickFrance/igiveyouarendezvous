@@ -36,7 +36,40 @@ func (f *File) Doubts(dates []string) []planning.Doubt {
 		out = append(out, f.droppedDoubts(c.Name, c.Value.Availability, dates)...)
 	}
 
+	out = append(out, f.closedDoubt(dates)...)
+
 	return append(out, f.deadDefaultDoubt()...)
+}
+
+// closedDoubt reports the dates of the period that closed lists and that
+// were closed anyway, a day of the week weekdays leaves out: a holiday on
+// a Saturday changes nothing, and is more often the date of another day
+// mistyped, the Friday that stays open. The dates of closed outside the
+// period are left alone: a file lists the holidays of the year, and plans
+// a week of it.
+func (f *File) closedDoubt(dates []string) []planning.Doubt {
+	var idle []string
+
+	for _, d := range f.Closed {
+		date := string(d)
+		if !slices.Contains(dates, date) {
+			continue
+		}
+
+		if !f.weekday(date) {
+			idle = append(idle, dayName(date))
+		}
+	}
+
+	if len(idle) == 0 {
+		return nil
+	}
+
+	return []planning.Doubt{{
+		About: "closed",
+		Text: fmt.Sprintf("%s, closed already: %s — closed changes nothing there; is it the date of another day?",
+			listDays(idle), f.whyClosed()),
+	}}
 }
 
 // deadDefaultDoubt reports a travel.default that no pair of places can ever

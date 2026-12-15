@@ -60,11 +60,9 @@ func TestTheRecruiterLoadsFollowThePlans(t *testing.T) {
 		var start *Schedule
 
 		if way := seed / 3 % 3; way > 0 { // the interviews of a candidate, kept as they are
-			first, err := newSearcher(in, seed)
-			require.NoError(t, err, "seed %d", seed)
+			first := newSearcher(in, seed)
 
-			prep, err := prepare(in, nil)
-			require.NoError(t, err, "seed %d", seed)
+			prep := prepare(in, nil)
 
 			first.apply(prep)
 			first.greedy()
@@ -88,8 +86,7 @@ func TestTheRecruiterLoadsFollowThePlans(t *testing.T) {
 			}
 		}
 
-		prep, err := prepare(in, start)
-		require.NoError(t, err, "seed %d", seed)
+		prep := prepare(in, start)
 
 		if len(prep.fixed) > 0 {
 			kept++
@@ -99,8 +96,7 @@ func TestTheRecruiterLoadsFollowThePlans(t *testing.T) {
 			}
 		}
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err, "seed %d", seed)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 		s.greedy()
 
@@ -185,15 +181,13 @@ func TestAnInterviewKeptOffTheGridLoadsItsOwnTime(t *testing.T) {
 	require.Equal(t, time.Hour, in.g.step)
 
 	late := 9*time.Hour + 5*time.Minute
-	prep, err := prepare(in, &Schedule{Interviews: []Interview{
+	prep := prepare(in, &Schedule{Interviews: []Interview{
 		{Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: late, End: late + time.Hour, Fixed: true},
 	}})
-	require.NoError(t, err)
 	require.Empty(t, prep.rejected)
 	require.Len(t, prep.fixed, 1)
 
-	s, err := newSearcher(in, 1)
-	require.NoError(t, err)
+	s := newSearcher(in, 1)
 	s.apply(prep)
 
 	require.Equal(t, 2, s.busy[0].count(), "from nine to eleven")

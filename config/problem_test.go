@@ -125,6 +125,7 @@ recruiters:
       2026-11-03: 09:00-12:00
       2026-11-04: none
       2026-11-05: 09:00-12:00
+  R3:
 candidates:
   A: {meet: [R1]}                       # never limited
   B: {meet: [R1, R2]}                   # limited by R2
@@ -134,15 +135,18 @@ candidates:
   D:
     meet: [R2]
     availability: {2026-11-03: none, 2026-11-05: 08:00-12:00, 2026-11-06: 08:00-12:00}
+  E: {meetings: [{with: [R1, R2]}]}     # limited by R2 in the meeting, as B
+  F: {meet: {R1: {}, R2: {optional: true}}} # R2 a guest, who is not needed: never limited
+  G: {meetings: [{with: [R1, [R2, R3]]}]} # R3 will do for R2: every date counts
 `))
 	require.NoError(t, err)
 
 	for date, want := range map[string][]int{
-		"2026-11-03": {0, 2, 2, 1},
-		"2026-11-04": {0, 1, 2, 1},
-		"2026-11-05": {0, 1, 1, 1},
-		"2026-11-06": {0, 0, 1, 0},
-		"2026-11-07": {0, 0, 0, 0},
+		"2026-11-03": {0, 2, 2, 1, 2, 0, 4},
+		"2026-11-04": {0, 1, 2, 1, 1, 0, 3},
+		"2026-11-05": {0, 1, 1, 1, 1, 0, 2},
+		"2026-11-06": {0, 0, 1, 0, 0, 0, 1},
+		"2026-11-07": {0, 0, 0, 0, 0, 0, 0},
 	} {
 		p, _, err := f.Problem(date, "")
 		require.NoError(t, err)
@@ -526,6 +530,7 @@ func TestMeetingsOfTheFile(t *testing.T) {
 		"    meetings: [{with: []}]":                                                   "Episode: line 5: a meeting without anybody: with lists the recruiters met at once",
 		"    meetings: [{with: Host}]":                                                 "Episode: line 5: with lists the recruiters met at once, such as [Host, Camera], or [Host, [Camera 1, Camera 2]] for one camera of two",
 		"    meetings: [{with: [Host], times: 0}]":                                     "Episode: line 5: times is the number of such meetings, 1 or more",
+		"    meetings: [{with: [Host], times: 1000000000}]":                            "Episode: line 5: times is 1000000000: a candidate holds 64 interviews at most",
 		"    meetings: [{with: [Host], duration: 2}]":                                  "Episode: line 5: the duration of a meeting has its unit, such as 45m or 1h",
 		"    meetings: [{with: [Host], rank: first}]":                                  "Episode: line 5: the rank of a meeting is 1, 2... or X for any time",
 		"    meetings: [{with: [Host], length: 1h}]":                                   `Episode: line 5: unknown key "length" in a meeting (known: duration, rank, times, with)`,
@@ -852,6 +857,23 @@ candidates:
 
 	require.Equal(t, map[string]string{"Us": "", "Bistro": "Old town", "Café": "Next town"}, places)
 
+	// Written with spaces too many, the place is the one of the journeys,
+	// as a candidate's is.
+	f, err = Parse([]byte(`recruiters: {Us: , Bistro: , Café: }
+travel: {journeys: [[Old town, Next town, 1h]]}
+candidates:
+  Lunch:
+    meet: {Us: {}, Bistro: {choice: lunch, place: ' Old  town '}, Café: {choice: lunch, place: Next town}}
+    duration: 30m
+    together: true
+`))
+	require.NoError(t, err)
+
+	p, o, err := f.Problem("", "")
+	require.NoError(t, err)
+	require.NoError(t, p.Validate(o))
+	require.True(t, slices.ContainsFunc(p.Requests, func(r planning.Request) bool { return r.Place == "Old town" }))
+
 	_, err = Parse([]byte(`recruiters: {Us: , Bistro: }
 candidates:
   Lunch:
@@ -885,4 +907,111 @@ func TestACandidateWithoutAnythingIsRefused(t *testing.T) {
 		_, err := Parse([]byte(text))
 		require.NoError(t, err, text)
 	}
+}
+
+// unscheduledBut returns the requests of p, but those held, as a schedule
+// of nothing else: what Next reads of a schedule.
+func unscheduledBut(p *planning.Problem, held func(planning.Request) bool) *planning.Schedule {
+	s := &planning.Schedule{}
+
+	for r := range p.Requests {
+		if !held(p.Requests[r]) {
+			s.Unscheduled = append(s.Unscheduled, r)
+		}
+	}
+
+	return s
+}
+
+// The file of what is left reads back, and holds what is left: Alice, met,
+// takes her precedence over Bob with her; Bob, who met Mia for Acme, stays
+// to meet Noah for it, and Acme no longer asks for Mia. A file the next
+// period cannot read is a file to write again by hand.
+func TestTheNextFileHoldsWhatIsLeft(t *testing.T) {
+	t.Parallel()
+
+	f, err := Parse([]byte(`recruiters: {Sam: , Mia: , Noah: }
+candidates:
+  Alice: {meet: [Sam]}
+  Bob: {meet: [Sam]}
+precedences: [[Alice, Bob]]
+`))
+	require.NoError(t, err)
+
+	p, _, err := f.Problem("", "")
+	require.NoError(t, err)
+
+	next, err := f.Next(p, unscheduledBut(p, func(r planning.Request) bool { return r.Candidate == 0 }))
+	require.NoError(t, err)
+
+	np, no, err := next.Problem("", "")
+	require.NoError(t, err)
+	require.NoError(t, np.Validate(no))
+	require.Equal(t, []planning.Candidate{{Name: "Bob"}}, np.Candidates)
+	require.Empty(t, np.Precedences, "Alice, met, came first")
+
+	f, err = Parse([]byte(`recruiters: {Sam: , Mia: , Noah: }
+organisations:
+  Acme: {members: [Alice, Bob], meet: [Mia, Noah]}
+candidates:
+  Alice: {meet: [Sam]}
+  Bob: {meet: [Sam]}
+`))
+	require.NoError(t, err)
+
+	p, _, err = f.Problem("", "")
+	require.NoError(t, err)
+
+	mia := slices.IndexFunc(p.Recruiters, func(r planning.Recruiter) bool { return r.Name == "Mia" })
+
+	// Bob met Mia for Acme, and nobody else met anybody.
+	next, err = f.Next(p, unscheduledBut(p, func(r planning.Request) bool { return r.Candidate == 1 && r.Recruiter == mia && r.Shared > 0 }))
+	require.NoError(t, err)
+
+	np, no, err = next.Problem("", "")
+	require.NoError(t, err)
+	require.NoError(t, np.Validate(no))
+	require.Len(t, np.Candidates, 2, "Alice and Bob, with Sam to meet")
+	require.Len(t, np.Organisations, 1)
+
+	for _, req := range np.Requests {
+		if req.Shared > 0 {
+			require.Equal(t, "Noah", np.Recruiters[req.Recruiter].Name, "only Noah is left for Acme")
+		}
+	}
+
+	require.True(t, slices.ContainsFunc(np.Requests, func(r planning.Request) bool {
+		return np.Candidates[r.Candidate].Name == "Bob" && r.Shared == 0 && np.Recruiters[r.Recruiter].Name == "Sam"
+	}), "Bob, who met Mia for Acme only, still meets Sam on his own account")
+
+	// Bob also met Sam: he stays for Acme alone, and Alice for Sam and Acme.
+	next, err = f.Next(p, unscheduledBut(p, func(r planning.Request) bool {
+		return r.Candidate == 1 && (r.Shared == 0 || r.Recruiter == mia)
+	}))
+	require.NoError(t, err)
+
+	np, no, err = next.Problem("", "")
+	require.NoError(t, err)
+	require.NoError(t, np.Validate(no))
+	require.Len(t, np.Candidates, 2)
+	require.False(t, slices.ContainsFunc(np.Requests, func(r planning.Request) bool {
+		return np.Candidates[r.Candidate].Name == "Bob" && r.Shared == 0
+	}), "Bob has met Sam")
+
+	// Acme held both: it goes, and Bob with it, as he met Sam too.
+	next, err = f.Next(p, unscheduledBut(p, func(r planning.Request) bool { return r.Candidate == 1 }))
+	require.NoError(t, err)
+
+	np, no, err = next.Problem("", "")
+	require.NoError(t, err)
+	require.NoError(t, np.Validate(no))
+	require.Equal(t, []string{"Alice"}, func() []string {
+		var out []string
+		for _, c := range np.Candidates {
+			out = append(out, c.Name)
+		}
+
+		return out
+	}())
+	require.Empty(t, np.Organisations)
 }

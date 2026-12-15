@@ -162,9 +162,9 @@ func TestOptionalTeamsAreChecked(t *testing.T) {
 		"some members and not for others: it is optional as a whole, or not at all")
 }
 
-// Only the meetings and the members of the teams count an optional team:
-// without either among the objectives, it never takes place, and that is
-// said.
+// Only the meetings, the members of the teams and the fair shares count an
+// optional team: without any of them among the objectives, it never takes
+// place, and that is said.
 func TestAnOptionalTeamWithoutItsObjectivesIsADoubt(t *testing.T) {
 	t.Parallel()
 
@@ -174,11 +174,19 @@ func TestAnOptionalTeamWithoutItsObjectivesIsADoubt(t *testing.T) {
 	require.Empty(t, p.Doubts(planning.Options{Day: teamMorning, Objectives: []planning.Objective{planning.MaxMeetings}}))
 	require.Empty(t, p.Doubts(planning.Options{Day: teamMorning, Objectives: []planning.Objective{planning.MaxTeamMembers}}))
 
+	// fair-share counts a meeting with a team as one asked for, and holds it.
+	fair := planning.Options{Day: teamMorning, Objectives: []planning.Objective{planning.MaxFairShare}}
+	require.Empty(t, p.Doubts(fair))
+
+	s, err := planning.Search(t.Context(), p, fair, planning.SearchOptions{Seed: 1, Iterations: 300})
+	require.NoError(t, err)
+	require.NotEmpty(t, s.Interviews, "the team is met for fair-share")
+
 	doubts := p.Doubts(planning.Options{Day: teamMorning, Objectives: []planning.Objective{planning.MaxCompleteCandidates}})
 	require.Len(t, doubts, 1)
 	require.Equal(t, `objectives: 1 optional meeting with a team (the first: Zoé with the team Manager, Ana and Ben) and `+
-		`nothing to hold them for: a team costs the time of its members like anybody, and only "meetings" and `+
-		`"team-members" count such a meeting — add one of them to the objectives, before those on the recruiters' `+
+		`nothing to hold them for: a team costs the time of its members like anybody, and only "meetings", `+
+		`"team-members" and "fair-share" count such a meeting — add one of them to the objectives, before those on the recruiters' `+
 		`time, or these meetings never take place`, doubts[0].String())
 
 	p.Candidates = append(p.Candidates, planning.Candidate{Name: "Yves"})

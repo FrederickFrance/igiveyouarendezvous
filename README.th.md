@@ -127,7 +127,7 @@ candidates:
 
 ## การติดตั้ง
 
-Go 1.27.4 ขึ้นไป ไม่ต้องใช้ C:
+Go 1.27.5 ขึ้นไป ไม่ต้องใช้ C:
 
 ```sh
 go install github.com/FrederickFrance/igiveyouarendezvous/cmd/igiveyouarendezvous@latest

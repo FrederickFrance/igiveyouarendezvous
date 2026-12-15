@@ -139,7 +139,7 @@ commentaires et des noms en français (les clés, elles, restent en anglais) :
 
 ## Installation
 
-Go 1.27.4 ou plus récent, sans dépendance C :
+Go 1.27.5 ou plus récent, sans dépendance C :
 
 ```sh
 go install github.com/FrederickFrance/igiveyouarendezvous/cmd/igiveyouarendezvous@latest
@@ -247,7 +247,8 @@ formats sont lus quel que soit le nom. Sans nom de fichier (ou avec `-`), le
 problème est lu sur l'entrée standard.
 
 La commande sort avec le code 0 quand tout va bien, 2 quand des rendez-vous
-figés ne tiennent plus (voir plus bas), et 1 en cas d'erreur.
+figés ne tiennent plus (voir plus bas), 130 quand Ctrl+C l'arrête (le meilleur
+planning trouvé est tout de même affiché et écrit), et 1 en cas d'erreur.
 
 La commande affiche le planning par heure (avec les dates, sur plusieurs
 jours), l'agenda de chaque recruteur jour par jour, la valeur atteinte sur
@@ -294,7 +295,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 
 | Clé | Défaut | Sens |
 |---|---|---|
-| `from`, `to` | aucune | la période à planifier, les deux jours inclus (`to` : `from` par défaut) ; `-from` et `-to` les remplacent |
+| `from`, `to` | aucune | la période à planifier, les deux jours inclus (`to` : `from` par défaut), un an au plus (366 jours) ; `-from` et `-to` les remplacent |
 | `not-before` | aucune | pour replanifier en cours de période : aucun nouvel entretien avant cette date (voir plus bas) |
 | `weekdays` | `[mon, tue, wed, thu, fri]` | les jours de la semaine avec des entretiens (`mon` ou `monday`…) |
 | `closed` | aucune | dates sans entretien : `[2026-11-11, 2026-12-25]` |
@@ -550,9 +551,9 @@ La rencontre avec une équipe peut elle-même être facultative,
 sans elle, et elle a lieu, ou pas du tout, avec les membres dont l'équipe ne
 peut pas se passer et ceux des autres qui sont libres — l'équipe au complet
 pour un candidat qui n'aurait qu'à gagner à la rencontrer, quand sa journée
-le permet. Tenue, elle compte une rencontre dans `meetings` et ses membres
-dans `team-members` : l'un des deux doit figurer dans les `objectives` pour
-qu'elle ait lieu, ce que signale `-check`. Exemple complet : [une équipe de
+le permet. Tenue, elle compte une rencontre dans `meetings` et dans la part
+de `fair-share`, et ses membres dans `team-members` : l'un des trois doit
+figurer dans les `objectives` pour qu'elle ait lieu, ce que signale `-check`. Exemple complet : [une équipe de
 recrutement, deux candidats à la fois](example/fr/team.yaml).
 
 **Organisations.** Une organisation envoie plusieurs délégués, et n'importe
@@ -607,7 +608,8 @@ candidates:
       - {with: [Animatrice, Cadreur, Nathan], duration: 2h, rank: 2}
 ```
 
-`times` répète une rencontre, `rank` ordonne les rencontres comme dans
+`times` répète une rencontre (64 fois au plus, le plus d'entretiens
+qu'un candidat tient), `rank` ordonne les rencontres comme dans
 `meet` (`1` d'abord, `X` n'importe quand). Une rencontre dure sa
 `duration`, sinon celle du candidat, sinon la `duration` par défaut du
 fichier, jamais celle d'un recruteur, puisqu'ils sont plusieurs. Le
@@ -1226,8 +1228,9 @@ average (morning 10:32, afternoon 15:32)`.
   chargé, en minutes. Les deux vont sur la sortie d'erreur, donc le
   planning de la sortie standard reste propre.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
-  jusque-là, comme si le timeout était atteint. Un second Ctrl+C tue le
-  programme.
+  jusque-là, comme si le timeout était atteint, et écrit ses fichiers ; le
+  code de sortie, 130, dit à un script que la recherche a été écourtée. Un
+  second Ctrl+C tue le programme.
 - **Reprendre** : avec `-out plan.yaml`, le planning est aussi écrit dans un
   fichier plan. `-start plan.yaml` repart de lui, pour qu'un calcul
   interrompu ou trop court continue plus tard. `-start` et `-out` peuvent
@@ -1259,6 +1262,16 @@ candidates:
         time: 09:00-09:30
         recruiters: [recruteur 1]
 ```
+
+Un entretien qui tient une réunion ou un recruteur avec un rang dit aussi
+`rank: 2` : deux réunions des mêmes personnes à deux rangs se distinguent
+ainsi. Un entretien qui tient une alternative d'un choix dont une
+alternative siège dans une salle à elle dit `place: Salle B`, ou
+`place: ""` pour une qui n'en a pas (écrit ainsi : une valeur vide ne dit
+rien des salles) : deux jurys des mêmes personnes dans deux salles se
+distinguent ainsi. Dans un planning qui donne des rangs, un entretien
+sans rang ne tient rien qui en ait un ; un planning sans aucun rang, comme
+ceux écrits avant la 0.50, se lit par l'ordre des entretiens.
 
 - **Un candidat figé** (`fixed: true`) a été convoqué : ses rendez-vous sont
   gardés exactement tels quels, et la recherche planifie autour. Les plannings

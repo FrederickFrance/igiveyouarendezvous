@@ -69,6 +69,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -92,7 +93,7 @@ type File struct {
 	Closed   []Date    `yaml:"closed"`
 	Day      Intervals `yaml:"day"`
 	Breaks   Intervals `yaml:"breaks"`
-	Duration Duration  `yaml:"duration"`
+	Duration Length    `yaml:"duration"`
 	Step     Duration  `yaml:"step"`
 	MinGap   Gap       `yaml:"min-gap"`
 	MaxGap   Gap       `yaml:"max-gap"`
@@ -126,9 +127,9 @@ type File struct {
 
 // Recruiter is a recruiter of the problem file.
 type Recruiter struct {
-	// Duration of an interview with them; zero means the duration of the
-	// file.
-	Duration     Duration     `yaml:"duration"`
+	// Duration of an interview with them; zero, not given, means the
+	// duration of the file.
+	Duration     Length       `yaml:"duration"`
 	Availability Availability `yaml:"availability"`
 	// MinGap is the shortest time between two of their interviews, nights
 	// included (see planning.Recruiter.MinGap); nil means the gap of the
@@ -186,7 +187,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 		Meetings     []Meeting    `yaml:"meetings"`
 		Priority     *int         `yaml:"priority"`
 		Availability Availability `yaml:"availability"`
-		Duration     Duration     `yaml:"duration"`
+		Duration     Length       `yaml:"duration"`
 		Together     bool         `yaml:"together"`
 		Place        string       `yaml:"place"`
 		Track        string       `yaml:"track"`
@@ -219,7 +220,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	}
 
 	*c = Candidate{
-		Meet: *raw.Meet, Meetings: raw.Meetings, Availability: raw.Availability, Duration: raw.Duration,
+		Meet: *raw.Meet, Meetings: raw.Meetings, Availability: raw.Availability, Duration: Duration(raw.Duration),
 		Together: raw.Together, Place: NormalizeName(raw.Place), Track: NormalizeName(raw.Track), Required: raw.Required,
 		missing: missing,
 	}
@@ -426,6 +427,16 @@ func Period(from, to string) ([]string, error) {
 		return nil, fmt.Errorf("the period ends (%s) before it starts (%s)", end, start)
 	}
 
+	// Counted before the dates are listed: a period to 9999-12-31 would
+	// otherwise list millions of them, and run on past it, as the day after
+	// is 10000-01-01, before it in the order of the strings.
+	first, _ := time.Parse(DateLayout, start)
+	last, _ := time.Parse(DateLayout, end)
+
+	if n := int(last.Sub(first).Hours()/24) + 1; n > planning.MaxDays {
+		return nil, fmt.Errorf("the period from %s to %s is %d days long: %d at most, plan it in parts", start, end, n, planning.MaxDays)
+	}
+
 	var dates []string
 	for d := start; d <= end; d = DateOf(d, 1) {
 		dates = append(dates, d)
@@ -437,6 +448,12 @@ func Period(from, to string) ([]string, error) {
 // working tells whether date (DateLayout) has interviews: a day of
 // f.Weekdays (Monday to Friday by default), not closed.
 func (f *File) working(date string) bool {
+	return f.weekday(date) && !slices.Contains(f.Closed, Date(date))
+}
+
+// weekday tells whether date (DateLayout) is a day of f.Weekdays, Monday to
+// Friday by default, closed or not.
+func (f *File) weekday(date string) bool {
 	d, err := time.Parse(DateLayout, date)
 	if err != nil {
 		return false
@@ -447,7 +464,7 @@ func (f *File) working(date string) bool {
 		weekdays = []Weekday{Weekday(time.Monday), Weekday(time.Tuesday), Weekday(time.Wednesday), Weekday(time.Thursday), Weekday(time.Friday)}
 	}
 
-	return slices.Contains(weekdays, Weekday(d.Weekday())) && !slices.Contains(f.Closed, Date(date))
+	return slices.Contains(weekdays, Weekday(d.Weekday()))
 }
 
 // on returns availability a over the period of dates, as planning wants it:
@@ -788,6 +805,30 @@ func meetsOf(p *planning.Problem, c int, who string, line int, meet Meets, recru
 		from(j)
 	}
 
+	// The copies of an organisation's meetings come after the delegate's
+	// own: numbered from 1 too, a choice or a meeting with a team would be
+	// one with the delegate's own of that number. A candidate's own come
+	// first, after nothing.
+	choice, meeting := 0, 0
+
+	for i := range p.Requests {
+		if r := &p.Requests[i]; r.Candidate == c {
+			meeting = max(meeting, r.Meeting)
+			if r.Meeting == 0 {
+				choice = max(choice, r.Choice)
+			}
+		}
+	}
+
+	for i := len(p.Requests); i < len(requests); i++ {
+		switch r := &requests[i]; {
+		case r.Meeting > 0:
+			r.Meeting += meeting
+		case r.Choice > 0:
+			r.Choice += choice
+		}
+	}
+
 	return requests, number, entry, nil
 }
 
@@ -850,41 +891,65 @@ func groups(key string, names [][]string, recruiters map[string]int) ([][]int, e
 }
 
 // daysLeft counts the working dates of the file, from date on, on which
-// candidate c and all their recruiters are available, one of each choice
-// being enough (for the objective "urgency"); 0 when none of them has an
-// availability by date. It does not check that they are free at the same
-// time.
+// candidate c and all the recruiters they need are available, those of
+// meet and those of their meetings, one of each choice being enough and a
+// guest not being needed (for the objective "urgency"); 0 when none of them
+// has an availability by date. It does not check that they are free at the
+// same time.
 func (f *File) daysLeft(c Candidate, date string) int {
-	return f.daysLeftOf([]Availability{c.Availability}, c.Meet, date)
+	return f.daysLeftOf([]Availability{c.Availability}, c.Meet, c.Meetings, date)
 }
 
 // daysLeftOf is daysLeft for whoever of people, any one of whom will do (the
-// delegates of an organisation), meeting the recruiters of meet.
-func (f *File) daysLeftOf(people []Availability, meet Meets, date string) int {
+// delegates of an organisation), meeting the recruiters of meet and of
+// meetings.
+func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting, date string) int {
 	// Each group is somebody to have: the candidate (one of the people), a
 	// recruiter, or the recruiters of one choice, any of whom will do.
 	groups := [][]Availability{slices.Clone(people)}
-	choice := map[string]int{} // the group of each choice
+	choice := map[string]int{} // the group of each choice, by its key
 
-	for _, m := range meet {
-		i := slices.IndexFunc(f.Recruiters, func(e Entry[Recruiter]) bool { return e.Name == NormalizeName(m.Recruiter) })
+	add := func(name, key string) {
+		i := slices.IndexFunc(f.Recruiters, func(e Entry[Recruiter]) bool { return e.Name == NormalizeName(name) })
 		if i < 0 {
-			continue
+			return
 		}
 
 		a := f.Recruiters[i].Value.Availability
 
-		if k, ok := choice[m.Choice]; ok && m.Choice != "" {
+		if k, ok := choice[key]; ok && key != "" {
 			groups[k] = append(groups[k], a)
 
-			continue
+			return
 		}
 
-		if m.Choice != "" {
-			choice[m.Choice] = len(groups)
+		if key != "" {
+			choice[key] = len(groups)
 		}
 
 		groups = append(groups, []Availability{a})
+	}
+
+	for _, m := range meet {
+		key := ""
+		if m.Choice != "" {
+			key = "meet " + m.Choice
+		}
+
+		if !m.Optional { // a guest comes if they can: the candidate is complete without
+			add(m.Recruiter, key)
+		}
+	}
+
+	for k, m := range meetings {
+		for j, name := range m.With {
+			key := ""
+			if m.Choice[j] > 0 {
+				key = fmt.Sprintf("meeting %d choice %d", k, m.Choice[j])
+			}
+
+			add(name, key)
+		}
 	}
 
 	if date == "" || !slices.ContainsFunc(groups, func(g []Availability) bool {
@@ -932,23 +997,42 @@ func (f *File) Next(p *planning.Problem, s *planning.Schedule) (*File, error) {
 	// having no way to say half of one, so one who holds something is gone:
 	// it only matters for a candidate who needs nothing, made of optional
 	// meetings, and got some of them.
+	//
+	// Only their own requests count: a meeting held for their organisation
+	// (planning.Request.Shared) is the organisation's, which is kept with
+	// what it has left to hold (see restOrganisations).
 	left := map[string]bool{}
 	rest := s.Remaining(p).Requests
+	unheld := unscheduledOf(s)
 
 	for i := range rest {
-		req := &rest[i]
-		left[p.Candidates[req.Candidate].Name] = true
+		if req := &rest[i]; req.Shared == 0 {
+			left[p.Candidates[req.Candidate].Name] = true
+		}
 	}
 
 	for r := range p.Requests {
 		req := &p.Requests[r]
-		if !slices.Contains(s.Unscheduled, r) {
+		if req.Shared == 0 && !unheld[r] {
 			delete(left, p.Candidates[req.Candidate].Name)
 		}
 	}
 
 	doc := clone(f.doc)
 	root := doc.Content[0]
+
+	// The delegates of an organisation with meetings left stay, to hold
+	// them, without their own meetings when they have none left.
+	delegates := f.restOrganisations(root, p, s)
+	bare := map[string]bool{}
+
+	for _, name := range delegates {
+		if !left[name] {
+			left[name], bare[name] = true, true
+		}
+	}
+
+	restPrecedences(root, func(name string) bool { return left[name] && !bare[name] })
 
 	var keys []*yaml.Node
 
@@ -966,8 +1050,13 @@ func (f *File) Next(p *planning.Problem, s *planning.Schedule) (*File, error) {
 		for i := 0; i+1 < len(cands.Content); i += 2 {
 			key, cand := cands.Content[i], cands.Content[i+1]
 
-			if !left[NormalizeName(key.Value)] {
+			name := NormalizeName(key.Value)
+			if !left[name] {
 				continue // served, or nothing to do
+			}
+
+			if bare[name] { // a delegate, and nothing more
+				dropKeys(cand, "meet", "meetings")
 			}
 
 			kept = append(kept, key, cand) // all or nothing: their meetings are all left
@@ -987,6 +1076,169 @@ func (f *File) Next(p *planning.Problem, s *planning.Schedule) (*File, error) {
 	}
 
 	return decode(doc)
+}
+
+// unscheduledOf returns the requests schedule s leaves unscheduled, as a
+// set: looked up once per request, a list would make the file of what is
+// left quadratic in the requests.
+func unscheduledOf(s *planning.Schedule) map[int]bool {
+	out := make(map[int]bool, len(s.Unscheduled))
+	for _, r := range s.Unscheduled {
+		out[r] = true
+	}
+
+	return out
+}
+
+// dropKeys takes the keys out of mapping m, with their values.
+func dropKeys(m *yaml.Node, keys ...string) {
+	if m.Kind != yaml.MappingNode {
+		return
+	}
+
+	var fields []*yaml.Node
+
+	for j := 0; j+1 < len(m.Content); j += 2 {
+		if !slices.Contains(keys, m.Content[j].Value) {
+			fields = append(fields, m.Content[j], m.Content[j+1])
+		}
+	}
+
+	m.Content = fields
+}
+
+// restOrganisations takes out of root, the document of the next period,
+// the meetings of the organisations that schedule s of problem p held: an
+// organisation that held them all goes, and the others keep those left to
+// hold. It returns the delegates of the organisations that stay, by name.
+//
+// The shared meetings are numbered as organisations numbers them: one per
+// entry of meet, the alternatives of a choice making one, organisation
+// after organisation.
+func (f *File) restOrganisations(root *yaml.Node, p *planning.Problem, s *planning.Schedule) []string {
+	held := map[int]bool{}
+	unheld := unscheduledOf(s)
+
+	for r := range p.Requests {
+		if req := &p.Requests[r]; req.Shared > 0 && !unheld[r] {
+			held[req.Shared] = true
+		}
+	}
+
+	orgs := value(root, "organisations")
+	if orgs == nil || orgs.Kind != yaml.MappingNode {
+		return nil
+	}
+
+	var (
+		delegates []string
+		kept      []*yaml.Node
+	)
+
+	shared := 0
+
+	for k := 0; 2*k+1 < len(orgs.Content) && k < len(f.Organisations); k++ {
+		key, org := orgs.Content[2*k], orgs.Content[2*k+1]
+		entries := f.Organisations[k].Value.Meet
+
+		// The number of the shared meeting of each entry.
+		number := make([]int, len(entries))
+		seen := map[string]int{}
+
+		for j, m := range entries {
+			name := "#" + strconv.Itoa(j)
+			if m.Choice != "" {
+				name = "choice " + m.Choice
+			}
+
+			if seen[name] == 0 {
+				shared++
+				seen[name] = shared
+			}
+
+			number[j] = seen[name]
+		}
+
+		meet := value(org, "meet")
+		if meet == nil || !slices.ContainsFunc(number, func(n int) bool { return !held[n] }) {
+			continue // all held: the organisation goes
+		}
+
+		dropHeldEntries(meet, number, held)
+
+		for _, name := range f.Organisations[k].Value.Members {
+			delegates = append(delegates, NormalizeName(name))
+		}
+
+		kept = append(kept, key, org)
+	}
+
+	orgs.Content = kept
+	if len(kept) == 0 {
+		orgs.Style |= yaml.FlowStyle
+	}
+
+	return delegates
+}
+
+// dropHeldEntries takes out of meet, a list or a mapping as Meets reads it,
+// the items whose shared meeting, number[entry], is held.
+func dropHeldEntries(meet *yaml.Node, number []int, held map[int]bool) {
+	var items []*yaml.Node
+
+	entry := 0
+
+	switch meet.Kind {
+	case yaml.SequenceNode:
+		for _, item := range meet.Content {
+			n := 1
+			if item.Kind == yaml.SequenceNode {
+				n = len(item.Content)
+			}
+
+			if entry < len(number) && !held[number[entry]] {
+				items = append(items, item)
+			}
+
+			entry += n
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(meet.Content); i += 2 {
+			if entry < len(number) && !held[number[entry]] {
+				items = append(items, meet.Content[i], meet.Content[i+1])
+			}
+
+			entry++
+		}
+	default:
+		return
+	}
+
+	meet.Content = items
+}
+
+// restPrecedences takes out of root the precedences that name a candidate
+// for whom staying says false: served, the order is kept or past keeping.
+func restPrecedences(root *yaml.Node, staying func(string) bool) {
+	pairs := value(root, "precedences")
+	if pairs == nil || pairs.Kind != yaml.SequenceNode {
+		return
+	}
+
+	var kept []*yaml.Node
+
+	for _, pair := range pairs.Content {
+		if pair.Kind == yaml.SequenceNode && !slices.ContainsFunc(pair.Content, func(n *yaml.Node) bool {
+			return !staying(NormalizeName(n.Value))
+		}) {
+			kept = append(kept, pair)
+		}
+	}
+
+	pairs.Content = kept
+	if len(kept) == 0 {
+		pairs.Style |= yaml.FlowStyle
+	}
 }
 
 // Write writes the file in format fm; in YAML, the comments of the file read

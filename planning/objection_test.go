@@ -2,6 +2,7 @@ package planning_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -18,10 +19,8 @@ import (
 
 // provenRight searches p from seeds 1 to n and requires every score said
 // proven to be the one of best, objective by objective, and every bound to
-// hold against best. It returns how many searches proved the last
-// objective. The bounds are checked without a schedule to start from only:
-// with one, the bound published is still that of what is left to plan,
-// where the value counts the interviews kept as well, a defect of its own.
+// hold against best, the interviews kept from a schedule to start from
+// counted in both. It returns how many searches proved the last objective.
 func provenRight(t *testing.T, p *planning.Problem, o planning.Options, so planning.SearchOptions, n int, best ...int) int {
 	t.Helper()
 
@@ -42,7 +41,7 @@ func provenRight(t *testing.T, p *planning.Problem, o planning.Options, so plann
 				require.Equal(t, best[i], sc.Value, "seed %d: %v said proven", so.Seed, sc.Objective)
 			}
 
-			if sc.Bound != 0 && sc.Objective.Maximised() && so.Start == nil {
+			if sc.Bound != 0 && sc.Objective.Maximised() {
 				require.GreaterOrEqual(t, sc.Bound, best[i], "seed %d: the bound of %v", so.Seed, sc.Objective)
 			}
 		}
@@ -300,4 +299,276 @@ func TestARecruiterBroughtAlongKeepsTheirGapWithTheSameCandidate(t *testing.T) {
 		require.NoError(t, planning.Check(p, o, s))
 		require.Equal(t, 2, s.Scores[0].Value, "seed %d", seed)
 	}
+}
+
+// Alice is free on the first day only, and new interviews start on the
+// second (Options.NotBefore): nothing the search can place is possible. Her
+// interview kept on the first day holds her request all the same, and a
+// request held is not among the impossible ones, which are of the requests
+// left unscheduled.
+func TestARequestHeldByAnInterviewKeptIsNotImpossible(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Mia"}},
+		Candidates: []planning.Candidate{{Name: "Alice", Availability: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}}},
+		Requests:   []planning.Request{{Candidate: 0, Recruiter: 0}},
+	}
+	o := planning.Options{Days: 2, NotBefore: 1, Day: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}, Duration: time.Hour}
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 10})
+	require.NoError(t, err)
+	require.Equal(t, []int{0}, s.Impossible, "without it, nothing holds her")
+
+	start := &planning.Schedule{Interviews: []planning.Interview{{
+		Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: clock(10, 0), End: clock(11, 0), Fixed: true,
+	}}}
+
+	s, err = planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 10, Start: start})
+	require.NoError(t, err)
+	require.Len(t, s.Interviews, 1, "kept")
+	require.Empty(t, s.Unscheduled)
+	require.Empty(t, s.Impossible)
+}
+
+// R08: Acme's one shared meeting invites Sam as a guest, through Ana or
+// through Bea. Nobody holds it in a schedule where Sam meets neither: no
+// delegate is its holder then, and the empty schedule breaks no rule of the
+// organisation, which "held by both" said it did.
+func TestASharedMeetingOfGuestsAloneIsHeldByNobodyWhenNobodyCame(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters:    []planning.Recruiter{{Name: "Sam"}, {Name: "Tom"}},
+		Candidates:    []planning.Candidate{{Name: "Ana"}, {Name: "Bea"}},
+		Organisations: []planning.Organisation{{Name: "Acme", Members: []int{0, 1}}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 1},
+			{Candidate: 0, Recruiter: 0, Shared: 1, Optional: true}, {Candidate: 1, Recruiter: 0, Shared: 1, Optional: true},
+		},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxCompleteCandidates, planning.MaxMeetings},
+	}
+	require.NoError(t, p.Validate(o))
+
+	empty := &planning.Schedule{Unscheduled: []int{0, 1, 2}}
+	require.NoError(t, planning.Check(p, o, empty))
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200})
+	require.NoError(t, err)
+	require.NoError(t, planning.Check(p, o, s))
+}
+
+// Sam meets Ana only from six to seven in the evening, when the day of the
+// period has ended: the request can never be held. The search leaves it
+// out, as Check would have it, where it read no time at all as any time;
+// and Ana, who cannot meet everybody, meets nobody.
+func TestARequestWhoseTimesAreAllOutsideTheDayIsNeverHeld(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Sam"}, {Name: "Tom"}},
+		Candidates: []planning.Candidate{{Name: "Ana"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Availability: []planning.Interval{{Start: clock(18, 0), End: clock(19, 0)}}},
+			{Candidate: 0, Recruiter: 1},
+		},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxMeetings},
+	}
+
+	for seed := range uint64(4) {
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 100})
+		require.NoError(t, err, "seed %d", seed)
+		require.NoError(t, planning.Check(p, o, s))
+		require.Equal(t, []int{0, 1}, s.Unscheduled, "seed %d: Sam is never there for her, and nobody is partly served", seed)
+		require.Equal(t, []int{0}, s.Impossible, "seed %d: Sam's", seed)
+	}
+}
+
+// An organisation is checked as a candidate is: a name, its own, and no
+// negative priority or days left.
+func TestAnOrganisationIsCheckedAsACandidateIs(t *testing.T) {
+	t.Parallel()
+
+	o := planning.Options{Day: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}, Duration: time.Hour}
+	problem := func(orgs ...planning.Organisation) *planning.Problem {
+		return &planning.Problem{
+			Recruiters:    []planning.Recruiter{{Name: "Sam"}},
+			Candidates:    []planning.Candidate{{Name: "Ana"}, {Name: "Bea"}},
+			Organisations: orgs,
+			Requests:      []planning.Request{{Candidate: 0, Recruiter: 0, Shared: 1}, {Candidate: 1, Recruiter: 0, Shared: 2}},
+		}
+	}
+
+	require.NoError(t, problem(planning.Organisation{Name: "Acme", Members: []int{0}}, planning.Organisation{Name: "Bolt", Members: []int{1}}).Validate(o))
+
+	for want, orgs := range map[string][]planning.Organisation{
+		"organisation 0 has no name":            {{Members: []int{0}}, {Name: "Bolt", Members: []int{1}}},
+		`two organisations are named "Acme"`:    {{Name: "Acme", Members: []int{0}}, {Name: "Acme", Members: []int{1}}},
+		"organisation Acme: negative priority":  {{Name: "Acme", Members: []int{0}, Priority: -1}, {Name: "Bolt", Members: []int{1}}},
+		"organisation Acme: negative days left": {{Name: "Acme", Members: []int{0}, DaysLeft: -2}, {Name: "Bolt", Members: []int{1}}},
+	} {
+		require.ErrorContains(t, problem(orgs...).Validate(o), want)
+	}
+}
+
+// Every meeting lasts 45 minutes, and the step of 45 minutes holds them:
+// the default length of an hour, which nobody takes, is no reason to
+// refuse it. A recruiter's own default, taken by nobody either, neither.
+func TestAStepNeedsToHoldTheLengthsInUseOnly(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Sam", Duration: 20 * time.Minute}},
+		Candidates: []planning.Candidate{{Name: "Ana", Duration: 45 * time.Minute}},
+		Requests:   []planning.Request{{Candidate: 0, Recruiter: 0}},
+	}
+	o := planning.Options{Day: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}, Step: 45 * time.Minute}
+	require.NoError(t, p.Validate(o))
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 10})
+	require.NoError(t, err)
+	require.Len(t, s.Interviews, 1)
+	require.Equal(t, 45*time.Minute, s.Interviews[0].End-s.Interviews[0].Start)
+
+	// Taken, it must be held.
+	p.Candidates[0].Duration = 0
+	require.EqualError(t, p.Validate(o), "planning: 20m0s is not a multiple of the step 45m0s (the length of the interviews of Sam)")
+}
+
+// The grid's errors say whose time it is: a length of a minute and a half,
+// of Ana's interviews, is no whole number of minutes.
+func TestTheErrorsOfTheGridSayWhoseTimeItIs(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Sam"}},
+		Candidates: []planning.Candidate{{Name: "Ana", Duration: 90 * time.Second}},
+		Requests:   []planning.Request{{Candidate: 0, Recruiter: 0}},
+	}
+	o := planning.Options{Day: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}}
+	require.EqualError(t, p.Validate(o), "planning: 1m30s is not a whole number of minutes (the length of the interviews of Ana)")
+}
+
+// Two meetings of Host and Camera, the first of any time, the second of
+// rank 2, then Guest at rank 3, free at ten only: rank 2 at nine, Guest at
+// ten, the other meeting at eleven is the one schedule. The two meetings
+// are no twins to hold in their order, though nothing comes before either:
+// held after the first, the one of rank 2 came after Guest.
+func TestTwoMeetingsAtTwoRanksAreNoTwins(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{
+			{Name: "Host"}, {Name: "Camera"}, {Name: "Guest", Availability: []planning.Interval{{Start: clock(10, 0), End: clock(11, 0)}}},
+		},
+		Candidates: []planning.Candidate{{Name: "Episode"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Meeting: 1}, {Candidate: 0, Recruiter: 1, Meeting: 1},
+			{Candidate: 0, Recruiter: 0, Meeting: 2, Rank: 2}, {Candidate: 0, Recruiter: 1, Meeting: 2, Rank: 2},
+			{Candidate: 0, Recruiter: 2, Rank: 3},
+		},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}, Duration: time.Hour,
+		MaxGap: planning.Gap{Duration: planning.NoLimit},
+	}
+
+	for seed := range uint64(6) {
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 300, Workers: 1})
+		require.NoError(t, err, "seed %d", seed)
+		require.NoError(t, planning.Check(p, o, s))
+		require.Empty(t, s.Unscheduled, "seed %d: the episode is planned", seed)
+	}
+}
+
+// R12: four workers end on the same score with schedules of their own; the
+// result is the first of them, whichever finished first, so the same
+// seeds and moves give the same schedule run after run, and the last
+// schedule told along the way is the result.
+func TestTheWinnerOfATieIsTheFirstWorker(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "Sam"}, {Name: "Tom"}}}
+	for c := range 6 {
+		p.Candidates = append(p.Candidates, planning.Candidate{Name: fmt.Sprint("C", c)})
+		p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: c % 2})
+	}
+
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(17, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxMeetings},
+	}
+
+	var first []planning.Interview
+
+	for run := range 6 {
+		var last *planning.Schedule
+
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{
+			Seed: 3, Iterations: 400, Workers: 4,
+			Progress: func(pr planning.Progress) { last = pr.Schedule },
+		})
+		require.NoError(t, err)
+		require.NotNil(t, last)
+		require.Equal(t, s.Interviews, last.Interviews, "run %d: the last told is the result", run)
+
+		if first == nil {
+			first = s.Interviews
+		}
+
+		require.Equal(t, first, s.Interviews, "run %d: the same schedule", run)
+	}
+}
+
+// Acme needs Sam and invites Tom, who never comes: Acme is complete with
+// Sam, as a candidate is without their guest, in the scores of the search
+// and in Evaluate. An organisation that only invites needs nothing, and is
+// never complete, as a candidate who needs nothing is not.
+func TestAnOrganisationIsCompleteWithoutItsGuest(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters:    []planning.Recruiter{{Name: "Sam"}, {Name: "Tom", Availability: []planning.Interval{}}},
+		Candidates:    []planning.Candidate{{Name: "Ana"}},
+		Organisations: []planning.Organisation{{Name: "Acme", Members: []int{0}}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Shared: 1}, {Candidate: 0, Recruiter: 1, Shared: 2, Optional: true},
+		},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxCompleteCandidates, planning.MaxMeetings},
+	}
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200})
+	require.NoError(t, err)
+	require.Equal(t, 1, s.Scores[0].Value, "Acme, without Tom")
+
+	scores, err := planning.Evaluate(p, o, s)
+	require.NoError(t, err)
+	require.Equal(t, 1, scores[0].Value)
+
+	// The search itself counts Acme complete without Tom: with nothing else
+	// to gain, it holds Sam for Acme, and proves it.
+	alone := o
+	alone.Objectives = []planning.Objective{planning.MaxCompleteCandidates}
+
+	for seed := range uint64(4) {
+		s, err := planning.Search(t.Context(), p, alone, planning.SearchOptions{Seed: seed, Iterations: 200})
+		require.NoError(t, err)
+		require.Equal(t, 1, s.Scores[0].Value, "seed %d", seed)
+		require.True(t, s.Scores[0].Proven, "seed %d", seed)
+	}
+
+	// Inviting alone, Acme needs nothing.
+	p.Requests = p.Requests[1:]
+	s, err = planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200})
+	require.NoError(t, err)
+	require.Zero(t, s.Scores[0].Value)
 }

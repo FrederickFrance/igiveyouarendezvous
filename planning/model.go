@@ -155,6 +155,18 @@ func (in *instance) compOf(k int, recruiters []int) int32 {
 	return c
 }
 
+// MaxInterviews is the most interviews a candidate may hold: their meetings
+// and choices count one each, whatever they hold. The parts of a candidate
+// are the bits of one uint64 in the search: which are held,
+// needed, or to come first is then one operation on a word, asked millions
+// of times while a candidate is inserted. The instance checks it, so that
+// Validate says it and not only Search.
+//
+// TODO: to lift the limit, a wider set of bits in place of every uint64 of
+// parts (optMask, fullMask, needMask, possible, before, higher, and the
+// masks the explorations carry).
+const MaxInterviews = 64
+
 func newInstance(p *Problem, opts Options) (*instance, error) {
 	o, err := p.withDefaults(opts)
 	if err != nil {
@@ -168,14 +180,24 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 	in := &instance{p: p, o: o, crit: searchCriteria(p, o.Objectives), trips: p.journeys()}
 	in.travel = in.trips.needed()
 
-	// Everything the grid must represent exactly, as times of day.
-	values := []time.Duration{o.Duration}
+	// Everything the grid must represent exactly, as times of day. A step
+	// given must hold the lengths in use only: the default length of the
+	// options, or of a recruiter, that no request falls back on is no
+	// reason to refuse it. The step found keeps them all, as it always has,
+	// the grid and the schedules it gives staying what they were.
+	keep := p.lengthsToHold(o)
+
+	var values []gridValue
+	if keep(o.Duration) {
+		values = append(values, gridValue{o.Duration, "the length of the interviews"})
+	}
+
 	first, last := time.Duration(math.MaxInt64), time.Duration(0)
 
-	addIntervals := func(intervals []Interval) {
+	addIntervals := func(intervals []Interval, whose string) {
 		for _, iv := range intervals {
 			start, end := timesOfDay(iv)
-			values = append(values, start, end)
+			values = append(values, gridValue{start, whose}, gridValue{end, whose})
 			first, last = min(first, start), max(last, end)
 		}
 	}
@@ -183,34 +205,42 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 	recAvail := make([][]Interval, len(p.Recruiters))
 	for h := range p.Recruiters {
 		recAvail[h] = availability(p.Recruiters[h].Availability, o)
-		addIntervals(recAvail[h])
-		values = append(values, p.duration(h, o))
+		addIntervals(recAvail[h], "the times of "+p.Recruiters[h].Name)
+
+		if keep(p.duration(h, o)) {
+			values = append(values, gridValue{p.duration(h, o), "the length of the interviews of " + p.Recruiters[h].Name})
+		}
 	}
 
 	candAvail := make([][]Interval, len(p.Candidates))
 	for c := range p.Candidates {
 		candAvail[c] = availability(p.Candidates[c].Availability, o)
-		addIntervals(candAvail[c])
+		addIntervals(candAvail[c], "the times of "+p.Candidates[c].Name)
 
 		if d := p.Candidates[c].Duration; d > 0 {
-			values = append(values, d)
+			values = append(values, gridValue{d, "the length of the interviews of " + p.Candidates[c].Name})
 		}
 	}
 
 	for _, b := range o.Breaks {
-		values = append(values, b.Start, b.End)
+		values = append(values, gridValue{b.Start, "the breaks"}, gridValue{b.End, "the breaks"})
 	}
 
 	reqAvail := make([][]Interval, len(p.Requests))
 	for i := range p.Requests {
 		r := &p.Requests[i]
+		meeting := "the meeting of " + p.Candidates[r.Candidate].Name + " with " + p.Recruiters[r.Recruiter].Name
+
 		if r.Duration > 0 {
-			values = append(values, r.Duration)
+			values = append(values, gridValue{r.Duration, "the length of " + meeting})
 		}
 
 		if r.Availability != nil {
-			reqAvail[i] = availability(r.Availability, o)
-			addIntervals(reqAvail[i])
+			// Given, it is the only times the request may be held, and
+			// stays given when none of them is in the period: nil would be
+			// no availability of its own, and the request held at any time.
+			reqAvail[i] = append([]Interval{}, availability(r.Availability, o)...)
+			addIntervals(reqAvail[i], "the times of "+meeting)
 		}
 	}
 
@@ -289,6 +319,12 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 		}
 	}
 
+	if _, parts := in.parts(); slices.Max(append(parts, 0)) > MaxInterviews {
+		c := slices.IndexFunc(parts, func(n int) bool { return n > MaxInterviews })
+
+		return nil, fmt.Errorf("planning: %s has more than %d interviews to hold", p.Candidates[c].Name, MaxInterviews)
+	}
+
 	return in, nil
 }
 
@@ -344,12 +380,12 @@ func (in *instance) arrival(c, t int) int {
 
 // shifts returns the times that shift the next interview and that the grid
 // must hold too: the pauses and the journeys.
-func (p *Problem) shifts(o Options) []time.Duration {
-	var values []time.Duration
+func (p *Problem) shifts(o Options) []gridValue {
+	var values []gridValue
 
 	for _, r := range p.Recruiters { // a gap shifts the next interview by as much
 		if r.MinGap > 0 {
-			values = append(values, r.MinGap)
+			values = append(values, gridValue{r.MinGap, "the gap of " + r.Name})
 		}
 	}
 
@@ -365,11 +401,11 @@ func (p *Problem) shifts(o Options) []time.Duration {
 	}
 
 	if o.MinGap.Days == 0 && o.MinGap.Duration > 0 {
-		values = append(values, o.MinGap.Duration)
+		values = append(values, gridValue{o.MinGap.Duration, "the gap of the candidates"})
 	}
 
 	for _, d := range p.Travel.durations() {
-		values = append(values, (d+journeyRounding-1)/journeyRounding*journeyRounding)
+		values = append(values, gridValue{(d + journeyRounding - 1) / journeyRounding * journeyRounding, "a journey"})
 	}
 
 	return values
@@ -408,13 +444,36 @@ func (p *Problem) coarse(o Options) (*Problem, Options, time.Duration, bool) {
 	return p, bo, fine.g.step, true
 }
 
+// lengthsToHold tells which default lengths, of the options or of a
+// recruiter, the grid must hold: all of them when it finds its step, only
+// those some request takes when the step is given.
+func (p *Problem) lengthsToHold(o Options) func(time.Duration) bool {
+	if o.Step == 0 {
+		return func(time.Duration) bool { return true }
+	}
+
+	inUse := map[time.Duration]bool{}
+	for r := range p.Requests {
+		inUse[p.requestDuration(r, o)] = true
+	}
+
+	return func(length time.Duration) bool { return inUse[length] }
+}
+
+// gridValue is a time the grid must hold, and whose it is, for the error
+// that says it does not.
+type gridValue struct {
+	value time.Duration
+	whose string
+}
+
 // chooseStep returns the explicit step after checking that it divides every
 // value, or the coarsest step (in whole minutes) that does.
-func chooseStep(step time.Duration, values []time.Duration) (time.Duration, error) {
+func chooseStep(step time.Duration, values []gridValue) (time.Duration, error) {
 	if step > 0 {
 		for _, v := range values {
-			if v%step != 0 {
-				return 0, fmt.Errorf("planning: %s is not a multiple of the step %s", v, step)
+			if v.value%step != 0 {
+				return 0, fmt.Errorf("planning: %s is not a multiple of the step %s (%s)", v.value, step, v.whose)
 			}
 		}
 
@@ -424,11 +483,11 @@ func chooseStep(step time.Duration, values []time.Duration) (time.Duration, erro
 	g := 0
 
 	for _, v := range values {
-		if v%time.Minute != 0 {
-			return 0, fmt.Errorf("planning: %s is not a whole number of minutes", v)
+		if v.value%time.Minute != 0 {
+			return 0, fmt.Errorf("planning: %s is not a whole number of minutes (%s)", v.value, v.whose)
 		}
 
-		g = gcd(g, int(v/time.Minute))
+		g = gcd(g, int(v.value/time.Minute))
 	}
 
 	if g == 0 {

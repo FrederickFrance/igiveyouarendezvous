@@ -51,7 +51,7 @@ func TestSearchRefusesToDropARequiredCandidate(t *testing.T) {
 	o := planning.Options{Day: []planning.Interval{{Start: clock(9, 0), End: clock(18, 0)}}}
 
 	_, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200})
-	require.ErrorContains(t, err, "required, and left out of the schedule: Train")
+	require.EqualError(t, err, "planning: required, and left out of the schedule: Train", "said as itself, and not as a schedule the search got wrong")
 }
 
 // Required is about the whole candidate: half of a meeting is no meeting,
@@ -227,5 +227,72 @@ func TestTheSearchPutsInARequiredCandidateWhateverItCosts(t *testing.T) {
 		require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 		require.Len(t, s.Interviews, 2, "seed %d", seed)
 		require.Equal(t, []int{1}, s.Unscheduled, "seed %d: the guest is the one left out", seed)
+	}
+}
+
+// Check is the judge of a schedule, and a schedule without a required
+// candidate is no answer: Check says so, as Search does, even when the
+// candidate has no interview at all and so nothing partly served.
+func TestCheckRefusesAScheduleWithoutARequiredCandidate(t *testing.T) {
+	t.Parallel()
+
+	p := table(t, "| | R1 |\n| A | X |\n| Train | X |\n")
+	p.Candidates[1].Required = true
+
+	o := planning.Options{Day: []planning.Interval{{Start: clock(9, 0), End: clock(18, 0)}}}
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200})
+	require.NoError(t, err)
+	require.NoError(t, planning.Check(p, o, s))
+
+	without := &planning.Schedule{Unscheduled: []int{1}}
+
+	for _, iv := range s.Interviews {
+		if iv.Candidate == 0 {
+			without.Interviews = append(without.Interviews, iv)
+		}
+	}
+
+	require.EqualError(t, planning.Check(p, o, without), "planning: required, and left out of the schedule: Train")
+}
+
+// Along the way too, the search tells no schedule without its required
+// candidates: the demo and -best keep the last one told, and a search
+// stopped early would hand over a day without its train. The greedy of
+// these seeds leaves Narrow out at first (see
+// TestSearchRepairsAGreedyThatCorneredARequiredCandidate).
+func TestTheProgressHoldsTheRequiredCandidates(t *testing.T) {
+	t.Parallel()
+
+	p := table(t, "| | R1 |\n| Wide | X |\n| Narrow | X |\n")
+	for r := range p.Requests {
+		p.Requests[r].Duration = 30 * time.Minute
+	}
+
+	p.Candidates[0].Required = true
+	p.Candidates[1].Required = true
+	p.Candidates[1].Availability = []planning.Interval{{Start: clock(9, 0), End: clock(9, 30)}}
+
+	o := planning.Options{Day: []planning.Interval{{Start: clock(9, 0), End: clock(10, 0)}}}
+
+	for seed := uint64(1); seed <= 8; seed++ {
+		var told, without int // the progress runs in the search's goroutine: counted there, checked here
+
+		_, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 500, Workers: 1,
+			Progress: func(pr planning.Progress) {
+				held := map[int]bool{}
+				for _, iv := range pr.Schedule.Interviews {
+					held[iv.Candidate] = true
+				}
+
+				told++
+
+				if !held[0] || !held[1] {
+					without++
+				}
+			}})
+		require.NoError(t, err)
+		require.Zero(t, without, "seed %d: schedules told without a required candidate", seed)
+		require.Positive(t, told, "seed %d: the schedule that holds them both is told", seed)
 	}
 }

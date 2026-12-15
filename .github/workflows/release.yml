@@ -2,7 +2,7 @@
 #
 #   git tag v0.1.0 && git push origin v0.1.0
 #
-# The tests run first, then the ready-to-use zips of scripts/package.sh
+# The version is checked and the tests run first, then the ready-to-use zips of scripts/package.sh
 # (Windows, Mac with an Apple or Intel chip, Linux) are attached to the
 # release, for the people who do not install Go (see the tutorial of the
 # README), with an attestation of where each comes from: anybody can check
@@ -17,7 +17,38 @@ on:
 permissions: {} # each job says what it needs
 
 jobs:
+  # The zips are built and tested without any right to write: what builds
+  # them could not publish anything else. The job after it publishes them.
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # No cache: what is published is built from the sources alone,
+          # not from a cache that other runs wrote.
+          cache: false
+      # The tag is the version the program says, and the changelog has
+      # its notes: or nothing is built.
+      - run: sh scripts/checkrelease.sh "$GITHUB_REF_NAME"
+      # -short: the commit of a tag is one of dev, where the whole suite has
+      # passed (the CI and the protection of dev see to it); this run only
+      # makes sure the release is not built from something broken.
+      - run: go test -short ./...
+      - run: sh scripts/package.sh "$GITHUB_REF_NAME" # sh: works even if the executable bit is lost
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/*.zip
+          retention-days: 7
+
   release:
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write # to create the release
@@ -27,17 +58,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # gh uses GH_TOKEN, not the token of .git
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          go-version-file: go.mod
-          # No cache: what is published is built from the sources alone,
-          # not from a cache that other runs wrote.
-          cache: false
-      # -short: the commit of a tag is one of dev, where the whole suite has
-      # passed (the CI and the protection of dev see to it); this run only
-      # makes sure the release is not built from something broken.
-      - run: go test -short ./...
-      - run: sh scripts/package.sh "$GITHUB_REF_NAME" # sh: works even if the executable bit is lost
+          name: dist
+          path: dist
       - name: Attest where the zips come from
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -45,14 +69,14 @@ jobs:
       - name: Release with the zips
         env:
           GH_TOKEN: ${{ github.token }}
-        run: | # the title and the notes come from the section of the version in CHANGELOG.md
+        run: | # the title and the notes come from the section of the version in CHANGELOG.md, checked above
           title=$(sh scripts/title.sh "$GITHUB_REF_NAME") # v0.4.0 Cinderella 👠
           sh scripts/notes.sh "$GITHUB_REF_NAME" > notes.md
-          if [ -s notes.md ]; then
-            gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$title" --notes-file notes.md
-          else
-            gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$title" --generate-notes
-          fi
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$title" --notes-file notes.md
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
       # pkg.go.dev shows a version only once the Go module proxy has fetched
       # it, which happens when somebody asks the proxy for it: ask, so that
       # the documentation of the new version is there the same day. It is

@@ -7,6 +7,200 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.50.0] - 2026-12-15 "Angus MacGyver" 📎
+
+### Changed
+
+- **Go 1.27.5**, the version with the latest security fixes of Go; none of
+  them is in what the program uses, which has no network. The lint job
+  uses golangci-lint v2.16.0.
+- **A name is one whatever its accents are made of**: "Léa" typed with an
+  é, or with an e and its accent, is the same recruiter or candidate (the
+  names are composed to the form NFC of Unicode, with `golang.org/x/text`,
+  which the module had already, and now uses directly). So is the name of
+  a choice (`choice: café`), whose spaces are trimmed and collapsed as
+  those of names are.
+
+- **Ctrl+C makes the command exit with code 130.** The best schedule found
+  so far is printed and its files written as before, but the exit code no
+  longer says 0: a script that sends the plan on can tell a search cut
+  short from one that ran to its timeout or its patience. It comes before
+  the code 2 of the alerts, which are of that schedule.
+- **A period is a year at most**: 366 days, in the file (`from`, `to`) and in
+  the library (`Options.Days`, `planning.MaxDays`). A longer one is planned
+  in parts, one after the other.
+- **`times` in a meeting is 64 at most**, the most interviews a candidate
+  holds (`planning.MaxInterviews`), in the file and in the schema.
+
+### Fixed
+
+- **A plan is read back as it was written** (`-start`, `-fix-all`). A team
+  met without one of its optional members, a jury brought along (`with`),
+  a choice between juries: their interviews were read back holding nothing,
+  or the wrong requests, and the plan of a candidate already convened was
+  refused, an alert asking to convene them again. Each way an interview may
+  hold the requests is now weighed: first by the availability of those it
+  holds (a jury that sits only in the afternoon holds no interview of the
+  morning), then by its length, then by its rank; and an interview outside
+  meetings holds as few requests as bring its people, all of them for a
+  candidate met together, a choice of theirs included. The interviews of a
+  candidate are matched together, for the best in all, rather than each in
+  turn taking the best for it: a jury of nine and a meeting of ten of the
+  same people are both read back, whichever comes first in the problem. Of
+  as good readings, the one that holds the most of what the candidate
+  needs wins (a jury and its members met together, `joint-groups`), then
+  one whose ranks follow the times. Meetings alike are tried once, which
+  keeps a plan of a candidate with dozens of them, or of hundreds of
+  candidates, quick to read. A meeting with a choice in it (`with: [Host,
+  [Cam1, Cam2]]`) is read back too, which 0.49 never did. The plan writes
+  the room of a jury of a choice whose juries sit in rooms of their own
+  (`place: Room B`, or `place: ""` for the one without), which tells apart
+  two juries of the same people in two rooms: one was read back in the
+  other's room, silently. A plan that holds both of a choice says again
+  that one is enough. A plan of 0.49 says no room: a choice between juries
+  of the same people is read there as the first listed, as 0.49 read it,
+  and a plan that then no longer holds is said so, its candidate planned
+  again. A plan written by 0.49, without ranks, reads back as it
+  did, its ranks told by the order of the interviews. Every example is now planned,
+  written, read back and checked in the tests. The plan writes the rank of
+  what an interview holds (`rank: 2`), which tells apart two meetings of
+  the same people at two ranks.
+- **The file of what is left (`-rest`) reads back.** A candidate served
+  took their precedences with them only in the list of candidates, and the
+  file was refused; a delegate who held a meeting for their organisation
+  went, though still one of its members, and the organisation asked again
+  for the meetings held. Only a candidate's own meetings now say whether
+  they are served; an organisation keeps the meetings left to hold, and its
+  delegates with it, and goes when it has held them all.
+- **The scores of a plan file say their level** for `fair-share`,
+  `recruiter-fair-share` (`share: 1/2`) and `recruiter-load` (`rank: 1`), as
+  they did for `priorities` and `urgency`: the lines read as one objective
+  over and over.
+- **Two meetings of the same people at two ranks are no longer held in
+  the order of the file.** The search took them for twins, whose order
+  changes nothing, when nothing came before either: a meeting of rank 2
+  was held after the meeting of any time, and could then come after rank
+  3. A candidate whose one schedule had them the other way round was never
+  served.
+- **`Check` refuses a schedule without a required candidate**, as `Search`
+  does: it only refused one where the candidate was partly served, and a
+  required candidate with no interview at all went through. Along the way,
+  the search no longer tells a schedule without its required candidates
+  either: stopped early, the demo or `-best` kept a day without its train.
+- **`urgency` counts the days left with the recruiters of the meetings**,
+  and without the guests: the days a candidate and their recruiters are all
+  available only looked at `meet`, so a candidate met in `meetings` alone
+  had no deadline, and a guest who comes if they can shortened it.
+- **The bounds count the interviews kept.** Searching from a plan with fixed
+  interviews, the value of an objective counted them and its bound did not,
+  so that the bound could be below what a schedule that keeps them reaches:
+  `2/4, at most 3` where all 4 could be served. The bound now adds what
+  they count, as the value does. A request held by a fixed interview is no
+  longer listed among the impossible ones either.
+- **A shared meeting of guests alone is held by nobody when nobody came.**
+  Every delegate's copy was taken as held, being short of nothing: a
+  schedule without it was refused, the meeting said held by them all. Such
+  a meeting is no meeting the organisation needs, as a guest is none a
+  candidate needs: the organisation is complete without it, in the scores
+  of the search too, which asked for it; and an organisation that only
+  invites needs nothing, and is never complete, where it was. So is an
+  optional meeting with a team (`T: {optional: true}`) none the
+  organisation needs.
+- **A delegate's own choices and meetings are no longer mixed with their
+  organisation's.** The copies of an organisation's meetings were numbered
+  from 1 for each delegate, as their own are: a delegate who had a choice or
+  a team of their own read as one choice of all the recruiters, or as
+  meeting two teams at once, and the file was refused.
+- **A meeting whose times all fall outside the day is never held.** The
+  search read no time left as no constraint at all, and held it at any
+  time, which `Check` refused: "the search built an invalid schedule".
+- **What makes one jury** (for `panel-spread`): the people brought along in
+  any order, and the times to the day. A jury of Monday morning was one with
+  that of Tuesday morning, the same people written in another order made
+  two, and no times left one with any time.
+- **A step given needs to hold the lengths in use only**: a `step: 45m`
+  where every meeting lasts 45 minutes was refused because of the default
+  length of an hour, which nobody took.
+- **An organisation is checked as a candidate is**: a name of its own, and
+  no negative priority or days left.
+- **The errors of the grid say whose time it is**: `1m30s is not a whole
+  number of minutes (the length of the interviews of Ana)`, where they gave
+  the time alone.
+- **`-check` no longer says an optional team meeting is held for nothing
+  under `fair-share`**, which counts it as a meeting asked for, and holds it.
+- **A second document in a file is refused** (after `---`), rather than
+  left unread, empty ones that open or end the file excepted (a file
+  opened by `---` twice was read empty); and a YAML file written on one
+  line in the flow style,
+  `{recruiters: …}`, is read as YAML, where the start of JSON made it an
+  error of JSON.
+- **`duration: 0` is refused**, for the file, a recruiter or a candidate:
+  it meant the default without a word, and leaving `duration` out is how
+  the default is asked for. `{optional: yes}` says that optional is true or
+  false, where the error spoke of ranks and durations.
+- **An output never goes over the problem file or the plan to start from**,
+  under its name or another (a link, another case of the letters):
+  `-rest problem.yaml` wrote the rest over the problem, and two outputs
+  could be one file. The plan of `-start` is still written again with
+  `-out`.
+- **A release is built only from a tag that is the version of the program**
+  and has its section in the changelog (`scripts/checkrelease.sh`); the
+  notes are no longer made up from the commits when the section is
+  missing. The zips are built and tested by a job without any right to
+  write, and published by another.
+- **The place of one of a choice is read as the other places are**, its
+  spaces trimmed and collapsed: `' Old  town '` was not the `Old town` of
+  the journeys, and nothing linked it.
+- **In the table (`-csv`), an interview that ends at midnight ends at
+  24:00**, as in the plan, and no longer at 00:00 of its date, before it
+  starts.
+- **A duration longer than a year is refused**: a number of minutes large
+  enough went round to a negative duration.
+- **`-check` takes the breaks out of a candidate's free time**: free from
+  nine to noon with a break at half past ten, a candidate asked for three
+  hours in a row cannot be served, which went unsaid.
+- **`-check` reports a date of `closed` that was closed already**, a day of
+  the week `weekdays` leaves out: a holiday listed on a Saturday is more
+  often the Friday mistyped, which stays open. The dates outside the period
+  are left alone.
+- **The demo selects the line of an error in the right editor**: an error
+  of the plan to start from selected the line of that number in the
+  problem.
+- **`-check` says that `fair-share` has nothing to share out** with the
+  optional members of a team the candidate needs, too: the meeting with the
+  team counts once, whoever comes.
+- **The same seeds give the same schedule with several workers** and the
+  progress told (`-progress-json`, `-best`, the demo): of the workers that
+  end on the same score, the one told last won, whichever had finished
+  first. The first of them wins now, and is told last when it was not.
+- **The search no longer checks the whole problem again for every better
+  schedule it tells**, which `Evaluate` now does: it took twice as long on
+  large problems, the progress waiting on it.
+- **An index out of range no longer makes the check panic.** A request with
+  no team in a meeting with a team, whose recruiter is unknown, or an
+  unknown candidate who meets a panel at two ranks, made `Validate`, `-check`
+  and the search panic instead of naming the request. Every index of the
+  requests is now checked before anything reads it.
+- **`Evaluate` checks what it reads**: the problem as `Validate` does, and
+  the indexes of the schedule, rather than panicking on an interview of an
+  unknown candidate, request or recruiter. A schedule that breaks the rules
+  is evaluated as before.
+- **`Validate` refuses a candidate with more than 64 interviews**, which only
+  the search did.
+- **A period to `9999-12-31` no longer makes the file reader run for ever**:
+  the day after it, `10000-01-01`, came before it in the order of the dates,
+  and the list of the days never ended. The length is checked first.
+- **`times: 1000000000` is refused** instead of filling the memory.
+- **`earliest` and the other sums of times no longer overflow.** Over a long
+  period, the ends of some three hundred interviews added up past what a
+  duration holds, and `Evaluate` returned a negative value; they are now
+  added up in minutes.
+- **The demo no longer says "Searching…" for ever** when the engine fails,
+  in the call or in a goroutine of the search: the error is shown, and a
+  new planner started, the best schedule shown so far kept. Stopped while
+  it checks the file, the page no longer shows the next schedule as a
+  report.
+
 ## [0.49.0] - 2026-12-14 "Phoenix Wright" 👉
 
 ### Added

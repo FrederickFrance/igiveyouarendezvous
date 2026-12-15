@@ -37,11 +37,9 @@ func TestTheFairSharesFollowThePlans(t *testing.T) {
 		var start *Schedule
 
 		if seed%3 == 0 { // the first candidate's interviews, kept as they are
-			first, err := newSearcher(in, seed)
-			require.NoError(t, err, "seed %d", seed)
+			first := newSearcher(in, seed)
 
-			prep, err := prepare(in, nil)
-			require.NoError(t, err, "seed %d", seed)
+			prep := prepare(in, nil)
 
 			first.apply(prep)
 			first.greedy()
@@ -54,11 +52,9 @@ func TestTheFairSharesFollowThePlans(t *testing.T) {
 			}
 		}
 
-		prep, err := prepare(in, start)
-		require.NoError(t, err, "seed %d", seed)
+		prep := prepare(in, start)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err, "seed %d", seed)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 		s.greedy()
 
@@ -165,11 +161,9 @@ func fairSearcher(t *testing.T, p *Problem, o Options, seed uint64) *searcher {
 	in, err := newInstance(p, o)
 	require.NoError(t, err)
 
-	prep, err := prepare(in, nil)
-	require.NoError(t, err)
+	prep := prepare(in, nil)
 
-	s, err := newSearcher(in, seed)
-	require.NoError(t, err)
+	s := newSearcher(in, seed)
 	s.apply(prep)
 
 	return s

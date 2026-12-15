@@ -52,11 +52,9 @@ func forumOfFive(t *testing.T, cleo []Interval, x bool) (*searcher, *Problem, Op
 	in, err := newInstance(p, o)
 	require.NoError(t, err)
 
-	prep, err := prepare(in, start)
-	require.NoError(t, err)
+	prep := prepare(in, start)
 
-	s, err := newSearcher(in, 1)
-	require.NoError(t, err)
+	s := newSearcher(in, 1)
 
 	s.apply(prep)
 
@@ -107,7 +105,7 @@ func TestAKempeChainClosesAWaitNoMoveOfOneCan(t *testing.T) {
 	require.True(t, s.kempeAt(0, s.plans[0][0], 1))
 	require.Equal(t, []int{1, 0, 2, 1}, starts(s), "m1 and m2 change places, m3 and m4 stay")
 	require.Equal(t, []int{-8, 0, 0, 0}, s.score(), "nobody waits")
-	require.NoError(t, Check(p, o, standing(s)))
+	require.NoError(t, checkRules(p, o, standing(s)))
 
 	// Along the other chain of m1, to eleven, m3 comes to nine: A still
 	// waits, at ten.
@@ -145,7 +143,7 @@ func TestAKempeExchangeKeepsTheBestTimeOfTheDay(t *testing.T) {
 		}
 
 		require.Equal(t, []int{-8, 0, 0, 0}, s.score(), "seed %d", seed)
-		require.NoError(t, Check(p, o, standing(s)), "seed %d", seed)
+		require.NoError(t, checkRules(p, o, standing(s)), "seed %d", seed)
 	}
 }
 
@@ -236,7 +234,7 @@ func TestTheKempeExchangesKeepTheTeamSittings(t *testing.T) {
 				s.undo()
 			}
 
-			require.NoError(t, Check(p, o, standing(s)), "seed %d, move %d", seed, i)
+			require.NoError(t, checkRules(p, o, standing(s)), "seed %d, move %d", seed, i)
 		}
 
 		exchanged += s.kempes
@@ -297,7 +295,7 @@ func TestAKempeChainFollowsTheCandidate(t *testing.T) {
 
 	require.True(t, s.kempeAt(0, s.plans[0][0], 1))
 	require.Equal(t, []placed{interviewOf(t, s, []int{1}, 0), interviewOf(t, s, []int{0}, 1)}, s.plans[0])
-	require.NoError(t, Check(p, o, standing(s)))
+	require.NoError(t, checkRules(p, o, standing(s)))
 }
 
 // On a grid of half hours, an exchange takes only interviews of one length,

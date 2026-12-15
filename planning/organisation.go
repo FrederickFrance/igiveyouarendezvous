@@ -7,15 +7,25 @@ import (
 )
 
 // checkOrganisations validates the organisations and the meetings they
-// share: known delegates, each of one organisation at most; the copies of a
-// shared meeting among the delegates of one organisation, a part of each
+// share: a name of their own, a priority and days left as a candidate's;
+// known delegates, each of one organisation at most; the copies of a shared
+// meeting among the delegates of one organisation, a part of each
 // delegate's own of them alone, a meeting or a choice.
 func (p *Problem) checkOrganisations() error {
+	if err := uniqueNames("organisation", len(p.Organisations), func(i int) string { return p.Organisations[i].Name }); err != nil {
+		return err
+	}
+
 	of := make([]int, len(p.Candidates)) // the organisation of each candidate, from 1
 
 	for k, org := range p.Organisations {
-		if len(org.Members) == 0 {
+		switch {
+		case len(org.Members) == 0:
 			return fmt.Errorf("planning: organisation %s has no delegates", org.Name)
+		case org.Priority < 0:
+			return fmt.Errorf("planning: organisation %s: negative priority", org.Name)
+		case org.DaysLeft < 0:
+			return fmt.Errorf("planning: organisation %s: negative days left", org.Name)
 		}
 
 		for _, c := range org.Members {
@@ -128,7 +138,7 @@ func (p *Problem) sharedHolders(held []bool) map[int][]int {
 
 	one := p.anyOne()
 	missing := map[[2]int]bool{} // a delegate's copy of a shared meeting, short of a request
-	copies := map[[2]int]bool{}
+	some := map[[2]int]bool{}    // a copy of which something is held
 
 	for i := range p.Requests {
 		r := &p.Requests[i]
@@ -137,7 +147,7 @@ func (p *Problem) sharedHolders(held []bool) map[int][]int {
 		}
 
 		key := [2]int{r.Shared, r.Candidate}
-		copies[key] = true
+		some[key] = some[key] || got[unit[i]]
 
 		if guest := r.Optional && !one[i]; !guest && !got[unit[i]] {
 			missing[key] = true
@@ -146,8 +156,11 @@ func (p *Problem) sharedHolders(held []bool) map[int][]int {
 
 	out := map[int][]int{}
 
-	for key := range copies {
-		if !missing[key] {
+	// A copy short of nothing is held only if something of it is: a copy
+	// made of guests alone is short of nothing, and held by nobody when
+	// none of them came.
+	for key, something := range some {
+		if something && !missing[key] {
 			out[key[0]] = append(out[key[0]], key[1])
 		}
 	}
@@ -159,13 +172,41 @@ func (p *Problem) sharedHolders(held []bool) map[int][]int {
 	return out
 }
 
-// organisationsComplete tells which organisations hold each of their
-// meetings, by any of their delegates.
+// guestShared tells which shared meetings are made of guests alone (see
+// Request.Optional), or are an optional meeting with a team
+// (Request.OptionalMeeting): one of them is no meeting the organisation needs, as a
+// guest is none a candidate needs, and an organisation is complete without
+// it. An organisation that needs none of its meetings is never complete, as
+// a candidate who needs nothing is not.
+func (p *Problem) guestShared() map[int]bool {
+	one := p.anyOne()
+	out := map[int]bool{}
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		if r.Shared == 0 {
+			continue
+		}
+
+		guest := r.Optional && !one[i] || r.OptionalMeeting // a meeting with a team the organisation may do without, too
+		if all, seen := out[r.Shared]; seen {
+			out[r.Shared] = all && guest
+		} else {
+			out[r.Shared] = guest
+		}
+	}
+
+	return out
+}
+
+// organisationsComplete tells which organisations hold each of the
+// meetings they need, by any of their delegates (see guestShared).
 func organisationsComplete(p *Problem, held []bool) []bool {
 	holders := p.sharedHolders(held)
 	out := make([]bool, len(p.Organisations))
 	has := make([]bool, len(p.Organisations))
 	of := p.organisationOf()
+	guests := p.guestShared()
 
 	for k := range out {
 		out[k] = true
@@ -173,7 +214,7 @@ func organisationsComplete(p *Problem, held []bool) []bool {
 
 	for i := range p.Requests {
 		r := &p.Requests[i]
-		if r.Shared == 0 || r.Candidate < 0 || r.Candidate >= len(of) || of[r.Candidate] < 0 {
+		if r.Shared == 0 || guests[r.Shared] || r.Candidate < 0 || r.Candidate >= len(of) || of[r.Candidate] < 0 {
 			continue
 		}
 
@@ -228,7 +269,7 @@ func checkShared(p *Problem, held []bool) error {
 // any (see Problem.Organisations).
 type orgTables struct {
 	of       []int     // [candidate]: their organisation, -1 for none
-	meetings [][]int   // [organisation]: its shared meetings
+	meetings [][]int   // [organisation]: the shared meetings it needs, those of guests alone left out
 	partOf   [][]int   // [candidate][part]: the shared meeting the part holds, 0 for their own
 	byOption [][]int   // [option]: the shared meetings it holds
 	holder   []int     // [shared meeting]: the delegate who holds it, -1 for nobody
@@ -270,6 +311,8 @@ func (s *searcher) indexOrganisations(part []int) {
 		t.holder[k] = -1
 	}
 
+	guests := p.guestShared()
+
 	for c := range p.Candidates {
 		t.partOf[c] = make([]int, bits.Len64(s.fullMask[c]))
 	}
@@ -280,8 +323,8 @@ func (s *searcher) indexOrganisations(part []int) {
 			continue
 		}
 
-		if org := t.of[r.Candidate]; !slices.Contains(t.meetings[org], r.Shared) {
-			t.meetings[org] = append(t.meetings[org], r.Shared)
+		if org := t.of[r.Candidate]; !guests[r.Shared] && !slices.Contains(t.meetings[org], r.Shared) {
+			t.meetings[org] = append(t.meetings[org], r.Shared) // those the organisation needs
 		}
 
 		if t.partOf[r.Candidate][part[i]] == 0 {

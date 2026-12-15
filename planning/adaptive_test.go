@@ -17,11 +17,9 @@ func forumSearcher(t *testing.T, seed uint64) *searcher {
 	in, err := newInstance(p, o)
 	require.NoError(t, err)
 
-	prep, err := prepare(in, nil)
-	require.NoError(t, err)
+	prep := prepare(in, nil)
 
-	s, err := newSearcher(in, seed)
-	require.NoError(t, err)
+	s := newSearcher(in, seed)
 
 	s.apply(prep)
 

@@ -208,10 +208,18 @@ func (p *Problem) teamDoubts(o Options) []Doubt {
 // fairShareDoubts reports MaxFairShare when it has nothing to share out:
 // without an optional meeting, every candidate gets all they asked for or
 // nothing, and the candidates who get nothing are those the candidates
-// served count already.
+// served count already. An optional member of a team the candidate needs
+// is no optional meeting: the meeting with the team counts once, whoever
+// comes (see Problem.meetingsAsked).
 func (p *Problem) fairShareDoubts(o Options) []Doubt {
-	if !slices.Contains(o.Objectives, MaxFairShare) || slices.Contains(p.spares(), true) {
+	if !slices.Contains(o.Objectives, MaxFairShare) {
 		return nil
+	}
+
+	for r, spare := range p.spares() {
+		if req := &p.Requests[r]; spare && (req.Team == 0 || req.OptionalMeeting) {
+			return nil
+		}
 	}
 
 	return []Doubt{{
@@ -398,10 +406,14 @@ func (p *Problem) emptyingDoubts(o Options) []Doubt {
 
 // optionalTeamDoubts reports the optional meetings with a team nothing
 // pays for (see Request.OptionalMeeting): a team costs the time of its
-// members like anybody, and only MaxMeetings and MaxTeamMembers count such
-// a meeting. Without either among the objectives, none is ever held.
+// members like anybody, and only MaxMeetings, MaxTeamMembers and
+// MaxFairShare, which counts a meeting with a team as one asked for, count
+// such a meeting. Without any of them among the objectives, none is ever
+// held.
 func (p *Problem) optionalTeamDoubts(o Options) []Doubt {
-	if slices.Contains(o.Objectives, MaxMeetings) || slices.Contains(o.Objectives, MaxTeamMembers) {
+	if slices.ContainsFunc(o.Objectives, func(obj Objective) bool {
+		return obj == MaxMeetings || obj == MaxTeamMembers || obj == MaxFairShare
+	}) {
 		return nil
 	}
 
@@ -437,10 +449,10 @@ func (p *Problem) optionalTeamDoubts(o Options) []Doubt {
 	return []Doubt{{
 		About: "objectives",
 		Text: fmt.Sprintf("%s (the first: %s with the team %s) and nothing to hold them for: a team costs the time of "+
-			"its members like anybody, and only %q and %q count such a meeting — add one of them to the objectives, "+
+			"its members like anybody, and only %q, %q and %q count such a meeting — add one of them to the objectives, "+
 			"before those on the recruiters' time, or these meetings never take place",
 			what, candidateOf(p, first), recruiterNames(p, p.Teams[p.Requests[first].Team-1]),
-			MaxMeetings.String(), MaxTeamMembers.String()),
+			MaxMeetings.String(), MaxTeamMembers.String(), MaxFairShare.String()),
 	}}
 }
 
@@ -709,7 +721,9 @@ func (p *Problem) roomDoubt(c int, o Options) []Doubt {
 		return nil
 	}
 
-	free := availability(p.Candidates[c].Availability, o)
+	// No interview runs through a break: a morning cut by one is two
+	// stretches of time, not one.
+	free := without(availability(p.Candidates[c].Availability, o), o.everyDay(o.Breaks))
 
 	var room time.Duration
 	for _, iv := range free {

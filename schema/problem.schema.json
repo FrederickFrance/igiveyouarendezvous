@@ -93,7 +93,7 @@
       "description": "Times without interviews, every day, such as lunch; two interviews of a candidate on a same day never lie on both sides of a break. The longest break separates the morning from the afternoon."
     },
     "duration": {
-      "$ref": "#/$defs/duration",
+      "$ref": "#/$defs/length",
       "description": "Default interview length (1h by default)."
     },
     "step": {
@@ -299,7 +299,7 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
-            "$ref": "#/$defs/duration",
+            "$ref": "#/$defs/length",
             "description": "Length of an interview with this recruiter; a joint interview lasts as long as its longest part."
           },
           "availability": {
@@ -457,9 +457,10 @@
                   "pattern": "^\\s*(?:\\d+h\\d+|(?:\\d+(?:\\.\\d+)?(?:h|m|s))+)\\s*$"
                 },
                 "times": {
-                  "description": "How many such meetings, 1 by default.",
+                  "description": "How many such meetings, 1 by default; a candidate holds 64 interviews at most.",
                   "type": "integer",
-                  "minimum": 1
+                  "minimum": 1,
+                  "maximum": 64
                 },
                 "rank": {
                   "oneOf": [
@@ -485,7 +486,7 @@
             "description": "One candidate outranks any number of candidates of lower priority (1 by default)."
           },
           "duration": {
-            "$ref": "#/$defs/duration",
+            "$ref": "#/$defs/length",
             "description": "Length of the interviews of this candidate, in place of the recruiters' ones (the length of a meeting, for instance)."
           },
           "together": {
@@ -563,6 +564,13 @@
             "pattern": "^\\s*(?:[Nn][Oo][Nn][Ee]|\\d{1,2}(?:[:hH]\\d{2}|[hH])?\\s*-\\s*\\d{1,2}(?:[:hH]\\d{2}|[hH])?(?:\\s*,\\s*\\d{1,2}(?:[:hH]\\d{2}|[hH])?\\s*-\\s*\\d{1,2}(?:[:hH]\\d{2}|[hH])?)*)\\s*$"
           }
         }
+      ]
+    },
+    "length": {
+      "description": "The length of interviews: a duration other than 0, which leaving the key out says.",
+      "allOf": [
+        {"$ref": "#/$defs/duration"},
+        {"not": {"anyOf": [{"const": 0}, {"type": "string", "pattern": "^\\s*[0.hms]*\\s*$"}]}}
       ]
     },
     "duration": {

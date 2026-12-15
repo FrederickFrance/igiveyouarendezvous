@@ -149,7 +149,7 @@ Ogni punto è descritto nella documentazione in inglese:
 
 ## Installazione
 
-Go 1.27.4 o successivo, senza dipendenze C:
+Go 1.27.5 o successivo, senza dipendenze C:
 
 ```sh
 go install github.com/FrederickFrance/igiveyouarendezvous/cmd/igiveyouarendezvous@latest

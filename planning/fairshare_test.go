@@ -146,6 +146,17 @@ func TestAFairShareWithNothingToShareIsADoubt(t *testing.T) {
 		`any one of them`, doubts[0].String())
 
 	require.Empty(t, p.Doubts(duoOptions(planning.MaxMeetings)), "not without it")
+
+	// A team the candidate needs, its manager required and the others
+	// optional, is one meeting asked for, whoever comes: nothing to share
+	// out either, though some of its members are optional.
+	team := teamProblem([]int{0}, [3][]planning.Interval{teamMorning, teamMorning, teamMorning})
+	fair := planning.Options{Day: teamMorning, Objectives: []planning.Objective{planning.MaxFairShare, planning.MaxMeetings, planning.MaxTeamMembers}}
+	require.NoError(t, team.Validate(fair))
+
+	doubts = team.Doubts(fair)
+	require.Len(t, doubts, 1)
+	require.Contains(t, doubts[0].String(), `"fair-share" and no optional meeting`)
 }
 
 // A candidate kept as they are, from a schedule to start from, keeps their

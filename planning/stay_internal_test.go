@@ -105,7 +105,7 @@ func TestTheStaysFollowTheMoves(t *testing.T) {
 			}
 
 			sched := standing(s)
-			require.NoError(t, Check(p, o, sched), "seed %d, move %d", seed, move)
+			require.NoError(t, checkRules(p, o, sched), "seed %d, move %d", seed, move)
 
 			scores, err := Evaluate(p, o, sched)
 			require.NoError(t, err)

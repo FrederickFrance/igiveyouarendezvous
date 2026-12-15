@@ -130,11 +130,11 @@ func TestTrimsAreDrawn(t *testing.T) {
 		s.move()
 
 		if i%30 == 0 {
-			require.NoError(t, Check(p, o, standing(s)), "move %d", i)
+			require.NoError(t, checkRules(p, o, standing(s)), "move %d", i)
 		}
 	}
 
-	require.NoError(t, Check(p, o, standing(s)))
+	require.NoError(t, checkRules(p, o, standing(s)))
 	require.Positive(t, s.trimmed, "trims are drawn")
 	require.Less(t, s.trimmed, s.cuts, "beginnings and ends are cut too")
 }

@@ -158,8 +158,7 @@ func boundSearcher(t *testing.T, p *Problem, hours int, objectives ...Objective)
 	})
 	require.NoError(t, err)
 
-	s, err := newSearcher(in, 1)
-	require.NoError(t, err)
+	s := newSearcher(in, 1)
 
 	return s
 }

@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"io/fs"
@@ -77,4 +79,41 @@ func (w *lineWriter) Flush() {
 		w.line(string(w.rest))
 		w.rest = nil
 	}
+}
+
+// demoResult runs the command for the demo, by run, and returns what the
+// page is given: the output, the files written, and whether the report of
+// -check found something, the schedule has alerts, or the run failed. A
+// panic is an error like another: the program would end with the page's
+// promise never settled, and the page would say "Searching…" for ever.
+func demoResult(run func() (string, map[string]string, error)) (result map[string]any) {
+	defer func() {
+		if r := recover(); r != nil {
+			result = map[string]any{"output": "", "files": map[string]any{}, "error": fmt.Sprintf("internal error: %v", r)}
+		}
+	}()
+
+	output, written, err := run()
+
+	produced := map[string]any{}
+	for name, text := range written {
+		produced[name] = text
+	}
+
+	result = map[string]any{"output": output, "files": produced}
+
+	switch {
+	// -check prints its report and then says, by its error, that it found
+	// something. The report is the answer, not a failure: the page shows
+	// it as a report and the exit code stays for whoever drives the
+	// command from a script.
+	case errors.Is(err, errDoubts):
+		result["doubts"] = true
+	case errors.Is(err, errAlerts): // reported with the schedule
+		result["alerts"] = true
+	case err != nil && !errors.Is(err, flag.ErrHelp):
+		result["error"] = err.Error()
+	}
+
+	return result
 }

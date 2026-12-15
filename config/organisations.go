@@ -98,7 +98,7 @@ func (f *File) organisations(p *planning.Problem, candidates, recruiters map[str
 		}
 
 		if first != "" {
-			org.DaysLeft = f.daysLeftOf(people, e.Value.Meet, first)
+			org.DaysLeft = f.daysLeftOf(people, e.Value.Meet, nil, first)
 		}
 
 		p.Organisations = append(p.Organisations, org)
