@@ -82,11 +82,9 @@ func TestTheExactDayIsTheBestDay(t *testing.T) {
 		in, err := newInstance(p, o)
 		require.NoError(t, err, "seed %d", seed)
 
-		prep, err := prepare(in, nil)
-		require.NoError(t, err, "seed %d", seed)
+		prep := prepare(in, nil)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err, "seed %d", seed)
+		s := newSearcher(in, seed)
 
 		s.apply(prep)
 		s.greedy()
@@ -199,11 +197,9 @@ func TestExactMovesKeepTheCountersAndTheRules(t *testing.T) {
 		in, err := newInstance(p, o)
 		require.NoError(t, err, "seed %d", seed)
 
-		prep, err := prepare(in, nil)
-		require.NoError(t, err, "seed %d", seed)
+		prep := prepare(in, nil)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err, "seed %d", seed)
+		s := newSearcher(in, seed)
 
 		s.exact = 0.5
 		s.apply(prep)

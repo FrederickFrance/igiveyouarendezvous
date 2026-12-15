@@ -104,3 +104,94 @@ func TestTheOrganisationsOfTheFileAreChecked(t *testing.T) {
 		require.EqualError(t, err, tc.want)
 	}
 }
+
+// A delegate's own choice and own meeting with a team are not those of the
+// organisation: Alice meets Sam or Tom and the team Day on her own account,
+// and, for Acme, Uma or Val and the team Night. The copies are numbered
+// after her own, or the engine would read one choice of four recruiters and
+// one meeting of both teams.
+func TestTheMeetingsOfAnOrganisationAreNumberedAfterTheDelegatesOwn(t *testing.T) {
+	t.Parallel()
+
+	f, err := Parse([]byte(`day: 09:00-12:00
+duration: 30m
+teams:
+  Day: {members: [Ann, Bob]}
+  Night: {members: [Cat, Dan]}
+organisations:
+  Acme: {members: [Alice, Bruno], meet: [[Uma, Val], Night]}
+recruiters: {Sam: , Tom: , Uma: , Val: , Ann: , Bob: , Cat: , Dan: }
+candidates:
+  Alice: {meet: [[Sam, Tom], Day]}
+  Bruno: {meet: [Sam]}
+`))
+	require.NoError(t, err)
+
+	p, o, err := f.Problem("", "")
+	require.NoError(t, err)
+	require.NoError(t, p.Validate(o))
+
+	type part struct{ meeting, choice int }
+
+	own, shared := map[part]bool{}, map[part]bool{}
+
+	for _, r := range p.Requests {
+		if r.Candidate != 0 {
+			continue
+		}
+
+		k := part{r.Meeting, r.Choice}
+		if r.Meeting > 0 {
+			k.choice = 0
+		}
+
+		if r.Shared > 0 {
+			shared[k] = true
+		} else {
+			own[k] = true
+		}
+	}
+
+	require.Len(t, own, 2, "a choice and a meeting of her own")
+	require.Len(t, shared, 2, "a choice and a meeting for Acme")
+
+	for k := range shared {
+		require.False(t, own[k], "%+v is her own and Acme's", k)
+	}
+}
+
+// Acme needs Sam and may do without its team, which never comes: complete
+// with Sam alone, as Beta is without its guest Tom.
+func TestAnOrganisationIsCompleteWithoutItsOptionalTeam(t *testing.T) {
+	t.Parallel()
+
+	f, err := Parse([]byte(`from: 2026-12-10
+day: 09:00-12:00
+duration: 1h
+objectives: [complete-candidates, meetings]
+teams:
+  T: {members: [Ines]}
+recruiters: {Sam: , Tom: {availability: {}}, Ines: {availability: {}}}
+organisations:
+  Acme: {members: [Ana], meet: {Sam: {}, T: {optional: true}}}
+  Beta: {members: [Bob], meet: {Sam: {}, Tom: {optional: true}}}
+candidates:
+  Ana:
+  Bob:
+`))
+	require.NoError(t, err)
+
+	p, o, err := f.Problem(string(f.From), string(f.To))
+	require.NoError(t, err)
+
+	for seed := range uint64(4) {
+		s, err := planning.Search(context.Background(), p, o, planning.SearchOptions{Seed: seed, Iterations: 300, Workers: 1})
+		require.NoError(t, err)
+		require.Equal(t, 2, s.Scores[0].Value, "seed %d: Acme and Beta, each with Sam", seed)
+		require.True(t, s.Scores[0].Proven, "seed %d", seed)
+
+		scores, err := planning.Evaluate(p, o, s)
+		require.NoError(t, err)
+		require.Equal(t, 2, scores[0].Value, "seed %d", seed)
+	}
+}

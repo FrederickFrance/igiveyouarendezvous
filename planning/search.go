@@ -388,16 +388,11 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		return nil, phase{}, err
 	}
 
-	prep, err := prepare(in, so.Start)
-	if err != nil {
-		return nil, phase{}, err
-	}
+	prep := prepare(in, so.Start)
 
 	searchers := make([]*searcher, max(1, so.Workers))
 	for i := range searchers {
-		if searchers[i], err = newSearcher(in, so.Seed+uint64(i)); err != nil {
-			return nil, phase{}, err
-		}
+		searchers[i] = newSearcher(in, so.Seed+uint64(i))
 
 		searchers[i].worker = i
 
@@ -432,7 +427,9 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		wg       sync.WaitGroup
 	)
 
-	onBest := func(s *searcher, iterations int) {
+	// tell reports the best of s, when it is better than the one reported
+	// last, or when final says so: the end of the search telling its result.
+	tell := func(s *searcher, iterations int, final bool) {
 		if so.Progress == nil {
 			return
 		}
@@ -440,14 +437,19 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		mu.Lock()
 		defer mu.Unlock()
 
-		if reported != nil && compare(s.best.score, reported) >= 0 {
+		if !final && reported != nil && compare(s.best.score, reported) >= 0 {
 			return
 		}
 
 		reported, reporter = s.best.score, s
 
 		sched := s.schedule()
-		if err := s.evaluate(sched, reported); err != nil {
+		s.evaluate(sched, reported)
+
+		// A schedule without a required candidate is no answer: told
+		// along the way, it would be the one kept by whoever stops the
+		// search there, the demo or -best.
+		if requiredHeld(p, sched) != nil {
 			return
 		}
 
@@ -481,6 +483,8 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		})
 	}
 
+	onBest := func(s *searcher, iterations int) { tell(s, iterations, false) }
+
 	for _, s := range searchers {
 		wg.Go(func() { s.run(ctx, so, onBest) })
 	}
@@ -499,21 +503,21 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		}
 	}
 
-	// Several workers often end on the same score with different schedules.
-	// The last one Progress reported is the one the caller has seen, so it
-	// wins the tie: the end of the progress is the result.
-	if reporter != nil && compare(reporter.best.score, s.best.score) == 0 {
-		s = reporter
+	// Several workers often end on the same score with different schedules:
+	// the first of them wins, whichever finished first, so that the same
+	// seeds and moves give the same schedule. When Progress reported
+	// another one last, the result is told too: the end of the progress is
+	// the result.
+	if reporter != nil && reporter != s && compare(reporter.best.score, s.best.score) == 0 {
+		tell(s, s.moves, true)
 	}
 
 	sched := s.schedule()
-	if err := Check(p, o, sched); err != nil {
+	if err := checkRules(p, o, sched); err != nil { // the required are Search's to name
 		return nil, phase{}, fmt.Errorf("planning: the search built an invalid schedule: %w", err)
 	}
 
-	if err := s.evaluate(sched, s.best.score); err != nil {
-		return nil, phase{}, err
-	}
+	s.evaluate(sched, s.best.score)
 
 	return sched, done, nil
 }
@@ -860,7 +864,7 @@ type change struct {
 	plan      []placed
 }
 
-func newSearcher(in *instance, seed uint64) (*searcher, error) {
+func newSearcher(in *instance, seed uint64) *searcher {
 	nC, nR := len(in.p.Candidates), len(in.p.Recruiters)
 	nU := nR * in.o.days()
 	s := &searcher{
@@ -928,9 +932,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 	s.spare, s.anyOne = in.p.spares(), in.p.anyOne()
 	s.recomposing = in.recomposable()
 
-	if err := s.maskParts(part, parts); err != nil {
-		return nil, err
-	}
+	s.maskParts(part, parts)
 
 	s.indexFairShares()
 	s.indexRecruiterShares()
@@ -1050,7 +1052,7 @@ func newSearcher(in *instance, seed uint64) (*searcher, error) {
 	s.resetYields()
 	s.cutAt(DefaultCutFrom)
 
-	return s, nil
+	return s
 }
 
 // shortest returns the length of the shortest option, in slots: one when
@@ -1302,23 +1304,11 @@ func (s *searcher) fairShare(dst []int, c, held int) {
 }
 
 // maskParts gives each candidate the bits of the parts they must hold and
-// of those they need.
-func (s *searcher) maskParts(part, parts []int) error {
+// of those they need, 64 at most (see MaxInterviews).
+func (s *searcher) maskParts(part, parts []int) {
 	in := s.in
 
 	for c := range in.requestsOf {
-		// The parts of a candidate are the bits of one uint64: which are
-		// held, needed, or to come first is then one operation on a word,
-		// asked millions of times while a candidate is inserted. Hence 64
-		// at most.
-		//
-		// TODO: to lift the limit, a wider set of bits in place of every
-		// uint64 of parts (optMask, fullMask, needMask, possible, before,
-		// higher, and the masks the explorations carry).
-		if parts[c] > 64 {
-			return fmt.Errorf("planning: %s has more than 64 interviews to hold", in.p.Candidates[c].Name)
-		}
-
 		s.fullMask[c] = 1<<parts[c] - 1
 		s.contrib[c] = make([]int, len(s.crit))
 
@@ -1340,8 +1330,6 @@ func (s *searcher) maskParts(part, parts []int) error {
 		s.needed[c] = in.p.Candidates[c].Required
 		s.needing = s.needing || s.needed[c]
 	}
-
-	return nil
 }
 
 // capacity returns the most candidates the hours of the recruiters can hold:
@@ -2135,12 +2123,12 @@ type prepared struct {
 }
 
 // prepare cleans a start schedule (see SearchOptions.Start).
-func prepare(in *instance, start *Schedule) (*prepared, error) {
+func prepare(in *instance, start *Schedule) *prepared {
 	p := in.p
 	pr := &prepared{pinned: make([]bool, len(p.Candidates)), plans: map[int][]placed{}}
 
 	if start == nil {
-		return pr, nil
+		return pr
 	}
 
 	// The interviews by candidate, in the order of the schedule.
@@ -2217,10 +2205,7 @@ func prepare(in *instance, start *Schedule) (*prepared, error) {
 		accept(in.o)
 	}
 
-	s, err := newSearcher(in, 0)
-	if err != nil {
-		return nil, err
-	}
+	s := newSearcher(in, 0)
 
 	s.apply(pr)
 
@@ -2244,7 +2229,7 @@ func prepare(in *instance, start *Schedule) (*prepared, error) {
 
 	// A last guard: the search must start from a valid schedule.
 	s.best = s.snapshot()
-	if err := Check(p, in.o, s.schedule()); err != nil {
+	if err := checkRules(p, in.o, s.schedule()); err != nil {
 		for c, plan := range pr.plans {
 			for _, pl := range plan {
 				pr.dropped = append(pr.dropped, Dropped{s.interview(pl), "dropped, the start schedule is invalid: " + err.Error()})
@@ -2254,7 +2239,7 @@ func prepare(in *instance, start *Schedule) (*prepared, error) {
 		}
 	}
 
-	return pr, nil
+	return pr
 }
 
 // keep returns the plan of candidate c made of their start interviews, or
@@ -3285,11 +3270,16 @@ func (s *searcher) conflict(a, b []placed) bool {
 }
 
 // breakSymmetries orders the identical meetings of each candidate, with the
-// same recruiters, for as long, at the same times: their order changes
-// nothing, so each is held after the previous one, which spares exploring
-// every order. It needs the options of each candidate in their order.
+// same recruiters, for as long, at the same times, at the same rank: their
+// order changes nothing, so each is held after the previous one, which
+// spares exploring every order. The same parts before them is not the same
+// rank: a meeting of rank 2 with nothing of rank 1 has nothing before it,
+// as a meeting of any time has, and must come before those of rank 3, which
+// the other need not: held after it, it could come too late. It needs the
+// options of each candidate in their order.
 func (s *searcher) breakSymmetries() {
 	ranks := slices.Clone(s.before)
+	rank := func(o int) int { return s.in.p.Requests[s.in.options[o].requests[0]].Rank }
 
 	for _, opts := range s.optionsOf {
 		for i, o := range opts {
@@ -3300,7 +3290,7 @@ func (s *searcher) breakSymmetries() {
 
 			for _, q := range slices.Backward(opts[:i]) {
 				b := &s.in.options[q]
-				if s.in.isMeeting(q) && ranks[q] == ranks[o] && a.length == b.length &&
+				if s.in.isMeeting(q) && ranks[q] == ranks[o] && rank(q) == rank(o) && a.length == b.length &&
 					slices.Equal(a.recruiters, b.recruiters) && slices.Equal(a.starts, b.starts) {
 					s.before[o] |= s.optMask[q] // the latest twin, which needs the earlier ones
 
@@ -5150,11 +5140,11 @@ func (s *searcher) snapshot() solution {
 // evaluate sets the scores of sched, a schedule of s whose internal score is
 // score: the values come from Evaluate, which counts the fixed interviews
 // too, and the proofs from the bounds.
-func (s *searcher) evaluate(sched *Schedule, score []int) error {
-	scores, err := Evaluate(s.in.p, s.in.o, sched)
-	if err != nil {
-		return err
-	}
+func (s *searcher) evaluate(sched *Schedule, score []int) {
+	// The problem and the options are those of the instance, checked and
+	// completed once: Evaluate would check them again at every schedule
+	// told, the progress waiting on it.
+	scores := scoresOf(s.in.p, s.in.o, sched)
 
 	// The search's own criteria, when it has them, come before those of
 	// the objectives (the continuous guests' returns, the required
@@ -5170,16 +5160,29 @@ func (s *searcher) evaluate(sched *Schedule, score []int) error {
 		// The bound of a load holds while the objectives before it are at
 		// their best, and is no bound otherwise: it proves, and is kept in.
 		if bound, cr := s.bound[own+i], s.crit[own+i]; bound != 0 && cr.obj != MinRecruiterLoad {
-			scores[i].Bound = bound
+			// The bound is of what the search places, and the value
+			// counts the interviews kept as well (see SearchOptions.Start):
+			// what they add, the value less the search's own count, is
+			// added to the bound, or a schedule that keeps them would beat
+			// it.
+			kept := 0
+			if len(s.fixed) > 0 {
+				kept = scores[i].Value
+				if cr.obj.Maximised() {
+					kept += score[own+i] // the maxima are counted downwards inside
+				} else {
+					kept -= score[own+i]
+				}
+			}
+
+			scores[i].Bound = bound + kept
 			if cr.obj.Maximised() {
-				scores[i].Bound = -bound // the maxima are counted downwards inside
+				scores[i].Bound = -bound + kept
 			}
 		}
 	}
 
 	sched.Scores = scores
-
-	return nil
 }
 
 // schedule decodes the best solution, with the fixed interviews.
@@ -5221,7 +5224,7 @@ func (s *searcher) schedule() *Schedule {
 			sched.Unscheduled = append(sched.Unscheduled, r)
 		}
 
-		if !possible[r] {
+		if !held[r] && !possible[r] { // a fixed interview may hold what no option of the grid can
 			sched.Impossible = append(sched.Impossible, r)
 		}
 	}

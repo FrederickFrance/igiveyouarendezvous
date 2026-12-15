@@ -82,7 +82,7 @@ jobs:
           go-version-file: go.mod
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.15.0 # 2.13 cannot read the export data of Go 1.27
+          version: v2.16.0 # 2.13 cannot read the export data of Go 1.27
 
   # zizmor, the linter of GitHub Actions: it reads the workflows and
   # dependabot.yml for what lets a stranger run code or take a token here

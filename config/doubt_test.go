@@ -180,3 +180,20 @@ candidates:
   Grace: {meet: [two], place: Lyon}
 `))
 }
+
+// A holiday listed on a Saturday closes what was closed already: most often
+// the date of the Friday, mistyped, which stays open. A date of closed
+// outside the period is a holiday of another week, and nothing to say.
+func TestDoubtsOnAClosedDateClosedAlready(t *testing.T) {
+	t.Parallel()
+
+	const week = "from: 2026-12-21\nto: 2026-12-27\nrecruiters: {R: }\ncandidates: {A: {meet: [R]}}\n"
+
+	require.Equal(t, []string{
+		"closed: Sat 2026-12-26, closed already: weekdays is not given, so only Monday to Friday are open — " +
+			"closed changes nothing there; is it the date of another day?",
+	}, doubtsOf(t, week+"closed: [2026-12-25, 2026-12-26, 2027-01-01]\n"))
+
+	require.Empty(t, doubtsOf(t, week+"closed: [2026-12-25, 2027-01-01]\n"), "a Friday, and a date of another week")
+	require.Empty(t, doubtsOf(t, week+"weekdays: [mon, tue, wed, thu, fri, sat]\nclosed: [2026-12-26]\n"), "open on Saturdays")
+}

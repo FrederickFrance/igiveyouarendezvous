@@ -64,11 +64,9 @@ func TestTheRecruiterSharesFollowThePlans(t *testing.T) {
 		var start *Schedule
 
 		if seed%3 == 0 { // the first candidate's interviews, kept as they are
-			first, err := newSearcher(in, seed)
-			require.NoError(t, err, "seed %d", seed)
+			first := newSearcher(in, seed)
 
-			prep, err := prepare(in, nil)
-			require.NoError(t, err, "seed %d", seed)
+			prep := prepare(in, nil)
 
 			first.apply(prep)
 			first.greedy()
@@ -81,11 +79,9 @@ func TestTheRecruiterSharesFollowThePlans(t *testing.T) {
 			}
 		}
 
-		prep, err := prepare(in, start)
-		require.NoError(t, err, "seed %d", seed)
+		prep := prepare(in, start)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err, "seed %d", seed)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 		s.greedy()
 

@@ -74,7 +74,10 @@ func WriteCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from strin
 		}
 
 		row := []string{
-			date, planning.Clock(iv.Start), planning.Clock(iv.End),
+			// The end is a time of the day of the start: midnight, the end
+			// of the day, is 24:00, as in the plan, and not 00:00 of the
+			// same date, before the start.
+			date, planning.Clock(iv.Start), strings.SplitN(when.String(), "-", 2)[1],
 			cell(p.Candidates[iv.Candidate].Name), cell(strings.Join(names, " + ")), fixed,
 		}
 		if places {

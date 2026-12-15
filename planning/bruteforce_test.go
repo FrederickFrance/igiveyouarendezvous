@@ -253,6 +253,18 @@ func bestScheduleWithin(
 ) optimum {
 	t.Helper()
 
+	return bestScheduleKeeping(t, p, o, limit, giveUp, nil)
+}
+
+// bestScheduleKeeping is bestScheduleWithin among the schedules that hold
+// every interview of kept, its candidate, requests and start: the schedules
+// a search that keeps them can reach (see SearchOptions.Start).
+func bestScheduleKeeping(
+	t *testing.T, p *planning.Problem, o planning.Options, limit time.Duration, giveUp func(testing.TB, time.Duration),
+	kept []planning.Interview,
+) optimum {
+	t.Helper()
+
 	deadline, schedules := time.Now().Add(limit), 0
 
 	var starts []time.Duration
@@ -343,7 +355,7 @@ func bestScheduleWithin(
 
 			// A schedule without a required candidate is no answer: Search
 			// refuses to return one, so it is not among those to rank.
-			if planning.Check(p, o, s) != nil || !requiredServed(p, held) {
+			if planning.Check(p, o, s) != nil || !requiredServed(p, held) || !holdsAll(s, kept) {
 				return
 			}
 
@@ -395,6 +407,21 @@ func bestScheduleWithin(
 	walk(0)
 
 	return optimum{values: best, each: each, sched: bestSched, problem: p, options: o}
+}
+
+// holdsAll tells whether schedule s holds every interview of kept: the same
+// candidate, the same requests, from the same start.
+func holdsAll(s *planning.Schedule, kept []planning.Interview) bool {
+	for _, k := range kept {
+		if !slices.ContainsFunc(s.Interviews, func(iv planning.Interview) bool {
+			return iv.Candidate == k.Candidate && iv.Start == k.Start &&
+				slices.Equal(slices.Sorted(slices.Values(iv.Requests)), slices.Sorted(slices.Values(k.Requests)))
+		}) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // bestOfEach returns each, the best value of every criterion so far,

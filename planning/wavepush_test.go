@@ -28,8 +28,7 @@ func threeInARow(t *testing.T, step time.Duration) (*searcher, []placed) {
 	in, err := newInstance(p, o)
 	require.NoError(t, err)
 
-	s, err := newSearcher(in, 1)
-	require.NoError(t, err)
+	s := newSearcher(in, 1)
 
 	var plan []placed
 

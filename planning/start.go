@@ -52,23 +52,15 @@ func Clean(p *Problem, o Options, start *Schedule) (*Cleaned, error) {
 		return nil, err
 	}
 
-	prep, err := prepare(in, start)
-	if err != nil {
-		return nil, err
-	}
+	prep := prepare(in, start)
 
-	s, err := newSearcher(in, 0)
-	if err != nil {
-		return nil, err
-	}
+	s := newSearcher(in, 0)
 
 	s.apply(prep)
 	s.best = s.snapshot()
 
 	sched := s.schedule()
-	if err := s.evaluate(sched, s.best.score); err != nil {
-		return nil, err
-	}
+	s.evaluate(sched, s.best.score)
 
 	dropped := slices.Clone(prep.dropped)
 	slices.SortStableFunc(dropped, func(a, b Dropped) int {
@@ -152,7 +144,7 @@ func fixedProblem(p *Problem, o Options, accepted []Interview, c int, plan []Int
 		}
 	}
 
-	if err := Check(p, o, s); err != nil {
+	if err := checkRules(p, o, s); err != nil {
 		return err.Error()
 	}
 

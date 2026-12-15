@@ -127,7 +127,7 @@ func TestACutAtStartGivesValidSchedules(t *testing.T) {
 				s.move()
 			}
 
-			require.NoError(t, Check(p, o, standing(s)), "seed %d, move %d", seed, i)
+			require.NoError(t, checkRules(p, o, standing(s)), "seed %d, move %d", seed, i)
 		}
 	}
 

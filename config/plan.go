@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"time"
 
@@ -54,6 +55,8 @@ type planInterview struct {
 	Date       string   `yaml:"date"`
 	Time       string   `yaml:"time"`
 	Recruiters []string `yaml:"recruiters"`
+	Rank       int      `yaml:"rank"`  // of the meeting held, when it has one: two of the same people are told apart by it
+	Place      *string  `yaml:"place"` // of the alternative held of a choice with places, "" for one without: two juries of the same people are told apart by it
 	line       int
 }
 
@@ -76,7 +79,7 @@ func (pi *planInterview) unmarshal(n *yaml.Node) error {
 
 var planKeys = shape{
 	"$schema": nil, "from": nil, "to": nil, "scores": nil,
-	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil}}},
+	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "rank": nil, "place": nil}}},
 }
 
 // Plan is a schedule read back by ReadPlan.
@@ -142,6 +145,24 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 	candidates := index(p.Candidates, func(c planning.Candidate) string { return c.Name })
 	recruiters := index(p.Recruiters, func(r planning.Recruiter) string { return r.Name })
 
+	// A plan of 0.50 or after writes the rank of each interview that holds
+	// a ranked request: in it, an interview without one holds none. A plan
+	// of 0.49 or before writes none, and tells nothing of ranks.
+	ranked := false
+	mine := make([][]int, len(p.Candidates)) // the requests of each candidate
+
+	for r := range p.Requests {
+		if c := p.Requests[r].Candidate; c >= 0 && c < len(mine) {
+			mine[c] = append(mine[c], r)
+		}
+	}
+
+	for _, e := range f.Candidates {
+		for _, pi := range e.Value.Interviews {
+			ranked = ranked || pi.Rank > 0
+		}
+	}
+
 	for _, e := range f.Candidates {
 		if e.Value.Fixed == nil {
 			return nil, fmt.Errorf(`line %d: %s: "fixed" is missing (true: their appointments are kept as they are; false: they may be planned again)`,
@@ -161,7 +182,7 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 			continue
 		}
 
-		ivs, unknown, err := readInterviews(p, c, e.Value.Interviews, fixed, recruiters, dates)
+		ivs, unknown, err := readInterviews(p, c, mine[c], e.Value.Interviews, fixed, ranked, recruiters, dates)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", e.Name, err)
 		}
@@ -179,13 +200,15 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 	return plan, nil
 }
 
-// readInterviews converts the interviews of candidate c, in the period of
-// dates; it returns the first unknown recruiter, if any.
-func readInterviews(p *planning.Problem, c int, pis []planInterview, fixed bool, recruiters map[string]int,
-	dates []string,
+// readInterviews converts the interviews of candidate c, whose requests are
+// mine, in the period of dates, of a plan that gives ranks or not; it
+// returns the first unknown recruiter, if any.
+func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview, fixed, ranked bool,
+	recruiters map[string]int, dates []string,
 ) ([]planning.Interview, string, error) {
 	out := make([]planning.Interview, 0, len(pis))
-	taken := map[int]bool{} // the requests already held by an interview
+	ranks := make([]int, 0, len(pis))
+	places := make([]string, 0, len(pis))
 
 	for _, pi := range pis {
 		when, err := ParseInterval(pi.Time)
@@ -200,6 +223,10 @@ func readInterviews(p *planning.Problem, c int, pis []planInterview, fixed bool,
 
 		if len(pi.Recruiters) == 0 {
 			return nil, "", fmt.Errorf("line %d: an interview without recruiters", pi.line)
+		}
+
+		if pi.Rank < 0 {
+			return nil, "", fmt.Errorf("line %d: the rank of an interview is 1 or more", pi.line)
 		}
 
 		shift := time.Duration(day) * planning.DayLength
@@ -219,64 +246,667 @@ func readInterviews(p *planning.Problem, c int, pis []planInterview, fixed bool,
 		}
 
 		slices.Sort(iv.Recruiters)
-		iv.Requests = matchRequests(p, c, iv.Recruiters, taken)
 		out = append(out, iv)
+
+		if ranked {
+			ranks = append(ranks, pi.Rank)
+		} else {
+			ranks = append(ranks, -1)
+		}
+
+		if pi.Place != nil {
+			places = append(places, NormalizeName(*pi.Place))
+		} else {
+			places = append(places, noPlace) // a plan of 0.49, or nothing of a choice with places
+		}
 	}
+
+	newMatcher(p, c, mine).matchAll(out, ranks, places)
 
 	return out, "", nil
 }
 
-// matchRequests returns the requests of candidate c that an interview with
-// recruiters (sorted) holds, among those not taken yet: a meeting with
-// exactly these recruiters, the first of identical ones, or else their
-// requests outside meetings.
-func matchRequests(p *planning.Problem, c int, recruiters []int, taken map[int]bool) []int {
-	meetings := map[int][]int{}
+// option is a way an interview may hold requests, and how well (see
+// weight).
+type option struct {
+	requests []int
+	score    int
+}
 
-	var order []int
+// unmatched weighs an interview that holds nothing the plan could mean:
+// any way of reading the others that leaves none so is better.
+const unmatched = -100
 
-	for r := range p.Requests {
+// noPlace is the place of an interview whose plan gives none: no place is
+// weighed. It is no name.
+const noPlace = "\x00"
+
+// matcher reads the interviews of a plan of one candidate.
+type matcher struct {
+	p        *planning.Problem
+	c        int
+	own      []int   // the requests of the candidate outside meetings
+	meetings [][]int // the requests of each meeting of theirs, in the order of the problem
+	twin     []int   // of each meeting, the first one alike: either holds what the other would
+}
+
+// newMatcher returns the matcher of candidate c, whose requests are mine.
+func newMatcher(p *planning.Problem, c int, mine []int) *matcher {
+	m := &matcher{p: p, c: c}
+	at := map[int]int{} // the meetings by their number
+
+	for _, r := range mine {
 		req := &p.Requests[r]
-		if req.Candidate == c && req.Meeting > 0 && !taken[r] {
-			if meetings[req.Meeting] == nil {
-				order = append(order, req.Meeting)
+		if req.Meeting == 0 {
+			m.own = append(m.own, r)
+
+			continue
+		}
+
+		k, seen := at[req.Meeting]
+		if !seen {
+			k = len(m.meetings)
+			at[req.Meeting] = k
+			m.meetings = append(m.meetings, nil)
+		}
+
+		m.meetings[k] = append(m.meetings[k], r)
+	}
+
+	first := map[string]int{}
+
+	for k, meeting := range m.meetings {
+		alike := make([]planning.Request, len(meeting))
+		for i, r := range meeting {
+			alike[i] = p.Requests[r]
+			alike[i].Meeting = 0
+		}
+
+		slices.SortStableFunc(alike, func(a, b planning.Request) int { return cmp.Compare(a.Recruiter, b.Recruiter) })
+		key := fmt.Sprintf("%v", alike) // the same people, in any order
+		if _, seen := first[key]; !seen {
+			first[key] = k
+		}
+
+		m.twin = append(m.twin, first[key])
+	}
+
+	return m
+}
+
+// matchAll sets the requests that interviews ivs hold, each interview at
+// its rank in ranks and its place in places (see weight). The interviews
+// are matched together: the requests of a meeting held by one are held by
+// no other, and of the ways each may hold them (see optionsOf), those of
+// the best weight in all are kept — a jury that sits only at nine holds the
+// interview of nine, though a meeting of the same people comes first in
+// the problem. Of as good ones, one that holds the most requests a served
+// candidate holds (neither optional nor a guest's), then one in which the
+// ranks follow the times, then the first: that of each interview in turn
+// taking its best. Meetings alike are tried once, a way that cannot reach
+// the best found is left, and the work stops short all the same, up to 64
+// interviews a candidate, with the best found.
+func (m *matcher) matchAll(ivs []planning.Interview, ranks []int, places []string) {
+	// The best each interview may weigh, whatever the others hold.
+	left := make([]int, len(ivs)+1) // of the interviews from i on
+	for i := len(ivs) - 1; i >= 0; i-- {
+		top := 0
+		for _, o := range m.optionsOf(ivs[i], ranks[i], places[i], nil) {
+			top = max(top, o.score)
+		}
+
+		left[i] = left[i+1] + top
+	}
+
+	most := 0 // the requests a served candidate holds
+
+	most += m.needed(m.own)
+
+	for _, meeting := range m.meetings {
+		most += m.needed(meeting)
+	}
+
+	var (
+		taken = map[int]bool{} // the requests held by the interviews before
+		now   = make([][]int, len(ivs))
+		best  [][]int
+		fit   = 0
+		held  = 0     // the needed requests the best holds
+		order = false // its ranks follow the times
+		work  = 0
+	)
+
+	var walk func(i, score, count int)
+
+	walk = func(i, score, count int) {
+		work++
+
+		switch {
+		case best == nil:
+		case work > 1<<14, score+left[i] < fit:
+			return
+		case held == most && order && (score+left[i] == fit || fit == left[0]):
+			return // nothing better to find: as good at best, and no tie to break
+		}
+
+		if i == len(ivs) {
+			follow := ranksFollow(m.p, ivs, now)
+			if best == nil || score > fit || score == fit && (count > held || count == held && follow && !order) {
+				best, fit, held, order = slices.Clone(now), score, count, follow
 			}
 
-			meetings[req.Meeting] = append(meetings[req.Meeting], r)
+			return
+		}
+
+		for _, o := range m.optionsOf(ivs[i], ranks[i], places[i], taken) {
+			for _, r := range o.requests {
+				taken[r] = true
+			}
+
+			now[i] = o.requests
+			walk(i+1, score+o.score, count+m.needed(o.requests))
+
+			for _, r := range o.requests {
+				delete(taken, r)
+			}
 		}
 	}
 
-	held := func(requests []int) []int {
-		for _, r := range requests {
-			taken[r] = true
+	walk(0, 0, 0)
+
+	for i := range ivs {
+		ivs[i].Requests = best[i]
+	}
+}
+
+// needed counts what a served candidate holds among requests: those
+// neither optional (a guest's) nor an optional meeting with a team, a
+// choice once, whichever of its alternatives.
+func (m *matcher) needed(requests []int) int {
+	n := 0
+	seen := map[[2]int]bool{} // the choices, by meeting and number
+
+	for _, r := range requests {
+		req := &m.p.Requests[r]
+		if req.Optional || req.OptionalMeeting {
+			continue
 		}
 
-		return requests
+		if k := [2]int{req.Meeting, req.Choice}; req.Choice > 0 {
+			if seen[k] {
+				continue
+			}
+
+			seen[k] = true
+		}
+
+		n++
 	}
 
-	for _, m := range order {
-		hs := make([]int, 0, len(meetings[m]))
-		for _, r := range meetings[m] {
-			hs = append(hs, p.Requests[r].Recruiter)
+	return n
+}
+
+// choiceHeld tells whether another alternative of the choice of request r,
+// outside meetings, is taken: one of them is held, at most.
+func (m *matcher) choiceHeld(r int, taken map[int]bool) bool {
+	k := m.p.Requests[r].Choice
+
+	return k > 0 && slices.ContainsFunc(m.own, func(o int) bool { return taken[o] && m.p.Requests[o].Choice == k })
+}
+
+// ranksFollow tells whether the ranks of what interviews ivs hold, held
+// holding requests, follow their times: none after one of a higher rank.
+func ranksFollow(p *planning.Problem, ivs []planning.Interview, held [][]int) bool {
+	order := make([]int, len(ivs))
+	for i := range order {
+		order[i] = i
+	}
+
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(ivs[a].Start, ivs[b].Start) })
+
+	highest := 0
+
+	for _, i := range order {
+		rank := rankAmong(p, held[i])
+		if rank > 0 && rank < highest {
+			return false
 		}
 
-		slices.Sort(hs)
+		highest = max(highest, rank)
+	}
 
-		if slices.Equal(hs, recruiters) {
-			return held(meetings[m])
+	return true
+}
+
+// rankOf returns the rank of what interview iv holds, its first request
+// that has one, 0 for none.
+func rankOf(p *planning.Problem, iv planning.Interview) int {
+	for _, r := range iv.Requests {
+		if req := &p.Requests[r]; req.Rank > 0 {
+			return req.Rank
 		}
 	}
 
+	return 0
+}
+
+// optionsOf returns the ways interview iv, its recruiters sorted, may hold
+// requests not taken yet, at rank and place (see weight), the best weighed
+// first:
+//
+//   - a meeting whose people are these recruiters, none of its requests
+//     taken, with one alternative of each choice in it (a meeting with
+//     Host and Cam1 or Cam2); of meetings alike, the first not taken;
+//   - a meeting with a team of which they are members, without the
+//     members who did not come (see planning.Request.Team);
+//   - requests outside meetings that bring exactly these people, their
+//     recruiters and those they bring along (planning.Request.With), one
+//     alternative of each choice at most.
+//
+// As good, they come in that order, as in 0.49. Failing all of them, the
+// one way is the requests outside meetings whose people are there, for
+// planning.Clean to say what no longer fits, weighed unmatched.
+func (m *matcher) optionsOf(iv planning.Interview, rank int, place string, taken map[int]bool) []option {
+	p, recruiters := m.p, iv.Recruiters
+	free := func(meeting []int) bool { return !slices.ContainsFunc(meeting, func(r int) bool { return taken[r] }) }
+
+	var out []option
+
+	weigh := func(requests []int) {
+		if len(requests) > 0 {
+			out = append(out, option{requests, weight(p, requests, iv, rank, place)})
+		}
+	}
+
+	for k, meeting := range m.meetings {
+		if !free(meeting) || k != m.firstFree(k, free) {
+			continue
+		}
+
+		for _, held := range alternatives(p, meeting, recruiters) {
+			if slices.Equal(peopleOf(p, held), recruiters) {
+				weigh(held)
+			}
+		}
+	}
+
+	for k, team := range m.meetings {
+		if p.Requests[team[0]].Team == 0 || !free(team) || k != m.firstFree(k, free) {
+			continue
+		}
+
+		var present []int
+
+		for _, r := range team {
+			if slices.Contains(recruiters, p.Requests[r].Recruiter) {
+				present = append(present, r)
+			}
+		}
+
+		if len(present) == len(recruiters) && len(present) < len(team) {
+			weigh(present)
+		}
+	}
+
+	out = append(out, m.coverOutside(iv, rank, place, taken)...)
+
+	if out != nil {
+		// As good, in a plan without ranks, the lowest rank first: the first
+		// reading found then follows the times, as interviews go in order.
+		order := func(o option) int {
+			if r := rankAmong(p, o.requests); rank < 0 && r > 0 {
+				return r
+			}
+
+			return math.MaxInt
+		}
+
+		slices.SortStableFunc(out, func(a, b option) int { return cmp.Or(cmp.Compare(b.score, a.score), cmp.Compare(order(a), order(b))) })
+
+		return out
+	}
+
+	// Nothing brings exactly these people: the requests outside meetings
+	// that bring some of them, for planning.Clean to say what no longer
+	// fits — a recruiter no longer needed, one now met in a meeting.
+	var some []int
+
+	for _, r := range m.own {
+		req := &p.Requests[r]
+		if (req.Choice == 0 || m.choiceHeld(r, taken)) && !taken[r] && subset(peopleOf(p, []int{r}), recruiters) {
+			some = append(some, r) // an alternative of a choice held already: for Clean to say one is enough
+		}
+	}
+
+	return []option{{some, unmatched}}
+}
+
+// firstFree returns the first meeting alike meeting k, free (none of its
+// requests taken): k, or one before it that holds what k would.
+func (m *matcher) firstFree(k int, free func([]int) bool) int {
+	for j := m.twin[k]; j < k; j++ {
+		if m.twin[j] == m.twin[k] && free(m.meetings[j]) {
+			return j
+		}
+	}
+
+	return k
+}
+
+// alternatives returns the ways meeting may be held by an interview with
+// recruiters: its requests outside choices, with one alternative of each
+// choice in it whose people are there; a few of them.
+func alternatives(p *planning.Problem, meeting, recruiters []int) [][]int {
+	var (
+		sure    []int
+		choices [][]int
+		at      = map[int]int{}
+	)
+
+	for _, r := range meeting {
+		k := p.Requests[r].Choice
+		if k == 0 {
+			sure = append(sure, r)
+
+			continue
+		}
+
+		if !subset(peopleOf(p, []int{r}), recruiters) {
+			continue // not this alternative
+		}
+
+		i, seen := at[k]
+		if !seen {
+			i = len(choices)
+			at[k] = i
+			choices = append(choices, nil)
+		}
+
+		choices[i] = append(choices[i], r)
+	}
+
+	if len(choices) < len(choiceNumbers(p, meeting)) {
+		return nil // a choice of which no alternative is there
+	}
+
+	out := [][]int{sure}
+
+	for _, alts := range choices {
+		var next [][]int
+
+		for _, held := range out {
+			for _, r := range alts {
+				if len(next) < 64 {
+					next = append(next, append(slices.Clone(held), r))
+				}
+			}
+		}
+
+		out = next
+	}
+
+	for _, held := range out {
+		slices.Sort(held)
+	}
+
+	return out
+}
+
+// choiceNumbers returns the choices of meeting, each once.
+func choiceNumbers(p *planning.Problem, meeting []int) []int {
 	var out []int
 
-	for r := range p.Requests {
-		req := &p.Requests[r]
-		if req.Candidate == c && req.Meeting == 0 && !taken[r] && slices.Contains(recruiters, req.Recruiter) {
-			out = append(out, r)
+	for _, r := range meeting {
+		if k := p.Requests[r].Choice; k > 0 && !slices.Contains(out, k) {
+			out = append(out, k)
 		}
 	}
 
-	return held(out)
+	return out
+}
+
+// weight is how well requests fit interview iv at rank and place: 4 when
+// the interview is inside the times of each of them, 2 when it lasts their
+// length, 1 when the rank is theirs, 1 when the place is theirs (that of
+// an alternative of a choice, see planning.Request.Place; "" for none).
+// Rank 0, in a plan that gives ranks, is that of an interview holding no
+// ranked request; -1, a plan that gives none, of 0.49 or before, weighs no
+// rank: neither the ranked requests nor the others are preferred, and the
+// times tell them apart (see matchAll). A plan says the place of each
+// interview holding an alternative of a choice of which one has a place;
+// noPlace, given for the others and in a plan of 0.49 or before, weighs
+// none.
+func weight(p *planning.Problem, requests []int, iv planning.Interview, rank int, place string) int {
+	score := 0
+
+	if within(p, requests, iv) {
+		score += 4
+	}
+
+	if fits(p, requests, iv.End-iv.Start) {
+		score += 2
+	}
+
+	if rank >= 0 && rankAmong(p, requests) == rank {
+		score++
+	}
+
+	if place != noPlace && placeAmong(p, requests) == place {
+		score++ // "" for none: a jury without a room of its own, where the plan says so
+	}
+
+	return score
+}
+
+// choiceOf returns the choice of request r: its candidate, meeting and
+// number; that of no choice when it is none of one.
+func choiceOf(p *planning.Problem, r int) [3]int {
+	if req := &p.Requests[r]; req.Choice > 0 {
+		return [3]int{req.Candidate, req.Meeting, req.Choice}
+	}
+
+	return [3]int{-1, 0, 0}
+}
+
+// placedChoices returns the choices of which an alternative has a place of
+// its own.
+func placedChoices(p *planning.Problem) map[[3]int]bool {
+	out := map[[3]int]bool{}
+
+	for r := range p.Requests {
+		if p.Requests[r].Place != "" && p.Requests[r].Choice > 0 {
+			out[choiceOf(p, r)] = true
+		}
+	}
+
+	return out
+}
+
+// placeAmong returns the place of requests, the first that has one, "" for
+// none.
+func placeAmong(p *planning.Problem, requests []int) string {
+	for _, r := range requests {
+		if p.Requests[r].Place != "" {
+			return p.Requests[r].Place
+		}
+	}
+
+	return ""
+}
+
+// within tells whether interview iv is inside the times of each of
+// requests that has times of its own.
+func within(p *planning.Problem, requests []int, iv planning.Interview) bool {
+	for _, r := range requests {
+		times := slices.Clone(p.Requests[r].Availability)
+		if times == nil {
+			continue
+		}
+
+		slices.SortFunc(times, func(a, b planning.Interval) int { return cmp.Compare(a.Start, b.Start) })
+
+		inside := false
+
+		for i := 0; i < len(times) && !inside; i++ {
+			from, to := times[i].Start, times[i].End
+			for j := i + 1; j < len(times) && times[j].Start <= to; j++ { // nine to ten and ten to eleven
+				to = max(to, times[j].End)
+			}
+
+			inside = from <= iv.Start && iv.End <= to
+		}
+
+		if !inside {
+			return false
+		}
+	}
+
+	return true
+}
+
+// fits tells whether requests, held in one interview, last length: the
+// longest of their own durations, when they give one.
+func fits(p *planning.Problem, requests []int, length time.Duration) bool {
+	own := time.Duration(0)
+	for _, r := range requests {
+		own = max(own, p.Requests[r].Duration)
+	}
+
+	return own == 0 || own == length
+}
+
+// rankAmong returns the rank of requests, the first that has one, 0 for
+// none.
+func rankAmong(p *planning.Problem, requests []int) int {
+	for _, r := range requests {
+		if p.Requests[r].Rank > 0 {
+			return p.Requests[r].Rank
+		}
+	}
+
+	return 0
+}
+
+// peopleOf returns the people requests bring, sorted, each once: their
+// recruiters and those who come along (see planning.Request.With).
+func peopleOf(p *planning.Problem, requests []int) []int {
+	var out []int
+
+	for _, r := range requests {
+		for _, h := range append([]int{p.Requests[r].Recruiter}, p.Requests[r].With...) {
+			if !slices.Contains(out, h) {
+				out = append(out, h)
+			}
+		}
+	}
+
+	slices.Sort(out)
+
+	return out
+}
+
+// coverOutside returns the ways requests of the candidate outside meetings,
+// not taken, bring exactly the recruiters of interview iv together, one
+// alternative of each choice at most: the best weighed first (see weight),
+// and of as good ones, the fewest requests, then the first in the order of
+// the requests; a few of them, none when none do. A candidate who meets everybody together
+// (planning.Candidate.Together) has one interview, which holds all their
+// requests whose people are there, and an alternative of each choice
+// whose people are, the most: a member of a jury met on their own account
+// too is there once.
+func (m *matcher) coverOutside(iv planning.Interview, rank int, place string, taken map[int]bool) []option {
+	p, recruiters := m.p, iv.Recruiters
+
+	var outside, sure []int
+
+	together := p.Candidates[m.c].Together
+
+	for _, r := range m.own {
+		if taken[r] || m.choiceHeld(r, taken) || !subset(peopleOf(p, []int{r}), recruiters) {
+			continue
+		}
+
+		req := &p.Requests[r]
+
+		if together && req.Choice == 0 {
+			sure = append(sure, r) // in their one interview, whatever else is
+
+			continue
+		}
+
+		outside = append(outside, r)
+	}
+
+	// A depth-first search over these requests, each in or out, until the
+	// people are exactly the recruiters. A candidate has few requests: the
+	// work stops short all the same.
+	var (
+		found []option
+		work  = 0
+		chose = map[int]bool{} // the choices taken on the way
+	)
+
+	var walk func(i int, chosen []int)
+
+	walk = func(i int, chosen []int) {
+		work++
+		if work > 1<<14 {
+			return
+		}
+
+		if i == len(outside) {
+			all := append(slices.Clone(sure), chosen...)
+			if len(all) == 0 || !slices.Equal(peopleOf(p, all), recruiters) {
+				return
+			}
+
+			found = append(found, option{all, weight(p, all, iv, rank, place)})
+
+			return
+		}
+
+		r := outside[i]
+		if k := p.Requests[r].Choice; k == 0 || !chose[k] {
+			if k > 0 {
+				chose[k] = true
+			}
+
+			walk(i+1, append(chosen, r))
+
+			if k > 0 {
+				chose[k] = false
+			}
+		}
+
+		walk(i+1, chosen)
+	}
+
+	walk(0, nil)
+
+	slices.SortStableFunc(found, func(a, b option) int {
+		if a.score != b.score {
+			return cmp.Compare(b.score, a.score)
+		}
+
+		if together {
+			return cmp.Compare(len(b.requests), len(a.requests)) // the most of them: all of theirs that are there
+		}
+
+		return cmp.Compare(len(a.requests), len(b.requests))
+	})
+
+	return found[:min(len(found), 16)]
+}
+
+// subset tells whether every element of a is in b.
+func subset(a, b []int) bool {
+	for _, x := range a {
+		if !slices.Contains(b, x) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // dayIn returns the day of date in the period of dates.
@@ -312,6 +942,7 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 	var order []int
 
 	byCandidate := map[int][]planning.Interview{}
+	placed := placedChoices(p)
 
 	for _, iv := range s.Interviews {
 		if _, ok := byCandidate[iv.Candidate]; !ok {
@@ -343,6 +974,13 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 			}
 
 			item.Content = append(item.Content, scalar("time"), plain(when.String()), scalar("recruiters"), names(who))
+			if rank := rankOf(p, iv); rank > 0 {
+				item.Content = append(item.Content, scalar("rank"), number(rank))
+			}
+
+			if slices.ContainsFunc(iv.Requests, func(r int) bool { return placed[choiceOf(p, r)] }) {
+				item.Content = append(item.Content, scalar("place"), scalar(placeAmong(p, iv.Requests))) // "" for a jury without a room
+			}
 			if fm == JSON {
 				item.Style = yaml.FlowStyle // one line
 			}
@@ -371,6 +1009,10 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 				item.Content = append(item.Content, scalar("priority"), number(sc.Priority))
 			case planning.MaxUrgency:
 				item.Content = append(item.Content, scalar("days-left"), number(sc.DaysLeft))
+			case planning.MaxFairShare, planning.MaxRecruiterFairShare:
+				item.Content = append(item.Content, scalar("share"), plain(fmt.Sprintf("%d/%d", sc.Held, sc.Asked)))
+			case planning.MinRecruiterLoad:
+				item.Content = append(item.Content, scalar("rank"), number(sc.Rank))
 			default:
 			}
 

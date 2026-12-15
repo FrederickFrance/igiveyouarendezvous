@@ -28,11 +28,12 @@ func crowd(recruiters int) (*planning.Problem, planning.Options) {
 
 // A candidate holds sixty-four interviews at most: with sixty-four, all are
 // held; with one more, the search says so by name rather than planning a
-// part of them.
+// part of them, and so does Validate, which checks a file before any search.
 func TestACandidateHoldsSixtyFourInterviewsAtMost(t *testing.T) {
 	t.Parallel()
 
 	p, o := crowd(64)
+	require.NoError(t, p.Validate(o))
 
 	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 10, Workers: 1})
 	require.NoError(t, err)
@@ -40,6 +41,7 @@ func TestACandidateHoldsSixtyFourInterviewsAtMost(t *testing.T) {
 	require.Len(t, s.Interviews, 64)
 
 	p, o = crowd(65)
+	require.ErrorContains(t, p.Validate(o), "A has more than 64 interviews to hold")
 
 	_, err = planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 10, Workers: 1})
 	require.ErrorContains(t, err, "A has more than 64 interviews to hold")

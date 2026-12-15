@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v4"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
@@ -16,9 +17,12 @@ import (
 // DateLayout is the format of dates: 2026-11-03.
 const DateLayout = time.DateOnly
 
-// NormalizeName trims a name and collapses its inner spaces.
+// NormalizeName trims a name, collapses its inner spaces and composes its
+// accents (the form NFC of Unicode).
 func NormalizeName(name string) string {
-	return strings.Join(strings.Fields(name), " ")
+	// The composed form of Unicode (NFC): "Léa" typed with an é or with an
+	// e and its accent is one name, as the two look alike and are.
+	return norm.NFC.String(strings.Join(strings.Fields(name), " "))
 }
 
 // ParseDate checks a date, 2026-11-03, and returns it in DateLayout.
@@ -117,6 +121,27 @@ func (d *Duration) unmarshal(n *yaml.Node) error {
 	return nil
 }
 
+// Length is the duration of an interview, given or not: when given, more
+// than nothing. Zero, not given, means a default, and "duration: 0" saying
+// it is no length at all, not the default.
+type Length Duration
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (l *Length) UnmarshalYAML(n *yaml.Node) error {
+	var d Duration
+	if err := d.UnmarshalYAML(n); err != nil {
+		return err
+	}
+
+	if d <= 0 {
+		return own(fmt.Errorf("line %d: a duration of %s: give the length of the interviews, or leave duration out for the default", n.Line, n.Value))
+	}
+
+	*l = Length(d)
+
+	return nil
+}
+
 // String writes the duration as it is read: "45m", "1h", "1h30".
 func (d Duration) String() string {
 	minutes := int(time.Duration(d) / time.Minute)
@@ -136,7 +161,18 @@ var hourMinutes = regexp.MustCompile(`^\d+h\d+$`)
 // ParseDuration reads "45m", "1h30", "1h30m" or a number of minutes.
 func ParseDuration(s string) (time.Duration, error) {
 	s = strings.TrimSpace(s)
+
+	// Longer than the longest period, a duration means nothing, and a
+	// number of minutes large enough would not even be one: it would go
+	// round to a negative duration.
+	longest := time.Duration(planning.MaxDays) * planning.DayLength
+	tooLong := fmt.Errorf("the duration %q is longer than the longest period, %d days", s, planning.MaxDays)
+
 	if n, err := strconv.Atoi(s); err == nil && n >= 0 {
+		if n > int(longest/time.Minute) {
+			return 0, tooLong
+		}
+
 		return time.Duration(n) * time.Minute, nil
 	}
 
@@ -145,8 +181,12 @@ func ParseDuration(s string) (time.Duration, error) {
 	}
 
 	d, err := time.ParseDuration(s)
-	if err != nil || d < 0 {
+
+	switch {
+	case err != nil || d < 0:
 		return 0, fmt.Errorf("invalid duration %q (examples: 45m, 1h30, 90)", s)
+	case d > longest:
+		return 0, tooLong
 	}
 
 	return d, nil
@@ -312,13 +352,15 @@ func readMeet(key, value *yaml.Node) (Meet, error) {
 			case "duration":
 				meet.Duration, err = readMeetDuration(v)
 			case "optional":
-				meet.Optional, err = readBool(v)
+				if meet.Optional, err = readBool(v); err != nil {
+					return meet, fmt.Errorf("line %d: %s: optional is true or false", v.Line, key.Value)
+				}
 			case "choice":
-				if meet.Choice = strings.TrimSpace(v.Value); v.Kind != yaml.ScalarNode || meet.Choice == "" {
+				if meet.Choice = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || meet.Choice == "" {
 					return meet, fmt.Errorf("line %d: %s: choice names the choice, the same for the recruiters of whom the candidate meets one", v.Line, key.Value)
 				}
 			case "place":
-				if meet.Place = strings.TrimSpace(v.Value); v.Kind != yaml.ScalarNode || meet.Place == "" {
+				if meet.Place = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || meet.Place == "" {
 					return meet, fmt.Errorf("line %d: %s: place names where the candidate is met with this one of a choice, such as Old town", v.Line, key.Value)
 				}
 			default:
@@ -704,6 +746,13 @@ func (m *Meeting) unmarshal(n *yaml.Node) error {
 			meeting.Times, err = strconv.Atoi(strings.TrimSpace(v.Value))
 			if err != nil || v.Kind != yaml.ScalarNode || meeting.Times < 1 {
 				return fmt.Errorf("line %d: times is the number of such meetings, 1 or more", v.Line)
+			}
+
+			// Each is a meeting of its own, and a candidate holds no more:
+			// a number written too large would be expanded, in memory, before
+			// anything said so.
+			if meeting.Times > planning.MaxInterviews {
+				return fmt.Errorf("line %d: times is %d: a candidate holds %d interviews at most", v.Line, meeting.Times, planning.MaxInterviews)
 			}
 		case "rank":
 			meeting.Rank, err = readRank(v)

@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -355,4 +358,81 @@ func TestTheHiddenPartsOfTheDemoStayHidden(t *testing.T) {
 	}
 
 	require.Positive(t, checked)
+}
+
+// What the demo gives the page: the report of -check, a schedule with
+// alerts, an error; and a panic as an error, so that the page is never left
+// waiting for a run that ended.
+func TestTheResultOfTheDemo(t *testing.T) {
+	t.Parallel()
+
+	ok := demoResult(func() (string, map[string]string, error) {
+		return "the schedule", map[string]string{"plan.json": "{}"}, nil
+	})
+	require.Equal(t, map[string]any{"output": "the schedule", "files": map[string]any{"plan.json": "{}"}}, ok)
+
+	require.Equal(t, true, demoResult(func() (string, map[string]string, error) { return "", nil, errDoubts })["doubts"])
+	require.Equal(t, true, demoResult(func() (string, map[string]string, error) { return "", nil, errAlerts })["alerts"])
+	require.Equal(t, "no such file", demoResult(func() (string, map[string]string, error) {
+		return "", nil, errors.New("no such file")
+	})["error"])
+
+	var broken []int
+
+	failed := demoResult(func() (string, map[string]string, error) { return strconv.Itoa(broken[3]), nil, nil })
+	require.Contains(t, failed["error"], "internal error: runtime error: index out of range")
+	require.Empty(t, failed["output"])
+}
+
+// Stopped while it checks the file, the page forgets it was checking: the
+// next run is a search, and its schedule is shown as one, not as a report.
+func TestTheDemoForgetsAStoppedCheck(t *testing.T) {
+	t.Parallel()
+
+	app, err := os.ReadFile(filepath.Join("..", "..", "web", "app.js"))
+	require.NoError(t, err)
+
+	start := bytes.Index(app, []byte("\nfunction stop() {"))
+	require.NotEqual(t, -1, start, "the stop of app.js")
+
+	end := bytes.Index(app[start:], []byte("\n}\n"))
+	require.Contains(t, string(app[start:start+end]), "checking = false;")
+}
+
+// An error of the plan to start from names it first, start.plan, the name
+// the page gives it: the page selects the line in the editor of the plan,
+// and not the line of that number in the problem.
+func TestTheDemoSelectsTheLineOfTheRightFile(t *testing.T) {
+	t.Parallel()
+
+	_, _, err := runInMemory(t.Context(), []string{"-start", "start.plan"}, "recruiters: {R: }\ncandidates: {A: {meet: [R]}}\n",
+		map[string]string{"start.plan": "candidates:\n  A:\n    interviews: []\n"}, io.Discard, nil)
+	require.Error(t, err)
+	require.True(t, strings.HasPrefix(err.Error(), "start.plan: line "), err.Error())
+
+	app, err := os.ReadFile(filepath.Join("..", "..", "web", "app.js"))
+	require.NoError(t, err)
+	require.Contains(t, string(app), `args.push("-start", "start.plan")`)
+	require.Contains(t, string(app), `message.startsWith("start.plan:") ? $("start-plan") : $("problem")`)
+}
+
+// A panic in a goroutine of the search ends the Go program, which the
+// recover of the call does not reach: the worker races the call with the
+// end of the program, and answers with an error; the page then starts a new
+// planner. Without it, the page said "Searching…" for ever.
+func TestTheDemoKnowsWhenThePlannerEnds(t *testing.T) {
+	t.Parallel()
+
+	worker, err := os.ReadFile(filepath.Join("..", "..", "web", "worker.js"))
+	require.NoError(t, err)
+	require.Contains(t, string(worker), "exited = go.run(result.instance)")
+	require.Contains(t, string(worker), "result = await Promise.race([")
+	require.Contains(t, string(worker), "exited.then(() => ended),")
+	require.Contains(t, string(worker), "if (!go.exited) {", "ended already, the program cannot be called")
+	require.Contains(t, string(worker), "} catch (error) {")
+
+	app, err := os.ReadFile(filepath.Join("..", "..", "web", "app.js"))
+	require.NoError(t, err)
+	require.Contains(t, string(app), "if (message.result.ended) {")
+	require.Contains(t, string(app), "if (result.ended && best) {", "the best schedule shown is kept")
 }

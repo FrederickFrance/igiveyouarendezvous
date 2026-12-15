@@ -187,7 +187,7 @@ func TestEjectedCandidatesGoBackWithinTheRules(t *testing.T) {
 		for i := range 1000 {
 			s.log = s.log[:0]
 			s.move()
-			require.NoError(t, Check(p, o, standing(s)), "seed %d, move %d", seed, i)
+			require.NoError(t, checkRules(p, o, standing(s)), "seed %d, move %d", seed, i)
 		}
 
 		back += s.heldBack

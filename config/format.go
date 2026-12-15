@@ -48,27 +48,77 @@ func parse(data []byte) (*yaml.Node, error) {
 
 	if trimmed := bytes.TrimSpace(data); len(trimmed) > 0 && trimmed[0] == '{' {
 		root, err := parseJSON(data)
+		if err == nil {
+			return &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{root}, Line: 1}, nil
+		}
+
+		// A YAML file may start with "{" too, written on one line in the
+		// flow style: read as YAML when it is not JSON, and the error of
+		// JSON when it is neither.
+		if doc, yerr := parseYAML(data); yerr == nil {
+			return doc, nil
+		}
+
+		return nil, err
+	}
+
+	return parseYAML(data)
+}
+
+// parseYAML reads a YAML document. A second document after it ("---") is
+// refused, rather than left unread with nothing said.
+func parseYAML(data []byte) (*yaml.Node, error) {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+
+	// Empty documents, a "---" that opens or ends the file as some editors
+	// and generators write, hold nothing to leave unread: the one document
+	// with content is the file.
+	var doc *yaml.Node
+
+	for {
+		var next yaml.Node
+
+		err := dec.Decode(&next)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+
 		if err != nil {
 			return nil, err
 		}
 
-		return &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{root}, Line: 1}, nil
+		if emptyDocument(&next) {
+			continue
+		}
+
+		if doc != nil {
+			return nil, fmt.Errorf("line %d: a second document: a file holds one, the problem or the plan", next.Line)
+		}
+
+		doc = &next
 	}
 
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, err
-	}
-
-	if doc.Kind == 0 { // empty
+	if doc == nil { // empty
 		return &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{mapping()}, Line: 1}, nil
 	}
 
-	if err := once(&doc); err != nil {
+	if err := once(doc); err != nil {
 		return nil, err
 	}
 
-	return &doc, nil
+	return doc, nil
+}
+
+// emptyDocument tells whether document n holds nothing: no node, or a null
+// one, as "---" followed by nothing or by comments reads.
+func emptyDocument(n *yaml.Node) bool {
+	if n.Kind != yaml.DocumentNode || len(n.Content) == 0 {
+		return n.Kind == 0 || n.Kind == yaml.DocumentNode
+	}
+
+	v := n.Content[0]
+
+	return len(n.Content) == 1 && v.Kind == yaml.ScalarNode && v.Tag == "!!null" && strings.TrimSpace(v.Value) == ""
 }
 
 // once refuses a key given twice in one mapping, as JSON is: the YAML reader

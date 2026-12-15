@@ -4,8 +4,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -23,14 +21,12 @@ func main() {
 		stop()
 	}()
 
-	if err := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {
-		switch {
-		case errors.Is(err, errAlerts), errors.Is(err, errDoubts): // reported above
-			os.Exit(2)
-		case !errors.Is(err, flag.ErrHelp):
-			fmt.Fprintln(os.Stderr, "error:", err)
-		}
+	err := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
 
-		os.Exit(1)
+	code, said := exitCode(err)
+	if said != "" {
+		fmt.Fprintln(os.Stderr, "error:", said)
 	}
+
+	os.Exit(code)
 }

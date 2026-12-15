@@ -611,6 +611,10 @@ function onMessage(event) {
       break;
     case "done":
       finish(message.result);
+      if (message.result.ended) { // the planner is gone: a new one for the next run
+        worker.terminate();
+        startWorker();
+      }
       break;
     default:
   }
@@ -773,6 +777,16 @@ function finish(result) {
 
   running = false;
 
+  // The planner ended on an internal error: the best schedule shown so far
+  // is kept, as when the search is stopped, with the error beside it.
+  if (result.ended && best) {
+    lastPlan = best.plan;
+    showError(result.error);
+    setStatus("stoppedKept");
+    updateButtons();
+    return;
+  }
+
   if (result.error) {
     best = null;
     clearSchedule();
@@ -805,6 +819,7 @@ function stop() {
 
   worker.terminate(); // the search cannot be told to stop: it is restarted
   running = false;
+  checking = false; // or the next search would be shown as a report
   clearInterval(ticker);
 
   if (best) {
@@ -856,6 +871,14 @@ function clearSchedule() {
   $("output-box").hidden = true;
 }
 
+// errorEditor returns the editor a message is about: the plan to start
+// from when it names it (the program puts its file name first, start.plan),
+// and the problem otherwise. A line of the plan selected in the problem
+// would point at the wrong text altogether.
+function errorEditor(message) {
+  return message.startsWith("start.plan:") ? $("start-plan") : $("problem");
+}
+
 function showError(message) {
   const box = $("error");
   const line = /line (\d+)/.exec(message);
@@ -874,7 +897,7 @@ function showError(message) {
     const hint = document.createElement("span");
     hint.textContent = ` ${t("errorLine")}`;
     box.append(hint);
-    selectLine($("problem"), Number(line[1]));
+    selectLine(errorEditor(message), Number(line[1]));
   }
 
   box.hidden = false;

@@ -72,7 +72,7 @@ func TestTheTeamSittingsAreKeptThroughTheMoves(t *testing.T) {
 				s.undo()
 			}
 
-			require.NoError(t, Check(p, o, standing(s)), "seed %d, move %d", seed, i)
+			require.NoError(t, checkRules(p, o, standing(s)), "seed %d, move %d", seed, i)
 
 			for h := range 3 {
 				want := make([]sitting, len(s.sit[h]))
@@ -158,7 +158,7 @@ func TestARecomposedSittingKeepsItsCandidatesTogether(t *testing.T) {
 
 		changed = true
 
-		require.NoError(t, Check(p, o, standing(s)))
+		require.NoError(t, checkRules(p, o, standing(s)))
 
 		comp := s.in.options[s.plans[0][0].option].comp
 		for c := range 3 {
@@ -270,7 +270,7 @@ func TestARecomposedSittingKeepsTheTimesOfItsMembers(t *testing.T) {
 		s.log = s.log[:0]
 		s.recompose()
 
-		require.NoError(t, Check(p, o, standing(s)))
+		require.NoError(t, checkRules(p, o, standing(s)))
 
 		for c := range 3 {
 			require.NotContains(t, s.in.options[s.plans[c][0].option].recruiters, 2, "Cleo comes at ten")

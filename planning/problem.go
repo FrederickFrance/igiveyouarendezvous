@@ -410,8 +410,9 @@ func (g Gap) String() string {
 // one-hour interviews, every candidate meets all their recruiters in
 // interviews that follow each other, and DefaultObjectives.
 type Options struct {
-	// Days is the length of the period, in calendar days; zero means 1. Day
-	// d covers [d*DayLength, (d+1)*DayLength) (see Interval).
+	// Days is the length of the period, in calendar days; zero means 1,
+	// MaxDays at most. Day d covers [d*DayLength, (d+1)*DayLength) (see
+	// Interval).
 	Days int
 	// Closed lists the days without interviews (weekends, holidays), from 0.
 	Closed []int
@@ -602,11 +603,20 @@ func (o Options) withDefaults() (Options, error) {
 	return o, nil
 }
 
+// MaxDays is the longest period, in calendar days: a year. The search
+// keeps grids of every day of the period, for every recruiter, candidate
+// and room, and a period of thousands of days fills the memory before
+// anything is planned; a period longer than a year is better planned in
+// parts, one after the other (see Schedule.Remaining).
+const MaxDays = 366
+
 // checkPeriod validates the period and the gaps.
 func (o Options) checkPeriod() error {
 	switch {
 	case o.Days < 0:
 		return errors.New("planning: negative number of days")
+	case o.Days > MaxDays:
+		return fmt.Errorf("planning: a period of %d days: %d at most, plan it in parts", o.Days, MaxDays)
 	case o.MinGap.Duration < 0 || o.MinGap.Days < 0 || o.MaxGap.Days < 0:
 		return errors.New("planning: negative gap")
 	case o.MaxGap.Duration < 0 && o.MaxGap.Duration != NoLimit:
@@ -715,6 +725,32 @@ func (p *Problem) checkSittings() error {
 	return nil
 }
 
+// checkIndexes checks, before anything else, that every index of a
+// request names somebody: its candidate, its recruiter, those who come
+// along and its team. Every later check may then name them, and one of a
+// file written by hand or by a model does not panic on the first index out
+// of range it meets. The indexes of the groups, the organisations and the
+// precedences are checked with them, where nothing reads them before.
+func (p *Problem) checkIndexes() error {
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		if r.Candidate < 0 || r.Candidate >= len(p.Candidates) || r.Recruiter < 0 || r.Recruiter >= len(p.Recruiters) {
+			return fmt.Errorf("planning: request %d: unknown candidate or recruiter", i)
+		}
+
+		if r.Team < 0 || r.Team > len(p.Teams) {
+			return fmt.Errorf("planning: request %d: unknown team %d", i, r.Team)
+		}
+
+		if !p.withValid(*r) {
+			return fmt.Errorf("planning: %s meets %s with an unknown recruiter, or one named twice",
+				p.Candidates[r.Candidate].Name, p.Recruiters[r.Recruiter].Name)
+		}
+	}
+
+	return nil
+}
+
 // check validates the problem itself, for the period of o.
 func (p *Problem) check(o Options) error {
 	if err := uniqueNames("recruiter", len(p.Recruiters), func(i int) string { return p.Recruiters[i].Name }); err != nil {
@@ -722,6 +758,10 @@ func (p *Problem) check(o Options) error {
 	}
 
 	if err := uniqueNames("candidate", len(p.Candidates), func(i int) string { return p.Candidates[i].Name }); err != nil {
+		return err
+	}
+
+	if err := p.checkIndexes(); err != nil {
 		return err
 	}
 
@@ -1587,7 +1627,7 @@ func (p *Problem) juries() (jury []int, n int) {
 			continue
 		}
 
-		key := fmt.Sprint(req.Recruiter, req.With, req.Place, req.Availability)
+		key := juryKey(req)
 		if k, ok := seen[key]; ok {
 			jury[r] = k
 
@@ -1600,6 +1640,41 @@ func (p *Problem) juries() (jury []int, n int) {
 	}
 
 	return jury, n
+}
+
+// juryKey is what makes two requests one jury: the recruiter, the people
+// brought along whatever their order, the place, and the times, to the day,
+// however they are cut, none given (any time) told from none left (never).
+func juryKey(req *Request) string {
+	with := slices.Sorted(slices.Values(req.With))
+
+	times := "any"
+	if req.Availability != nil {
+		ivs := slices.Clone(req.Availability)
+		slices.SortFunc(ivs, func(a, b Interval) int { return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.End, b.End)) })
+
+		var merged []Interval // nine to ten and ten to eleven are nine to eleven
+
+		for _, iv := range ivs {
+			if n := len(merged); n > 0 && iv.Start <= merged[n-1].End {
+				merged[n-1].End = max(merged[n-1].End, iv.End)
+			} else {
+				merged = append(merged, iv)
+			}
+		}
+
+		var b strings.Builder
+
+		b.WriteString("only")
+
+		for _, iv := range merged {
+			fmt.Fprintf(&b, " %d-%d", int64(iv.Start), int64(iv.End))
+		}
+
+		times = b.String()
+	}
+
+	return fmt.Sprintf("%d %v %q %s", req.Recruiter, with, req.Place, times)
 }
 
 // spreadOf returns the largest value less the smallest, 0 for none.

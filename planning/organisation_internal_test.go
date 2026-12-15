@@ -97,11 +97,9 @@ func TestTheOrganisationsFollowThePlans(t *testing.T) {
 		in, err := newInstance(p, o)
 		require.NoError(t, err, "seed %d", seed)
 
-		prep, err := prepare(in, nil)
-		require.NoError(t, err, "seed %d", seed)
+		prep := prepare(in, nil)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err, "seed %d", seed)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 		s.greedy()
 
@@ -147,7 +145,7 @@ func requireScore(t *testing.T, s *searcher, seed uint64, move int) {
 		}
 	}
 
-	require.NoError(t, Check(s.in.p, s.in.o, sched), "seed %d after move %d", seed, move)
+	require.NoError(t, checkRules(s.in.p, s.in.o, sched), "seed %d after move %d", seed, move)
 
 	scores, err := Evaluate(s.in.p, s.in.o, sched)
 	require.NoError(t, err)
@@ -203,11 +201,9 @@ func TestInsertingADelegateCompletesTheOrganisation(t *testing.T) {
 	require.NoError(t, err)
 
 	for seed := range uint64(10) {
-		prep, err := prepare(in, nil)
-		require.NoError(t, err)
+		prep := prepare(in, nil)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 
 		rose := slices.IndexFunc(s.optionsOf[0], func(o int) bool { return slices.Equal(in.options[o].recruiters, []int{0}) })
@@ -248,11 +244,9 @@ func TestAnEjectedDelegateIsNotPutBackOnAMeetingHeldSince(t *testing.T) {
 	require.NoError(t, err)
 
 	for seed := range uint64(10) {
-		prep, err := prepare(in, nil)
-		require.NoError(t, err)
+		prep := prepare(in, nil)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 
 		// Alice holds the meeting with Rose, then is taken out.

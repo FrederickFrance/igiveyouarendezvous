@@ -28,7 +28,8 @@
 // plans are added one by one, in the order of the file: one that no longer
 // holds (a new meeting, an absence, an overlap...) is an alert, and that
 // candidate is planned again from scratch. The command exits with code 2
-// when there are alerts, 1 on an error.
+// when there are alerts, 130 when Ctrl+C stopped the search (the best
+// schedule is written all the same), 1 on an error.
 //
 // To plan again in the middle of the period, on the same period, -not-before
 // keeps the fixed appointments of the days before and plans nothing new
@@ -45,6 +46,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -64,6 +66,34 @@ const (
 // errAlerts tells that the schedule is written but that fixed appointments
 // no longer hold: the command exits with code 2.
 var errAlerts = errors.New("fixed appointments to look into")
+
+// exitCode returns the exit code of the command after run returned err, and
+// what is left to say of it: 0 when all is well; 2 for alerts or doubts,
+// reported with the schedule or the check; 130 when interrupted, said
+// above unless no schedule was found; 1 on any other error, said here, and
+// on -h, whose help is printed already.
+func exitCode(err error) (int, string) {
+	switch {
+	case err == nil:
+		return 0, ""
+	case errors.Is(err, errAlerts), errors.Is(err, errDoubts):
+		return 2, ""
+	case errors.Is(err, errInterrupted) && err == errInterrupted: //nolint:errorlint // the bare one is said with the schedule
+		return 130, ""
+	case errors.Is(err, errInterrupted):
+		return 130, err.Error()
+	case errors.Is(err, flag.ErrHelp):
+		return 1, ""
+	}
+
+	return 1, err.Error()
+}
+
+// errInterrupted tells that the search was stopped (Ctrl+C, SIGTERM) before
+// its timeout or its patience: the best schedule found so far is printed and
+// written, and the command exits with code 130, as a program a Ctrl+C
+// stops does.
+var errInterrupted = errors.New("interrupted")
 
 // files reaches the files the command reads (-start) and writes (-out,
 // -rest): the disk, or the memory of the browser for the online demo
@@ -162,7 +192,57 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 		return nil, fmt.Errorf("one problem file is expected, not %d (the flags go before it)", fs.NArg())
 	}
 
+	if err := o.checkOutputs(); err != nil {
+		return nil, err
+	}
+
 	return &o, nil
+}
+
+// checkOutputs refuses a file written over the problem file or the plan to
+// start from, or written twice: the problem would be lost, or one output
+// would be the other. The plan of -start may be written again with -out: it
+// is how a search goes on. Two names are one file when they are one path,
+// or, the file being there, one file on the disk: another case of the
+// letters, a link.
+func (o *options) checkOutputs() error {
+	same := func(a, b string) bool {
+		if a == "" || b == "" {
+			return false
+		}
+
+		x, errA := filepath.Abs(a)
+		y, errB := filepath.Abs(b)
+
+		if errA == nil && errB == nil && x == y {
+			return true
+		}
+
+		fa, errA := os.Stat(a)
+		fb, errB := os.Stat(b)
+
+		return errA == nil && errB == nil && os.SameFile(fa, fb)
+	}
+
+	outputs := []struct{ flag, path string }{{"-out", o.outPath}, {"-csv", o.csvPath}, {"-rest", o.restPath}}
+
+	for i, out := range outputs {
+		if same(out.path, o.problem) {
+			return fmt.Errorf("%s %s would write over the problem file", out.flag, out.path)
+		}
+
+		if out.flag != "-out" && same(out.path, o.startPath) {
+			return fmt.Errorf("%s %s would write over the plan to start from", out.flag, out.path)
+		}
+
+		for _, other := range outputs[:i] {
+			if same(out.path, other.path) {
+				return fmt.Errorf("%s and %s write the same file, %s", other.flag, out.flag, out.path)
+			}
+		}
+	}
+
+	return nil
 }
 
 // run is the command; canceling ctx stops the computation early.
@@ -222,13 +302,14 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 	}
 
 	s, err := planning.Search(limited, p, opts, so)
+	interrupted := ctx.Err() != nil
 
 	switch {
-	case ctx.Err() != nil && err != nil:
-		return errors.New("interrupted before any schedule was found")
+	case interrupted && err != nil:
+		return fmt.Errorf("%w before any schedule was found", errInterrupted)
 	case err != nil:
 		return err
-	case ctx.Err() != nil:
+	case interrupted:
 		fmt.Fprintln(stderr, "interrupted: here is the best schedule found so far")
 	}
 
@@ -267,7 +348,15 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 
 	if len(rejected) > 0 {
 		fmt.Fprintf(stderr, "warning: %d fixed plans no longer hold, listed at the top of the schedule\n", len(rejected))
+	}
 
+	// A schedule cut short is written all the same, and said to be one: a
+	// script that goes on to send it should not take it for the search's
+	// last word. It comes before the alerts, which are of that schedule.
+	switch {
+	case interrupted:
+		return errInterrupted
+	case len(rejected) > 0:
 		return errAlerts
 	}
 

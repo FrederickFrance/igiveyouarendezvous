@@ -64,6 +64,15 @@
                   "items": {
                     "$ref": "#/$defs/name"
                   }
+                },
+                "rank": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The rank of what the interview holds, a meeting or a recruiter, when it has one: two meetings of the same people at two ranks are told apart by it."
+                },
+                "place": {
+                  "type": "string",
+                  "description": "The place of the alternative the interview holds of a choice of which one has a place, \"\" for one without: two juries of the same people in two rooms are told apart by it."
                 }
               }
             }

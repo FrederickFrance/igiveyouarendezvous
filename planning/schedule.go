@@ -55,8 +55,9 @@ type Score struct {
 	// Bound is a value no schedule can beat on this criterion, when one is
 	// known: the most candidates the recruiters have the hours for, say. It
 	// says how much room is left above a Value that is not proven — "147
-	// served, at most 154 possible" is of use, "147, not proven" is not.
-	// Zero when nothing better than the obvious is known, and for
+	// served, at most 154 possible" is of use, "147, not proven" is not. It
+	// counts the interviews kept from the schedule to start from, as Value
+	// does. Zero when nothing better than the obvious is known, and for
 	// MinRecruiterLoad: what bounds a load only holds for the schedules that
 	// do as well on the objectives before it, and proves without being
 	// told.
@@ -169,8 +170,20 @@ func sortInterviews(interviews []Interview) {
 }
 
 // Check verifies, independently of the search, that the schedule satisfies
-// every rule of the problem and options.
+// every rule of the problem and options, and holds every candidate marked
+// Required: a schedule without them is no answer (see Candidate.Required),
+// and Search returns none.
 func Check(p *Problem, opts Options, s *Schedule) error {
+	if err := checkRules(p, opts, s); err != nil {
+		return err
+	}
+
+	return requiredHeld(p, s)
+}
+
+// checkRules is Check without the required candidates: what a schedule
+// the search starts from, or is still building, must keep.
+func checkRules(p *Problem, opts Options, s *Schedule) error {
 	o, err := p.withDefaults(opts)
 	if err != nil {
 		return err
@@ -1159,12 +1172,71 @@ func candidateBreaks(s *Schedule, c int) int {
 // schedule, MaxPriorities, MaxUrgency, MaxFairShare and
 // MaxRecruiterFairShare giving one score per level, and MinRecruiterLoad
 // one per recruiter. Proven is left false.
+//
+// The problem must hold together (see [Problem.Validate]) and the schedule
+// be well formed: every index it holds names a candidate, a request of
+// that candidate or a recruiter. A schedule that breaks the rules of the
+// problem is evaluated all the same, as one planned before the problem
+// changed is: [Check] is what tells whether it keeps them.
 func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 	o, err := p.withDefaults(opts)
 	if err != nil {
 		return nil, err
 	}
 
+	if err := p.check(o); err != nil {
+		return nil, err
+	}
+
+	if err := wellFormed(p, s); err != nil {
+		return nil, err
+	}
+
+	return scoresOf(p, o, s), nil
+}
+
+// wellFormed tells whether every index of schedule s names somebody of p:
+// the candidate of each interview, its requests, which are that
+// candidate's, and its recruiters; and the requests left unscheduled. An
+// interview without requests is read all the same: it holds nothing, and
+// still takes its recruiters' time and counts in the changes.
+func wellFormed(p *Problem, s *Schedule) error {
+	if s == nil {
+		return errors.New("no schedule")
+	}
+
+	for _, iv := range s.Interviews {
+		if iv.Candidate < 0 || iv.Candidate >= len(p.Candidates) {
+			return fmt.Errorf("interview with unknown candidate %d", iv.Candidate)
+		}
+
+		candidate := p.Candidates[iv.Candidate].Name
+
+		for _, r := range iv.Requests {
+			if r < 0 || r >= len(p.Requests) || p.Requests[r].Candidate != iv.Candidate {
+				return fmt.Errorf("interview of %s holds a request of somebody else", candidate)
+			}
+		}
+
+		for _, h := range iv.Recruiters {
+			if h < 0 || h >= len(p.Recruiters) {
+				return fmt.Errorf("interview of %s with unknown recruiter %d", candidate, h)
+			}
+		}
+	}
+
+	for _, r := range s.Unscheduled {
+		if r < 0 || r >= len(p.Requests) {
+			return fmt.Errorf("unknown unscheduled request %d", r)
+		}
+	}
+
+	return nil
+}
+
+// scoresOf is Evaluate, for a problem and options checked and completed and
+// a schedule well formed.
+func scoresOf(p *Problem, o Options, s *Schedule) []Score {
 	held := make([]bool, len(p.Requests))
 
 	for _, iv := range s.Interviews {
@@ -1209,7 +1281,37 @@ func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 		scores[i] = cr.score(evaluate(p, o, s, cr, held))
 	}
 
-	return scores, nil
+	return scores
+}
+
+// minuteSum adds durations up as a number of whole minutes, the way their
+// sum in nanoseconds would be: the ends of the interviews of a long period,
+// added up, run past the largest time.Duration after some three hundred of
+// them, and the minutes they make do not.
+type minuteSum struct {
+	whole int           // the whole minutes of the durations added
+	rest  time.Duration // and what is left of them, less than a minute each
+}
+
+// add adds duration d to the sum.
+func (m *minuteSum) add(d time.Duration) {
+	m.whole += int(d / time.Minute)
+	m.rest += d % time.Minute
+}
+
+// minutes returns the sum as a whole number of minutes, rounded toward
+// zero as time.Duration(sum) / time.Minute is.
+func (m *minuteSum) minutes() int {
+	q, r := m.whole+int(m.rest/time.Minute), m.rest%time.Minute
+
+	switch {
+	case q > 0 && r < 0:
+		q--
+	case q < 0 && r > 0:
+		q++
+	}
+
+	return q
 }
 
 // dayEndMinutes is the end of the last interview of each day, as a time of
@@ -1221,12 +1323,12 @@ func dayEndMinutes(s *Schedule) int {
 		last[d] = max(last[d], iv.End-time.Duration(d)*DayLength)
 	}
 
-	total := time.Duration(0)
+	var total minuteSum
 	for _, end := range last {
-		total += end
+		total.add(end)
 	}
 
-	return int(total / time.Minute)
+	return total.minutes()
 }
 
 // candidateDayEndMinutes is the end of the last interview of each candidate,
@@ -1241,12 +1343,12 @@ func candidateDayEndMinutes(s *Schedule) int {
 		last[k] = max(last[k], iv.End-time.Duration(d)*DayLength)
 	}
 
-	total := time.Duration(0)
+	var total minuteSum
 	for _, end := range last {
-		total += end
+		total.add(end)
 	}
 
-	return int(total / time.Minute)
+	return total.minutes()
 }
 
 // candidateStayMinutes is the time each candidate stays, day by day, from
@@ -1267,7 +1369,7 @@ func candidateStayMinutes(p *Problem, o Options, s *Schedule) int {
 	}
 
 	free := map[int][]Interval{}
-	total := time.Duration(0)
+	var total minuteSum
 
 	for k, d := range days {
 		parts, ok := free[k[0]]
@@ -1276,10 +1378,10 @@ func candidateStayMinutes(p *Problem, o Options, s *Schedule) int {
 			free[k[0]] = parts
 		}
 
-		total += d.last - arrival(parts, d.first)
+		total.add(d.last - arrival(parts, d.first))
 	}
 
-	return int(total / time.Minute)
+	return total.minutes()
 }
 
 // freeParts returns the times candidate c is free as the search sees them,
@@ -1375,17 +1477,17 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 	case MinRecruiterLoad:
 		return recruiterLoads(p, s.Interviews)[cr.level-1]
 	case MaxGuestTime:
-		total := time.Duration(0)
+		var total minuteSum
 
 		for _, iv := range s.Interviews {
 			for _, r := range iv.Requests {
 				if p.guest(r) {
-					total += iv.End - iv.Start
+					total.add(iv.End - iv.Start)
 				}
 			}
 		}
 
-		return int(total / time.Minute)
+		return total.minutes()
 	case MaxTeamMembers:
 		n := 0
 
@@ -1402,12 +1504,12 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax:
 		return waitScore(p, s, obj)
 	case MinEndTimes:
-		total := time.Duration(0)
+		var total minuteSum
 		for _, iv := range s.Interviews {
-			total += iv.End
+			total.add(iv.End)
 		}
 
-		return int(total / time.Minute)
+		return total.minutes()
 	case MinSpan:
 		return spanMinutes(s)
 	case MinDayEnds:
@@ -1487,19 +1589,19 @@ func waitScore(p *Problem, s *Schedule, obj Objective) int {
 			}
 		}
 
-		total := time.Duration(0)
+		var total minuteSum
 		for key, f := range first {
-			total += last[key] - f
+			total.add(last[key] - f)
 		}
 
-		return int(total / time.Minute)
+		return total.minutes()
 	case MinCandidateWait:
-		total := time.Duration(0)
+		var total minuteSum
 		for c := range p.Candidates {
-			total += candidateWait(s, c)
+			total.add(candidateWait(s, c))
 		}
 
-		return int(total / time.Minute)
+		return total.minutes()
 	case MinRecruiterBreaks:
 		total := 0
 		for h := range p.Recruiters {
@@ -1515,12 +1617,12 @@ func waitScore(p *Problem, s *Schedule, obj Objective) int {
 
 		return total
 	case MinRecruiterIdle:
-		total := time.Duration(0)
+		var total minuteSum
 		for h := range p.Recruiters {
-			total += recruiterIdle(s, h, 1)
+			total.add(recruiterIdle(s, h, 1))
 		}
 
-		return int(total / time.Minute)
+		return total.minutes()
 	case MinRecruiterIdleSpread:
 		// Only the recruiters with two interviews in a day are compared,
 		// and a recruiter is compared day by day like the span: whoever

@@ -5,6 +5,11 @@ importScripts("wasm_exec.js");
 
 const go = new Go();
 
+// exited settles when the Go program ends, which it only does when it
+// fails: a panic in a goroutine of the search ends it, where the recover of
+// the call does not reach. The call would then never answer.
+let exited;
+
 const ready = (async () => {
   let result;
   try {
@@ -17,7 +22,7 @@ const ready = (async () => {
     }
     result = await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject);
   }
-  go.run(result.instance); // returns once main waits for calls
+  exited = go.run(result.instance); // goes on once main waits for calls
   // The release comes from the program, so that the footer of the page can
   // never claim a version the planner is not.
   postMessage({ type: "ready", release: self.igiveyouarendezvousRelease });
@@ -27,13 +32,27 @@ onmessage = async (event) => {
   await ready;
 
   const { problem, args, inputs } = event.data;
-  const result = await self.igiveyouarendezvous(
-    problem,
-    args,
-    inputs,
-    (line) => postMessage({ type: "line", line }),
-    (text, plan, table) => postMessage({ type: "best", text, plan, table }),
-  );
+  const ended = { output: "", files: {}, error: "the planner stopped on an internal error", ended: true };
+  let result = ended;
+
+  // Ended already (a goroutine of an earlier call failed after it
+  // answered), the program cannot be called: that is said too.
+  if (!go.exited) {
+    try {
+      result = await Promise.race([
+        self.igiveyouarendezvous(
+          problem,
+          args,
+          inputs,
+          (line) => postMessage({ type: "line", line }),
+          (text, plan, table) => postMessage({ type: "best", text, plan, table }),
+        ),
+        exited.then(() => ended),
+      ]);
+    } catch (error) {
+      result = { ...ended, error: `${ended.error}: ${error}` };
+    }
+  }
 
   postMessage({ type: "done", result });
 };

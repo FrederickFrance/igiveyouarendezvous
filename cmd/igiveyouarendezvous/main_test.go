@@ -3,6 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -185,17 +189,25 @@ func TestRunCSV(t *testing.T) {
 	require.Equal(t, []string{"date;start;end;candidate;recruiters;fixed", "2026-11-09;09:00;10:00;A;R1;no", "2026-11-09;10:00;11:00;A;R2;no"}, lines)
 }
 
+// An interrupted search prints and writes its best schedule, and says it was
+// cut short by its error, the exit code 130: a script that sends the plan on
+// does not take it for the search's last word.
 func TestRunInterrupted(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel() // as if Ctrl+C was pressed at once: the first schedule is printed
 
+	plan := filepath.Join(t.TempDir(), "plan.yaml")
+
 	var out, errs bytes.Buffer
-	require.NoError(t, run(ctx, []string{"-timeout", "1m", "-patience", "0"},
-		strings.NewReader("recruiters: {R1: , R2: }\ncandidates:\n  A: {meet: [R1, R2]}\n  B: {meet: [R1]}\n"), &out, &errs))
-	require.Contains(t, errs.String(), "interrupted")
+	err := run(ctx, []string{"-timeout", "1m", "-patience", "0", "-out", plan},
+		strings.NewReader("recruiters: {R1: , R2: }\ncandidates:\n  A: {meet: [R1, R2]}\n  B: {meet: [R1]}\n"), &out, &errs)
+	require.ErrorIs(t, err, errInterrupted)
+	require.Equal(t, errInterrupted, err, "said above, with the schedule")
+	require.Contains(t, errs.String(), "interrupted: here is the best schedule found so far")
 	require.Contains(t, out.String(), "Day planned with the local search")
+	require.FileExists(t, plan)
 }
 
 func TestRunOutAndStart(t *testing.T) {
@@ -926,4 +938,60 @@ func TestRunAHiringTeam(t *testing.T) {
 	} {
 		require.Contains(t, out.String(), line)
 	}
+}
+
+// The exit codes, and what is left to say of the error once the schedule or
+// the report is printed.
+func TestTheExitCodes(t *testing.T) {
+	t.Parallel()
+
+	for _, c := range []struct {
+		err  error
+		code int
+		said string
+	}{
+		{nil, 0, ""},
+		{errAlerts, 2, ""},
+		{errDoubts, 2, ""},
+		{errInterrupted, 130, ""},
+		{fmt.Errorf("%w before any schedule was found", errInterrupted), 130, "interrupted before any schedule was found"},
+		{flag.ErrHelp, 1, ""},
+		{errors.New("no such file"), 1, "no such file"},
+	} {
+		code, said := exitCode(c.err)
+		require.Equal(t, c.code, code, "%v", c.err)
+		require.Equal(t, c.said, said, "%v", c.err)
+	}
+}
+
+// An output never goes over the problem file or the plan to start from,
+// under its name or another (a link), nor two outputs to one file; the plan
+// of -start is written again with -out, as a search goes on.
+func TestTheOutputsAreFilesOfTheirOwn(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	problem := file(t, dir, "problem.yaml", "recruiters: {R1: }\ncandidates:\n  A: {meet: [R1]}\n")
+	plan := filepath.Join(dir, "plan.yaml")
+
+	link := filepath.Join(dir, "link.yaml") // the problem by another name
+	if err := os.Symlink(problem, link); err != nil {
+		t.Skip("no links here")
+	}
+
+	for args, want := range map[string]string{
+		"-rest " + problem:                  "-rest " + problem + " would write over the problem file",
+		"-out " + problem:                   "-out " + problem + " would write over the problem file",
+		"-out " + plan + " -csv " + plan:    "-out and -csv write the same file, " + plan,
+		"-csv ./x.csv -rest " + "x.csv":     "-csv and -rest write the same file, x.csv",
+		"-start " + plan + " -rest " + plan: "-rest " + plan + " would write over the plan to start from",
+		"-rest " + link:                     "-rest " + link + " would write over the problem file",
+	} {
+		err := run(t.Context(), append(strings.Fields(args), problem), strings.NewReader(""), io.Discard, io.Discard)
+		require.EqualError(t, err, want, args)
+	}
+
+	require.NoError(t, run(t.Context(), []string{"-timeout", "1s", "-iterations", "20", "-out", plan, problem}, strings.NewReader(""), io.Discard, io.Discard))
+	require.NoError(t, run(t.Context(), []string{"-timeout", "1s", "-iterations", "20", "-start", plan, "-out", plan, problem},
+		strings.NewReader(""), io.Discard, io.Discard), "the plan to go on from, written again")
 }

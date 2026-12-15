@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"testing"
 
@@ -41,4 +43,23 @@ func TestVersionFlagPrintsTheRelease(t *testing.T) {
 	var out bytes.Buffer
 	require.NoError(t, run(t.Context(), []string{"-version"}, nil, &out, &out))
 	require.Equal(t, release()+"\n", out.String())
+}
+
+// The release workflow builds nothing from a tag that is not the version of
+// the program, or whose version has no section in the changelog: the
+// release would say another version, or notes made up from the commits.
+func TestTheReleaseChecksItsTag(t *testing.T) {
+	t.Parallel()
+
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+
+	script := filepath.Join("..", "..", "scripts", "checkrelease.sh")
+
+	require.NoError(t, exec.Command("sh", script, "v"+version).Run(), "the version of the program")
+
+	out, err := exec.Command("sh", script, "v0.0.1").CombinedOutput()
+	require.Error(t, err)
+	require.Contains(t, string(out), "the tag v0.0.1 is not the version of the program, "+version)
 }

@@ -30,11 +30,9 @@ func TestTheChangesFollowThePlans(t *testing.T) {
 		in, err := newInstance(p, o)
 		require.NoError(t, err, "seed %d", seed)
 
-		greedy, err := newSearcher(in, seed)
-		require.NoError(t, err, "seed %d", seed)
+		greedy := newSearcher(in, seed)
 
-		prep, err := prepare(in, nil)
-		require.NoError(t, err, "seed %d", seed)
+		prep := prepare(in, nil)
 
 		greedy.apply(prep)
 		greedy.greedy()
@@ -80,11 +78,9 @@ func TestTheChangesFollowThePlans(t *testing.T) {
 			}
 		}
 
-		prep, err = prepare(in, start)
-		require.NoError(t, err, "seed %d", seed)
+		prep = prepare(in, start)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err, "seed %d", seed)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 		s.greedy()
 
@@ -139,11 +135,9 @@ func changesSearcher(t *testing.T, p *Problem, o Options, start *Schedule) *sear
 	in, err := newInstance(p, o)
 	require.NoError(t, err)
 
-	prep, err := prepare(in, start)
-	require.NoError(t, err)
+	prep := prepare(in, start)
 
-	s, err := newSearcher(in, 1)
-	require.NoError(t, err)
+	s := newSearcher(in, 1)
 	s.apply(prep)
 
 	return s
@@ -368,11 +362,9 @@ func TestAPlacementGoesWhereAnAgendaChangesAnyway(t *testing.T) {
 	require.NoError(t, err)
 
 	for seed := range uint64(20) {
-		prep, err := prepare(in, nil)
-		require.NoError(t, err)
+		prep := prepare(in, nil)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 
 		for _, c := range []int{0, 1} {
@@ -416,11 +408,9 @@ func TestJoiningASittingChangesTheAgendaToo(t *testing.T) {
 	require.NoError(t, err)
 
 	for seed := range uint64(20) {
-		prep, err := prepare(in, nil)
-		require.NoError(t, err)
+		prep := prepare(in, nil)
 
-		s, err := newSearcher(in, seed)
-		require.NoError(t, err)
+		s := newSearcher(in, seed)
 		s.apply(prep)
 		s.set(0, s.bestPlacement(0))
 

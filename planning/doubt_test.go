@@ -187,3 +187,27 @@ func TestDoubtsReportTheGapsTheGridDoesNotHold(t *testing.T) {
 		})
 	}
 }
+
+// Ana is free from nine to noon for an interview of three hours, and the
+// break at half past ten cuts the morning in two: never three hours in a
+// row, which -check says, where the morning read as one stretch.
+func TestDoubtsTakeTheBreaksOutOfTheRoom(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Sam"}},
+		Candidates: []planning.Candidate{{Name: "Ana", Duration: 3 * time.Hour}},
+		Requests:   []planning.Request{{Candidate: 0, Recruiter: 0}},
+	}
+	o := planning.Options{
+		Day:    []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}},
+		Breaks: []planning.Interval{{Start: clock(10, 30), End: clock(11, 0)}},
+	}
+	require.NoError(t, p.Validate(o))
+
+	doubts := p.Doubts(o)
+	require.Len(t, doubts, 1)
+	require.Equal(t, "Ana", doubts[0].About)
+	require.Contains(t, doubts[0].Text, "never free for 3h in a row, the length of their longest interview, but for 1h30 at most")
+	require.Contains(t, doubts[0].Text, "they cannot be served at all")
+}
