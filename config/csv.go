@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -38,6 +39,18 @@ func ParseSeparator(s string) (rune, error) {
 // starts with a byte order mark, so that Excel reads the accents, and
 // separates the columns with sep.
 func WriteCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from string, sep rune) error {
+	return writeCSV(w, p, s, from, sep, false)
+}
+
+// WriteCSVWithScores is WriteCSV with a last column, "score": the scores the
+// candidate gives what the interview holds (see planning.Request.Score),
+// joined by " + ", empty for none. The scores are the candidates' own: a
+// file shared shows them to whoever reads it.
+func WriteCSVWithScores(w io.Writer, p *planning.Problem, s *planning.Schedule, from string, sep rune) error {
+	return writeCSV(w, p, s, from, sep, true)
+}
+
+func writeCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from string, sep rune, scores bool) error {
 	if _, err := io.WriteString(w, "\ufeff"); err != nil {
 		return err
 	}
@@ -49,6 +62,10 @@ func WriteCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from strin
 	header := CSVHeader
 	if places {
 		header = slices.Insert(slices.Clone(CSVHeader), 4, "place")
+	}
+
+	if scores {
+		header = append(slices.Clone(header), "score")
 	}
 
 	if err := cw.Write(header); err != nil {
@@ -84,6 +101,10 @@ func WriteCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from strin
 			row = slices.Insert(row, 4, cell(p.PlaceOf(iv)))
 		}
 
+		if scores {
+			row = append(row, JoinScores(p.ScoresOf(iv)))
+		}
+
 		if err := cw.Write(row); err != nil {
 			return err
 		}
@@ -103,4 +124,14 @@ func cell(s string) string {
 	}
 
 	return s
+}
+
+// JoinScores writes scores joined by " + ": "2", "1 + 3", "" for none.
+func JoinScores(scores []int) string {
+	parts := make([]string, len(scores))
+	for i, sc := range scores {
+		parts[i] = strconv.Itoa(sc)
+	}
+
+	return strings.Join(parts, " + ")
 }

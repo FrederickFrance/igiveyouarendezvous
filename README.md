@@ -213,6 +213,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-out plan.yaml` | also write the schedule to a plan file, to resume from it with `-start` |
 | `-csv schedule.csv` | also write the schedule as a table, one row per interview (date, start, end, candidate, recruiters, fixed), for Excel or a mail merge of the invitations |
 | `-csv-separator ";"` | the separator of the table: `,` (default), `;` (what Excel expects in French) or `tab` |
+| `-show-scores screen` | show the scores the candidates give what they get (`choose`): `screen`, `csv` (a column of the table of `-csv`) or `both`; none by default, they are the candidates' own |
 | `-start plan.yaml` | start from this schedule instead of from scratch (see below) |
 | `-fix-all` | with `-start`: every candidate of the file is fixed |
 | `-timeout 1m` | maximum computing time |
@@ -308,8 +309,11 @@ candidates:
 | `recruiters.<name>.min-gap` | `recruiter-min-gap` | the shortest time between two interviews of this recruiter, from the end of one to the start of the next, nights included: to write notes (`30m`), to rest (`12h`); the journeys come on top (see `travel`); `0`: none |
 | `recruiters.<name>.continuous` | `false` | for a guest: once away from the visits of a day, they stay away that day (see the guests, below) |
 | `recruiters.<name>.capacity` | `1` | how many candidates they receive at once, in one sitting, such as a group exercise (see [Recruiting](#recruiting)) |
+| `recruiters.<name>.max-meetings` | none | the most meetings held with them over the period, one per candidate who asks for them, not counting those where a panel brings them along: the interviews a company wants at a job fair |
+| `recruiters.<name>.min-meetings` | none | the fewest meetings held with them that `recruiter-shortfall` asks for, counted the same way |
 | `recruiter-min-gap` | `0` | the `min-gap` of every recruiter without one of their own, such as `10m` of break for everybody |
 | `candidates.<name>.meet` | mandatory without `meetings` | the recruiters to meet, one interview each, in any order, or with their ranks and the lengths of the meetings (see below) |
+| `candidates.<name>.choose` | none | interviews to choose among recruiters, whichever suit the schedule, with the scores the candidate gives them: `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (see [Recruiting](#recruiting)) |
 | `candidates.<name>.meetings` | none | meetings with several recruiters at once, each held as given; a recruiter may come back in several (see below) |
 | `candidates.<name>.availability` | `day` | time spans of the candidate, every day or by date |
 | `candidates.<name>.priority` | `1` | the higher, the more important (objective `priorities`) |
@@ -717,6 +721,36 @@ be any of them, or nobody. A choice is never met twice in one interview,
 even jointly, and its alternatives are not members of a panel, which is met
 whole. See [example/assessors.yaml](example/assessors.yaml).
 
+**Interviews to choose, with preferences** — a job fair or a conference
+where each student meets three companies of fifteen, after what they said
+of each — is `choose`:
+
+```yaml
+candidates:
+  Ada:
+    choose: {count: 3, among: {Acme: 1, Bolt: 3, Coil: 2, Dyna: 5}}
+```
+
+Ada has three interviews, each with a different company of the four,
+whichever suit the schedule. The numbers are her scores, from 1, "very
+interested", to 99 (5 is "not at all" on a scale of five); without them,
+`among` is a plain list. `regret` counts each regret a candidate may have
+apart, 256 of them at most: a scale of five or ten is plenty. `preferences` lowers the scores summed over the
+candidates, a choice not held counting its worst score, and `regret` what
+each candidate gets above the best they could have, the worst served first:
+`[complete-candidates, regret, preferences]` asks, as the interview
+assignment problem of CSPLib does, for the fewest candidates far from their
+best, then for the best scores in all. A candidate may have several groups,
+in a list, and `meet` besides, without the recruiters of `choose`. The
+scores stay with the problem: a plan does not show them, only the values of
+the objectives, nor does the output, unless `-show-scores` asks. See [example/jobfair.yaml](example/jobfair.yaml).
+
+A company that wants some interviews, and no more, has `max-meetings`, the
+most meetings held with them, and `min-meetings`, the fewest that the
+objective `recruiter-shortfall` asks for: first among the objectives, it
+makes the minimums rules wherever they can be kept, as in
+`[recruiter-shortfall, complete-candidates, regret, preferences]`.
+
 **Several candidates at once**, for a group exercise or a presentation, is a
 `capacity` on the recruiter: `Farah: {capacity: 4}` receives up to four
 candidates in one sitting. Those of a sitting come and leave together, at
@@ -914,6 +948,9 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `recruiter-idle-spread` | minimise the difference between the recruiter with the most free time inside their day and the one with the least, among those with at least two interviews that day |
 | `recruiter-idle-max` | minimise the longest free time inside a recruiter's day: the day where somebody waits the most |
 | `recruiter-load` | share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on (see below) |
+| `regret` | share the preferences out fairly: lower the regret of the worst-served candidate, what they get above the best they could have, then of the next, and so on (see [Recruiting](#recruiting)) |
+| `preferences` | minimise the scores the candidates give what they get (`choose`), summed: 1 is the best, and a choice not held counts its worst score |
+| `recruiter-shortfall` | minimise the meetings missing to bring each recruiter to their `min-meetings`; first, it makes the minimums rules wherever they can be kept |
 | `panel-spread` | minimise the difference between the jury that holds the most interviews and the one that holds the least, among the juries by name (`panels`): days of the same length; a jury nobody meets holds none |
 | `candidate-wait` | minimise the time candidates wait between two interviews of a day (useful when `max-gap` is not `0`) |
 | `candidate-breaks` | minimise the times a candidate is left waiting between two interviews of a day, counting each wait once however long it lasts |
@@ -1550,11 +1587,15 @@ fair (Bartholdi & McCroan, 1990); to know when no schedule can serve more
 candidates, a knapsack of each recruiter's hours (Kellerer et al., 2004);
 and, to know when none shares the work out better, an optimal
 semi-matching of the work that several recruiters can do (Harvey et al.,
-2006). Four objectives come from it too: the lexicographic minimax of
+2006). Five objectives come from it too: the lexicographic minimax of
 equitable allocation, on the meetings of the candidates and of the
-recruiters and on the recruiters' time in interviews (`fair-share`,
-`recruiter-fair-share` and `recruiter-load`; Luss, 1999), and the minimal
-perturbation problem of timetabling (`changes`; Müller et al., 2005). The
+recruiters, on the recruiters' time in interviews and on the regrets of the
+candidates (`fair-share`, `recruiter-fair-share`, `recruiter-load` and
+`regret`; Luss, 1999), and the minimal perturbation problem of timetabling
+(`changes`; Müller et al., 2005). The scores the candidates give the
+recruiters they choose among, and the regret, are those of the interview
+assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
+the least regret of each found by the Hungarian method (Kuhn, 1955). The
 organisations, any one of whose delegates may hold each of their meetings,
 are the complex preferences of trade events (Ernst et al., 2008).
 
@@ -1591,6 +1632,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
   10*(1), 196–210. https://doi.org/10.1137/0110015
 - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). *Knapsack problems*.
   Springer. https://doi.org/10.1007/978-3-540-24777-7
+- Kuhn, H. W. (1955). The Hungarian method for the assignment problem.
+  *Naval Research Logistics Quarterly, 2*(1–2), 83–97.
+  https://doi.org/10.1002/nav.3800020109
 - Lim, A., & Zhang, X. (2007). A two-stage heuristic with ejection pools
   and generalized ejection chains for the vehicle routing problem with time
   windows. *INFORMS Journal on Computing, 19*(3), 443–457.
@@ -1618,6 +1662,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
   *Principles and practice of constraint programming — CP98* (Lecture Notes in
   Computer Science, Vol. 1520, pp. 417–431). Springer.
   https://doi.org/10.1007/3-540-49481-2_30
+- Simonis, H. (n.d.). CSPLib problem 062: Interview assignment problem. In
+  C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.), *CSPLib:
+  A problem library for constraints*. http://www.csplib.org/Problems/prob062
 
 ## License
 

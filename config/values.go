@@ -859,3 +859,149 @@ func readBool(value *yaml.Node) (bool, error) {
 		return false, fmt.Errorf("line %d: true or false is expected, not %q", value.Line, value.Value)
 	}
 }
+
+// Choose is a group of interviews to choose among recruiters (see
+// planning.Request.Choice): Count of them, each with a recruiter of Among,
+// none twice, whichever suit the schedule best, and the scores the
+// candidate gives them, if any (see planning.Request.Score):
+//
+//	choose: {count: 3, among: [Acme, Bolt, Coil, Dyna]}
+//	choose: {count: 3, among: {Acme: 1, Bolt: 3, Coil: 2, Dyna: 5}}
+//
+// A candidate may have several, in a list.
+type Choose struct {
+	Count int
+	Among []Alternative
+	Line  int
+}
+
+// Alternative is one recruiter of a Choose, and the score the candidate
+// gives them, 0 for none.
+type Alternative struct {
+	Recruiter string
+	Score     int
+}
+
+// Chooses lists the groups of a candidate: one mapping, or a list of them.
+type Chooses []Choose
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (cs *Chooses) UnmarshalYAML(n *yaml.Node) error { return own(cs.unmarshal(n)) }
+
+func (cs *Chooses) unmarshal(n *yaml.Node) error {
+	items := []*yaml.Node{n}
+	if n.Kind == yaml.SequenceNode {
+		items = n.Content
+	}
+
+	out := Chooses{}
+
+	for _, item := range items {
+		ch, err := readChoose(item)
+		if err != nil {
+			return err
+		}
+
+		out = append(out, ch)
+	}
+
+	*cs = out
+
+	return nil
+}
+
+// readChoose reads one group of choose: {count: 3, among: ...}.
+func readChoose(n *yaml.Node) (Choose, error) {
+	ch := Choose{Count: 1, Line: n.Line}
+	if n.Kind != yaml.MappingNode {
+		return ch, fmt.Errorf("line %d: choose is expected as {count: 3, among: [recruiter 1, recruiter 2, ...]}", n.Line)
+	}
+
+	var among *yaml.Node
+
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k, v := n.Content[i], n.Content[i+1]
+
+		switch k.Value {
+		case "count":
+			count, err := strconv.Atoi(strings.TrimSpace(v.Value))
+			if v.Kind != yaml.ScalarNode || err != nil || count < 1 {
+				return ch, fmt.Errorf("line %d: choose: count is how many to choose, 1 or more", v.Line)
+			}
+
+			ch.Count = count
+		case "among":
+			among = v
+		default:
+			return ch, fmt.Errorf("line %d: choose: unknown key %q (known: among, count)", k.Line, k.Value)
+		}
+	}
+
+	if among == nil {
+		return ch, fmt.Errorf("line %d: choose: among is missing, the recruiters to choose from", n.Line)
+	}
+
+	alts, err := readAmong(among)
+	if err != nil {
+		return ch, err
+	}
+
+	ch.Among = alts
+
+	return ch, nil
+}
+
+// readAmong reads the recruiters of a choose: a list of names, or a
+// mapping of the names to their scores.
+func readAmong(n *yaml.Node) ([]Alternative, error) {
+	var out []Alternative
+
+	switch n.Kind {
+	case yaml.SequenceNode:
+		for _, item := range n.Content {
+			if item.Kind != yaml.ScalarNode || NormalizeName(item.Value) == "" {
+				return nil, fmt.Errorf("line %d: choose: among lists recruiters by name", item.Line)
+			}
+
+			out = append(out, Alternative{Recruiter: item.Value})
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			if k.Kind != yaml.ScalarNode || NormalizeName(k.Value) == "" {
+				return nil, fmt.Errorf("line %d: choose: among gives recruiters by name", k.Line)
+			}
+
+			score, err := strconv.Atoi(strings.TrimSpace(v.Value))
+			if v.Kind != yaml.ScalarNode || err != nil || score < 1 || score > planning.MaxScore {
+				return nil, fmt.Errorf("line %d: choose: %s: a score is a whole number, from 1, the best, to %d", v.Line, k.Value, planning.MaxScore)
+			}
+
+			out = append(out, Alternative{Recruiter: k.Value, Score: score})
+		}
+	default:
+		return nil, fmt.Errorf("line %d: choose: among is a list of recruiters, or a mapping of them to their scores", n.Line)
+	}
+
+	if len(out) == 0 {
+		return nil, fmt.Errorf("line %d: choose: among names nobody", n.Line)
+	}
+
+	return out, nil
+}
+
+// meets returns the groups as entries of meet, for what one of a choice
+// counts the same as one of choose: Count choices of each group.
+func (cs Chooses) meets() Meets {
+	var out Meets
+
+	for g, ch := range cs {
+		for k := range ch.Count {
+			for _, a := range ch.Among {
+				out = append(out, Meet{Recruiter: a.Recruiter, Choice: fmt.Sprintf("\x00choose %d.%d", g+1, k+1)}) // a key no name of the file makes
+			}
+		}
+	}
+
+	return out
+}

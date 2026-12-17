@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../schema/problem.schema.json
+#
+# A job fair: each student meets three companies of six, the ones they
+# scored best if the companies have room. Each company wants a few
+# interviews, and no more: min-meetings and max-meetings. The objectives put
+# the companies' minimums first, then every student served, then the fewest
+# students far from their best (regret), then the best scores in all. The
+# scores stay with the problem: run with -show-scores screen to see them.
+
+from: 2026-11-26
+day: 14:00-18:00
+duration: 20m
+max-gap: unlimited
+
+objectives: [recruiter-shortfall, complete-candidates, regret, preferences]
+
+recruiters:
+  Acme: {min-meetings: 3, max-meetings: 4}
+  Bolt: {min-meetings: 3, max-meetings: 4}
+  Coil: {min-meetings: 2, max-meetings: 5}
+  Dyna: {min-meetings: 3, max-meetings: 6}
+  Echo: {min-meetings: 2, max-meetings: 5}
+  Flux: {min-meetings: 3, max-meetings: 6}
+
+candidates:
+  # Three interviews among the six, each scored from 1, "very interested",
+  # to 5, "not at all".
+  Alice:
+    choose: {count: 3, among: {Acme: 1, Bolt: 2, Coil: 5, Dyna: 3, Echo: 5, Flux: 1}}
+  Bruno:
+    choose: {count: 3, among: {Acme: 1, Bolt: 1, Coil: 3, Dyna: 2, Echo: 3, Flux: 1}}
+  Chloé:
+    choose: {count: 3, among: {Acme: 1, Bolt: 1, Coil: 3, Dyna: 2, Echo: 5, Flux: 2}}
+  David:
+    choose: {count: 3, among: {Acme: 1, Bolt: 1, Coil: 2, Dyna: 3, Echo: 3, Flux: 4}}
+  Emma:
+    choose: {count: 3, among: {Acme: 1, Bolt: 1, Coil: 3, Dyna: 2, Echo: 1, Flux: 4}}
+  Farid:
+    choose: {count: 3, among: {Acme: 1, Bolt: 2, Coil: 2, Dyna: 2, Echo: 1, Flux: 5}}
+  Gaëlle:
+    choose: {count: 3, among: {Acme: 1, Bolt: 1, Coil: 3, Dyna: 2, Echo: 2, Flux: 1}}
+  Hugo:
+    choose: {count: 3, among: {Acme: 1, Bolt: 1, Coil: 1, Dyna: 5, Echo: 4, Flux: 3}}
+  Inès:
+    choose: {count: 3, among: {Acme: 1, Bolt: 1, Coil: 1, Dyna: 4, Echo: 4, Flux: 2}}
+  Jules:
+    choose: {count: 3, among: {Acme: 1, Bolt: 1, Coil: 3, Dyna: 3, Echo: 2, Flux: 5}}

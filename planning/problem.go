@@ -114,6 +114,17 @@ type Recruiter struct {
 	// (SearchOptions.Start), it keeps its free seats: the candidates
 	// planned later may join it.
 	Capacity int
+	// MaxMeetings, when positive, is the most meetings held with this
+	// recruiter over the period: the requests naming them (Request.Recruiter)
+	// that the schedule holds, one per candidate met, whatever the sittings,
+	// and not those where another brings them along (Request.With) — the
+	// interviews a company wants to hold at a job fair. Zero: no limit.
+	MaxMeetings int
+	// MinMeetings is the fewest meetings held with this recruiter that
+	// MinShortfall asks for, counted as MaxMeetings counts them: a company
+	// that comes for no fewer than five interviews. It is no rule of the
+	// schedule: put MinShortfall first to have it whenever it can be had.
+	MinMeetings int
 }
 
 // Candidate is a person who must meet some recruiters (see Request).
@@ -236,6 +247,15 @@ type Request struct {
 	// Meeting, and jointly as JointGroups allow, never with two of its
 	// alternatives; not among the members of a panel.
 	Choice int
+	// Score is what the candidate thinks of this alternative of a Choice,
+	// from 1, the best, to MaxScore: a preference given on a form, 1 for
+	// "very interested" and 5 for "not at all". Zero: no score. The
+	// alternatives of a choice all have one, or none of them does. Nothing
+	// but MinPreferences and MinRegret look at the scores, and they stay
+	// with the problem: a schedule does not show them. MinRegret stands for
+	// one criterion per regret a candidate may have, 256 at most: scores
+	// far apart over many choices need fewer levels, a smaller scale.
+	Score int
 	// With lists other recruiters (indexes in Recruiters) who come along
 	// with Recruiter whenever this request is held: the other members of a
 	// jury met as one, so that one alternative of a choice may be a whole
@@ -546,7 +566,19 @@ func (p *Problem) withDefaults(opts Options) (Options, error) {
 		opts.Objectives = append(DefaultObjectives(), MaxTeamMembers)
 	}
 
-	return opts.withDefaults()
+	o, err := opts.withDefaults()
+	if err != nil {
+		return o, err
+	}
+
+	if slices.Contains(o.Objectives, MinRegret) {
+		if most := p.preferences().most; most > maxRegretLevels {
+			return o, fmt.Errorf("planning: a candidate may have a regret of %d, which makes %s stand for as many levels, "+
+				"%d at most: give lower scores", most, MinRegret, maxRegretLevels)
+		}
+	}
+
+	return o, nil
 }
 
 // withDefaults returns the options with the defaults applied, or an error
@@ -667,6 +699,11 @@ func (p *Problem) checkRecruiters(o Options) error {
 
 		if r.Capacity < 0 {
 			return fmt.Errorf("planning: recruiter %s: negative capacity", r.Name)
+		}
+
+		if r.MinMeetings < 0 || r.MaxMeetings < 0 || r.MaxMeetings > 0 && r.MinMeetings > r.MaxMeetings {
+			return fmt.Errorf("planning: recruiter %s: from %d to %d meetings: neither negative, and the fewest no more than the most",
+				r.Name, r.MinMeetings, r.MaxMeetings)
 		}
 
 		if _, err := normalize(r.Availability, o.days()); err != nil {
@@ -936,6 +973,14 @@ func (p *Problem) checkAlternative(i int, k choiceKey, alternative map[choiceKey
 	if q := p.Requests[first]; q.Rank != r.Rank || q.Optional != r.Optional {
 		return fmt.Errorf("planning: %s: the alternatives %s and %s of one choice differ in rank or in being optional",
 			name, p.Recruiters[q.Recruiter].Name, p.Recruiters[r.Recruiter].Name)
+	} else if (q.Score == 0) != (r.Score == 0) {
+		scored, unscored := q.Recruiter, r.Recruiter
+		if q.Score == 0 {
+			scored, unscored = unscored, scored
+		}
+
+		return fmt.Errorf("planning: %s: %s has a score in a choice where %s has none: all of them, or none",
+			name, p.Recruiters[scored].Name, p.Recruiters[unscored].Name)
 	}
 
 	return nil
@@ -947,6 +992,8 @@ func (p *Problem) checkRequests(o Options) error {
 	type key struct{ candidate, meeting, recruiter int }
 
 	seen := map[key]bool{}
+	byChoice := map[key]bool{}         // seen as an alternative of a choice outside meetings only
+	inChoice := map[choiceKey]bool{}   // the recruiter of a choice, in place of its meeting
 	rank := map[key]int{}              // of each meeting, without its recruiter
 	called := map[key]string{}         // the name of each meeting, without its recruiter
 	alternative := map[choiceKey]int{} // the first request of each choice
@@ -972,9 +1019,17 @@ func (p *Problem) checkRequests(o Options) error {
 
 		// A request that brings a whole jury (With) may share a member with
 		// another one: the member is there once (see Request.With).
+		// Several choices outside meetings may share recruiters, met once
+		// at most (see Request.Choice); one choice never names one twice.
 		k := key{r.Candidate, r.Meeting, r.Recruiter}
+		alt := choiceKey{r.Candidate, r.Recruiter, r.Choice}
+		among := r.Meeting == 0 && r.Choice > 0 && len(r.With) == 0
+
 		switch {
 		case len(r.With) > 0:
+		case among && inChoice[alt]:
+			return fmt.Errorf("planning: %s names %s twice in one choice", name, p.Recruiters[r.Recruiter].Name)
+		case among && seen[k] && byChoice[k]:
 		case seen[k] && r.Meeting == 0:
 			return fmt.Errorf("planning: %s must meet %s twice outside meetings", name, p.Recruiters[r.Recruiter].Name)
 		case seen[k]:
@@ -982,7 +1037,12 @@ func (p *Problem) checkRequests(o Options) error {
 		}
 
 		if len(r.With) == 0 {
+			byChoice[k] = among && (byChoice[k] || !seen[k])
 			seen[k] = true
+		}
+
+		if among {
+			inChoice[alt] = true
 		}
 
 		if r.Meeting > 0 {
@@ -1001,7 +1061,90 @@ func (p *Problem) checkRequests(o Options) error {
 		}
 	}
 
+	if err := p.checkSharedChoices(); err != nil {
+		return err
+	}
+
 	return p.checkRequired()
+}
+
+// maxSharedRecruiters is the most recruiters the choices of one candidate
+// may share (see Problem.sharedChoices): the search keeps them in a word.
+const maxSharedRecruiters = 64
+
+// sharedChoices returns, for each candidate, the recruiters that several of
+// their choices outside meetings share, sorted, and the choices that share
+// one (see Request.Choice): three interviews among fifteen companies are
+// three choices among the same fifteen, each company met once at most.
+func (p *Problem) sharedChoices() (shared [][]int, linked map[choiceKey]bool) {
+	shared = make([][]int, len(p.Candidates))
+	linked = map[choiceKey]bool{}
+	choices := map[[2]int][]int{} // [candidate, recruiter]: the choices that name them
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		if r.Meeting != 0 || r.Choice <= 0 || len(r.With) > 0 {
+			continue
+		}
+
+		k := [2]int{r.Candidate, r.Recruiter}
+		if !slices.Contains(choices[k], r.Choice) {
+			choices[k] = append(choices[k], r.Choice)
+		}
+	}
+
+	for k, cs := range choices {
+		if len(cs) < 2 {
+			continue
+		}
+
+		shared[k[0]] = append(shared[k[0]], k[1])
+
+		for _, ch := range cs {
+			linked[choiceKey{k[0], 0, ch}] = true
+		}
+	}
+
+	for c := range shared {
+		slices.Sort(shared[c])
+	}
+
+	return shared, linked
+}
+
+// checkSharedChoices keeps the choices that share recruiters to what the
+// search makes of them: interviews of their own or joint ones, with
+// recruiters needed, each alone, where the candidate is.
+func (p *Problem) checkSharedChoices() error {
+	shared, linked := p.sharedChoices()
+
+	for c, hs := range shared {
+		if len(hs) > maxSharedRecruiters {
+			return fmt.Errorf("planning: %s: the choices share %d recruiters, more than %d",
+				p.Candidates[c].Name, len(hs), maxSharedRecruiters)
+		}
+	}
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		if !linked[choiceKey{r.Candidate, r.Meeting, r.Choice}] || r.Meeting != 0 {
+			continue
+		}
+
+		name := p.Candidates[r.Candidate].Name
+
+		switch {
+		case p.Candidates[r.Candidate].Together:
+			return fmt.Errorf("planning: %s meets everybody together: no two choices of the same recruiters", name)
+		case r.Optional:
+			return fmt.Errorf("planning: %s: a choice that shares recruiters with another is not optional", name)
+		case len(r.With) > 0 || r.Place != "" || r.Shared > 0:
+			return fmt.Errorf("planning: %s: a choice that shares recruiters with another brings nobody along, "+
+				"has no place and is the candidate's own", name)
+		}
+	}
+
+	return nil
 }
 
 // checkRequest validates the fields of request r, whose candidate and
@@ -1030,6 +1173,14 @@ func (p *Problem) checkRequest(r Request, o Options) error {
 		return fmt.Errorf("planning: %s meets everybody together: no other meetings", name)
 	case r.Choice < 0:
 		return fmt.Errorf("planning: %s: negative choice", name)
+	case r.Score < 0 || r.Score > MaxScore:
+		return fmt.Errorf("planning: %s gives %s the score %d: from 1, the best, to %d", name, p.Recruiters[r.Recruiter].Name, r.Score, MaxScore)
+	case r.Score > 0 && r.Choice == 0:
+		return fmt.Errorf("planning: %s gives %s a score outside a choice: scores tell the alternatives of a choice apart",
+			name, p.Recruiters[r.Recruiter].Name)
+	case r.Score > 0 && (r.Optional || r.Shared > 0):
+		return fmt.Errorf("planning: %s gives %s a score in a choice that is optional or of an organisation: "+
+			"a choice with scores is the candidate's own, and needed", name, p.Recruiters[r.Recruiter].Name)
 	case !p.withValid(r):
 		return fmt.Errorf("planning: %s meets %s with an unknown recruiter, or one named twice", name, p.Recruiters[r.Recruiter].Name)
 	case r.Place != "" && r.Choice == 0:

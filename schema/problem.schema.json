@@ -281,7 +281,10 @@
           "day-end",
           "span",
           "changes",
-          "changed-agendas"
+          "changed-agendas",
+          "regret",
+          "preferences",
+          "recruiter-shortfall"
         ]
       }
     },
@@ -317,6 +320,16 @@
             "description": "How many candidates the recruiter receives at once, in one sitting, such as a group exercise or a presentation: they come and leave together and are of the same track (see track, on a candidate). It holds for every interview of the recruiter, who then sits alone: no joint interview, no panel, no guest. One at a time by default.",
             "type": "integer",
             "minimum": 1
+          },
+          "min-meetings": {
+            "description": "The fewest meetings held with the recruiter that the objective recruiter-shortfall asks for, one per candidate met: a company that comes for no fewer than five interviews at a job fair. None by default.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "max-meetings": {
+            "description": "The most meetings held with the recruiter over the period, one per candidate met, whatever the sittings: the interviews a company wants at a job fair. No limit by default.",
+            "type": "integer",
+            "minimum": 0
           }
         }
       }
@@ -328,7 +341,7 @@
         "$ref": "#/$defs/name"
       },
       "additionalProperties": {
-        "description": "A candidate meets recruiters (meet, meetings). A delegate of an organisation who holds nothing of their own is written bare (Alice:), or with meet: [] next to other keys.",
+        "description": "A candidate meets recruiters (meet, meetings, choose). A delegate of an organisation who holds nothing of their own is written bare (Alice:), or with meet: [] next to other keys.",
         "type": ["object", "null"],
         "anyOf": [
           {
@@ -339,6 +352,11 @@
           {
             "required": [
               "meetings"
+            ]
+          },
+          {
+            "required": [
+              "choose"
             ]
           }
         ],
@@ -483,6 +501,13 @@
                 }
               }
             }
+          },
+          "choose": {
+            "description": "Interviews to choose among recruiters, whichever suit the schedule best, with the scores the candidate gives them if any: {count: 3, among: {Acme: 1, Bolt: 3, Coil: 2, Dyna: 5}}. A list of such groups for several; a recruiter of meet is not one to choose.",
+            "oneOf": [
+              { "$ref": "#/$defs/choose" },
+              { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/choose" } }
+            ]
           },
           "priority": {
             "type": "integer",
@@ -629,6 +654,42 @@
       "type": "string",
       "minLength": 1,
       "pattern": "\\S"
+    },
+    "choose": {
+      "type": "object",
+      "required": [
+        "among"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "description": "How many interviews to choose, 1 by default: each with a recruiter of among, none twice.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "among": {
+          "description": "The recruiters to choose from: a list, or a mapping of them to the scores the candidate gives them, from 1, the best, to 99, which the objectives preferences and regret look at: {Acme: 1, Bolt: 3}.",
+          "oneOf": [
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/name"
+              }
+            },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              }
+            }
+          ]
+        }
+      }
     },
     "choice": {
       "description": "One recruiter among several: the candidate meets one of them, whoever suits the schedule.",

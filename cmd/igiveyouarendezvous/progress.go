@@ -61,6 +61,22 @@ func progressJSON(pr planning.Progress) (string, error) {
 			continue
 		}
 
+		// The regrets are one curve too: the highest.
+		if isRegret(sc.Objective) {
+			j := fairRun(pr.Scores, i)
+			line.Scores = append(line.Scores, progressScore{
+				Objective: sc.Objective.String(),
+				Label:     label(sc),
+				Value:     regretMost(pr.Scores[i:j]),
+				Unit:      scoreUnit(sc.Objective),
+				Direction: scoreDirection(sc.Objective),
+				Proven:    fairProven(pr.Scores[i:j]),
+			})
+			i = j - 1
+
+			continue
+		}
+
 		// The loads of the recruiters are one curve too: that of the most
 		// loaded, in minutes.
 		if isLoad(sc.Objective) {

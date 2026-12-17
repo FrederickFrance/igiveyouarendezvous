@@ -426,6 +426,20 @@ func (s *searcher) windowOn(buf []window, last placed, day int) (window, bool) {
 // counting them read a stale count and packed a day past its rooms.
 func (s *searcher) hold(_ int, pl placed, busy bool) {
 	opt := &s.in.options[pl.option]
+
+	// The meetings of a recruiter too: a retiming that let go of an
+	// interview while it still counted it found its recruiter at their most
+	// and put it nowhere.
+	if s.withMeetings != nil {
+		for _, r := range opt.requests {
+			if busy {
+				s.withMeetings[s.in.p.Requests[r].Recruiter]++
+			} else {
+				s.withMeetings[s.in.p.Requests[r].Recruiter]--
+			}
+		}
+	}
+
 	for _, h := range opt.recruiters {
 		s.busy[h].set(pl.start, pl.start+opt.length, busy)
 

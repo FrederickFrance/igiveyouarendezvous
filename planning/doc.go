@@ -147,12 +147,17 @@
 // McCroan, 1990); to know when no schedule can serve more candidates, a
 // knapsack of each recruiter's hours (Kellerer et al., 2004); and, to know
 // when none shares the work out better, an optimal semi-matching of the
-// work that several recruiters can do (Harvey et al., 2006). Four
+// work that several recruiters can do (Harvey et al., 2006). Five
 // objectives come from it too: the lexicographic minimax of equitable
-// allocation, on the meetings of the candidates and of the recruiters and
-// on the recruiters' time in interviews (MaxFairShare, MaxRecruiterFairShare
-// and MinRecruiterLoad; Luss, 1999), and the minimal perturbation problem
-// of timetabling (MinChanges; Müller et al., 2005). The shares of the
+// allocation, on the meetings of the candidates and of the recruiters, on
+// the recruiters' time in interviews and on the regrets of the candidates
+// (MaxFairShare, MaxRecruiterFairShare, MinRecruiterLoad and MinRegret;
+// Luss, 1999), and the minimal perturbation problem of timetabling
+// (MinChanges; Müller et al., 2005). The scores the candidates give the
+// recruiters they choose among, and the regret, are those of the interview
+// assignment problem of CSPLib (MinPreferences and MinRegret; Simonis,
+// n.d.), the least regret of each found by the Hungarian method (Kuhn,
+// 1955). The shares of the
 // first two are proven after the lexicographically optimal flows of a
 // network of capacities (Megiddo, 1974; Fujishige, 1980), in whole
 // meetings by marginal allocation (Federgruen & Groenevelt, 1986). The
@@ -193,6 +198,9 @@
 //     Mathematics, 10(1), 196–210. https://doi.org/10.1137/0110015
 //   - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). Knapsack problems.
 //     Springer. https://doi.org/10.1007/978-3-540-24777-7
+//   - Kuhn, H. W. (1955). The Hungarian method for the assignment problem.
+//     Naval Research Logistics Quarterly, 2(1–2), 83–97.
+//     https://doi.org/10.1002/nav.3800020109
 //   - Lim, A., & Zhang, X. (2007). A two-stage heuristic with ejection pools
 //     and generalized ejection chains for the vehicle routing problem with
 //     time windows. INFORMS Journal on Computing, 19(3), 443–457.
@@ -221,6 +229,10 @@
 //     Principles and practice of constraint programming — CP98 (Lecture Notes
 //     in Computer Science, Vol. 1520, pp. 417–431). Springer.
 //     https://doi.org/10.1007/3-540-49481-2_30
+//   - Simonis, H. (n.d.). CSPLib problem 062: Interview assignment
+//     problem. In C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P.
+//     Gent (Eds.), CSPLib: A problem library for constraints.
+//     http://www.csplib.org/Problems/prob062
 //
 // # Example
 //

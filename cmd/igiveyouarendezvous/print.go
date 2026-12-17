@@ -10,6 +10,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/FrederickFrance/igiveyouarendezvous/config"
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
 
@@ -77,7 +78,7 @@ func printAlerts(w io.Writer, p *planning.Problem, s *planning.Schedule, pe peri
 	fmt.Fprintln(w)
 }
 
-func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe period) {
+func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe period, scores bool) {
 	switch n := len(pe.dates); n {
 	case 0:
 		fmt.Fprint(w, "Day")
@@ -98,11 +99,16 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
 	places := p.HasPlaces()
 
+	header := "Time\tCandidate\tRecruiters\t"
 	if places {
-		fmt.Fprintln(tw, "Time\tCandidate\tPlace\tRecruiters\t")
-	} else {
-		fmt.Fprintln(tw, "Time\tCandidate\tRecruiters\t")
+		header = "Time\tCandidate\tPlace\tRecruiters\t"
 	}
+
+	if scores {
+		header += "Score\t"
+	}
+
+	fmt.Fprintln(tw, header)
 
 	for _, iv := range s.Interviews {
 		mark := ""
@@ -115,11 +121,19 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 			candidate += "\t" + p.PlaceOf(iv)
 		}
 
+		if scores {
+			mark = config.JoinScores(p.ScoresOf(iv)) + "\t" + mark
+		}
+
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n",
 			pe.when(planning.Interval{Start: iv.Start, End: iv.End}), candidate, recruiterNames(p, iv.Recruiters), mark)
 	}
 
 	_ = tw.Flush() // to the terminal: nothing sensible to do on failure
+
+	if scores {
+		printRegrets(w, p, s)
+	}
 
 	fmt.Fprintln(w, "\nRecruiters")
 
@@ -185,6 +199,9 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 			i = j - 1
 		case isLoad(sc.Objective):
 			text, proven = loadText(s.Scores[i:j]), fairProven(s.Scores[i:j])
+			i = j - 1
+		case isRegret(sc.Objective):
+			text, proven = regretText(s.Scores[i:j]), fairProven(s.Scores[i:j])
 			i = j - 1
 		}
 
@@ -722,6 +739,14 @@ func progressText(scores []planning.Score) string {
 			continue
 		}
 
+		if isRegret(sc.Objective) { // the highest regret, for all of them
+			j := fairRun(scores, i)
+			parts = append(parts, fmt.Sprintf("%s most %d", sc.Objective, regretMost(scores[i:j])))
+			i = j - 1
+
+			continue
+		}
+
 		value := strconv.Itoa(sc.Value)
 		switch {
 		case sc.Objective == planning.MinRecruiterSpan || sc.Objective == planning.MinCandidateWait ||
@@ -815,4 +840,35 @@ func requestName(p *planning.Problem, req planning.Request) string {
 	}
 
 	return strings.Join(names, " + ")
+}
+
+// printRegrets lists the candidates who get less than the best they could,
+// with how much above their best their scores add up to (see
+// planning.Problem.Regrets): the regret, the highest first.
+func printRegrets(w io.Writer, p *planning.Problem, s *planning.Schedule) {
+	regrets := p.Regrets(s)
+
+	var above []int
+
+	for c, r := range regrets {
+		if r > 0 {
+			above = append(above, c)
+		}
+	}
+
+	if len(above) == 0 {
+		return
+	}
+
+	slices.SortStableFunc(above, func(a, b int) int { return regrets[b] - regrets[a] })
+
+	fmt.Fprintln(w, "\nRegrets, the highest first")
+
+	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
+
+	for _, c := range above {
+		fmt.Fprintf(tw, "  %s\t%d above their best\n", p.Candidates[c].Name, regrets[c])
+	}
+
+	_ = tw.Flush() // to the terminal: nothing sensible to do on failure
 }

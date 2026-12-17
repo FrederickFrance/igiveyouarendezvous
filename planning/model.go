@@ -544,10 +544,7 @@ func (in *instance) addOptions(c int) error {
 				rank = k
 			}
 
-			// Never two alternatives of one choice: one is enough.
-			if ch := in.p.Requests[r].Choice; ch > 0 && slices.ContainsFunc(subset[:i], func(q int) bool {
-				return in.p.Requests[q].Choice == ch && in.p.Requests[q].Meeting == in.p.Requests[r].Meeting
-			}) {
+			if in.choiceTwice(r, subset[:i]) {
 				return
 			}
 		}
@@ -969,4 +966,19 @@ func (in *instance) repeats() []bool {
 // isMeeting tells whether option o holds a meeting (see Request.Meeting).
 func (in *instance) isMeeting(o int) bool {
 	return in.p.Requests[in.options[o].requests[0]].Meeting > 0
+}
+
+// choiceTwice tells whether request r, of a choice, may not be held along
+// with requests before: never two alternatives of one choice, one is
+// enough; nor the same recruiter for two choices that share them.
+func (in *instance) choiceTwice(r int, before []int) bool {
+	req := &in.p.Requests[r]
+
+	return req.Choice > 0 && slices.ContainsFunc(before, func(q int) bool {
+		other := &in.p.Requests[q]
+
+		return other.Choice == req.Choice && other.Meeting == req.Meeting ||
+			other.Choice > 0 && other.Meeting == 0 && req.Meeting == 0 && other.Recruiter == req.Recruiter &&
+				len(other.With) == 0 && len(req.With) == 0
+	})
 }

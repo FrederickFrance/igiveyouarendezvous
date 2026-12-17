@@ -19,7 +19,7 @@ var (
 
 // cited is the shape of a reference: authors, the year in brackets, and a
 // DOI or, for proceedings that have none, the publisher.
-var cited = regexp.MustCompile(`^\p{Lu}[^,]+, \p{Lu}\..*\((19|20)\d\d\)\. .*(https://doi\.org/|AAAI Press\.$)`)
+var cited = regexp.MustCompile(`^\p{Lu}[^,]+, \p{Lu}\..*\(((19|20)\d\d|n\.d\.)\)\. .*(https://doi\.org/|AAAI Press\.$|http://www\.csplib\.org/Problems/prob\d+$)`)
 
 // references gathers the entries of the reference lists of a text: the
 // items shaped as references (see cited), each joined into one line,
@@ -65,7 +65,7 @@ func TestEveryReferenceIsTheOneOfThePackageDocumentation(t *testing.T) {
 	require.NoError(t, err)
 
 	canonical := references(string(doc), listItem, listMore)
-	require.Len(t, canonical, 18, "the references of the package documentation")
+	require.Len(t, canonical, 20, "the references of the package documentation")
 
 	files, err := filepath.Glob("*.go")
 	require.NoError(t, err)
