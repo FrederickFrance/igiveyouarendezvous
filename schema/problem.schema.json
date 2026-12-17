@@ -456,6 +456,10 @@
                   "type": "string",
                   "pattern": "^\\s*(?:\\d+h\\d+|(?:\\d+(?:\\.\\d+)?(?:h|m|s))+)\\s*$"
                 },
+                "name": {
+                  "$ref": "#/$defs/name",
+                  "description": "Tells the meeting apart in a plan read back, such as jury 2: the candidate's only meeting of that name, its copies (times) aside."
+                },
                 "times": {
                   "description": "How many such meetings, 1 by default; a candidate holds 64 interviews at most.",
                   "type": "integer",

@@ -187,6 +187,11 @@ type Request struct {
 	// with them and a guest. Zero: an interview with this recruiter alone,
 	// or jointly as JointGroups and Panels allow.
 	Meeting int
+	// MeetingName is the name the problem file gives the Meeting, if any,
+	// the same for each of its requests: the search makes nothing of it,
+	// and a plan read back tells the meetings of a candidate apart by it
+	// (see config.ReadPlan).
+	MeetingName string
 	// Optional invites the recruiter without needing them: the candidate is
 	// complete without this request, and holding it is a bonus the search
 	// looks for. It is the guest who comes along if they can — a friend on
@@ -943,6 +948,7 @@ func (p *Problem) checkRequests(o Options) error {
 
 	seen := map[key]bool{}
 	rank := map[key]int{}              // of each meeting, without its recruiter
+	called := map[key]string{}         // the name of each meeting, without its recruiter
 	alternative := map[choiceKey]int{} // the first request of each choice
 	placed := map[int]choiceKey{}      // the choice whose alternatives have places, by candidate
 
@@ -986,6 +992,12 @@ func (p *Problem) checkRequests(o Options) error {
 			}
 
 			rank[m] = r.Rank
+
+			if n, ok := called[m]; ok && n != r.MeetingName {
+				return fmt.Errorf("planning: %s: a meeting with two names, %q and %q", name, n, r.MeetingName)
+			}
+
+			called[m] = r.MeetingName
 		}
 	}
 
@@ -1012,6 +1024,8 @@ func (p *Problem) checkRequest(r Request, o Options) error {
 		return fmt.Errorf("planning: %s meets everybody together: no durations but for a guest or a choice, give the candidate's", name)
 	case r.Meeting < 0:
 		return fmt.Errorf("planning: %s: negative meeting", name)
+	case r.MeetingName != "" && r.Meeting == 0:
+		return fmt.Errorf("planning: %s meets %s outside meetings, and gives the meeting a name, %q", name, p.Recruiters[r.Recruiter].Name, r.MeetingName)
 	case r.Meeting > 0 && p.Candidates[r.Candidate].Together:
 		return fmt.Errorf("planning: %s meets everybody together: no other meetings", name)
 	case r.Choice < 0:

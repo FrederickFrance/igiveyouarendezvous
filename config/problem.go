@@ -53,7 +53,7 @@
 //	    place: Lille                         # the recruiters travel (key travel)
 //	    meetings:
 //	      - {with: [recruiter 1, recruiter 2], duration: 1h, times: 2}
-//	      - {with: [recruiter 1, recruiter 3], duration: 2h}
+//	      - {with: [recruiter 1, recruiter 3], duration: 2h, name: shoot}   # tells it apart in a plan
 //
 // The same in JSON, with the same keys, is read the same way; the schemas of
 // both files are in the schema directory of the module, for editors. A
@@ -837,7 +837,15 @@ func meetsOf(p *planning.Problem, c int, who string, line int, meet Meets, recru
 // duration, or else the candidate's, or else the default of the file,
 // never a recruiter's, since they are several at once.
 func meetings(requests []planning.Request, c int, e Entry[Candidate], recruiters map[string]int, duration time.Duration, number int) ([]planning.Request, error) {
+	named := map[string]int{} // the line of each name given
+
 	for _, m := range e.Value.Meetings {
+		if line, seen := named[m.Name]; seen && m.Name != "" {
+			return nil, fmt.Errorf("line %d: candidate %s: the meeting of line %d is named %q too: a name tells one meeting apart", m.Line, e.Name, line, m.Name)
+		}
+
+		named[m.Name] = m.Line
+
 		length := cmp.Or(m.Duration, time.Duration(e.Value.Duration), duration, planning.DefaultDuration)
 
 		hs := make([]int, 0, len(m.With))
@@ -859,7 +867,9 @@ func meetings(requests []planning.Request, c int, e Entry[Candidate], recruiters
 			number++
 
 			for i, h := range hs {
-				requests = append(requests, planning.Request{Candidate: c, Recruiter: h, Rank: m.Rank, Duration: length, Meeting: number, Choice: m.Choice[i]})
+				requests = append(requests, planning.Request{
+					Candidate: c, Recruiter: h, Rank: m.Rank, Duration: length, Meeting: number, Choice: m.Choice[i], MeetingName: m.Name,
+				})
 			}
 		}
 	}

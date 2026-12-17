@@ -29,6 +29,10 @@ import (
 //	      - date: 2026-11-03
 //	        time: 10:00-10:30
 //	        recruiters: [recruiter 2, recruiter 3]     # a joint interview
+//	      - date: 2026-11-03
+//	        time: 11:00-12:00
+//	        recruiters: [recruiter 1, recruiter 3]
+//	        meeting: jury 2   # the name the problem file gives the meeting held
 //	  candidate B:
 //	    fixed: false      # may be planned again
 //	    interviews:
@@ -55,8 +59,9 @@ type planInterview struct {
 	Date       string   `yaml:"date"`
 	Time       string   `yaml:"time"`
 	Recruiters []string `yaml:"recruiters"`
-	Rank       int      `yaml:"rank"`  // of the meeting held, when it has one: two of the same people are told apart by it
-	Place      *string  `yaml:"place"` // of the alternative held of a choice with places, "" for one without: two juries of the same people are told apart by it
+	Meeting    string   `yaml:"meeting"` // the name of the meeting held, when the problem file gives it one: it tells it apart from any other
+	Rank       int      `yaml:"rank"`    // of the meeting held, when it has one: two of the same people are told apart by it
+	Place      *string  `yaml:"place"`   // of the alternative held of a choice with places, "" for one without: two juries of the same people are told apart by it
 	line       int
 }
 
@@ -79,7 +84,7 @@ func (pi *planInterview) unmarshal(n *yaml.Node) error {
 
 var planKeys = shape{
 	"$schema": nil, "from": nil, "to": nil, "scores": nil,
-	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "rank": nil, "place": nil}}},
+	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "meeting": nil, "rank": nil, "place": nil}}},
 }
 
 // Plan is a schedule read back by ReadPlan.
@@ -191,24 +196,28 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 		case unknown == "":
 			plan.Schedule.Interviews = append(plan.Schedule.Interviews, ivs...)
 		case fixed:
-			plan.Rejected = append(plan.Rejected, Rejected{Candidate: c, Name: e.Name, Reason: unknown + " is not a recruiter of the problem file any more"})
+			plan.Rejected = append(plan.Rejected, Rejected{Candidate: c, Name: e.Name, Reason: unknown})
 		default:
-			plan.Dropped = append(plan.Dropped, fmt.Sprintf("%s: %s is not a recruiter of the problem file any more", e.Name, unknown))
+			plan.Dropped = append(plan.Dropped, fmt.Sprintf("%s: %s", e.Name, unknown))
 		}
 	}
 
 	return plan, nil
 }
 
-// readInterviews converts the interviews of candidate c, whose requests are
-// mine, in the period of dates, of a plan that gives ranks or not; it
-// returns the first unknown recruiter, if any.
+// readInterviews converts the interviews pis of candidate c, whose requests
+// are mine, in the period of dates, of a plan that gives ranks or not; it
+// returns what is no longer in the problem, if anything: the first unknown
+// recruiter, or meeting name. A plan of 0.52 or after writes the name of
+// each interview that holds a named meeting: of a candidate whose
+// interviews give names, an interview without one holds none.
 func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview, fixed, ranked bool,
 	recruiters map[string]int, dates []string,
 ) ([]planning.Interview, string, error) {
 	out := make([]planning.Interview, 0, len(pis))
 	ranks := make([]int, 0, len(pis))
 	places := make([]string, 0, len(pis))
+	names := make([]string, 0, len(pis))
 
 	for _, pi := range pis {
 		when, err := ParseInterval(pi.Time)
@@ -233,9 +242,13 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 		iv := planning.Interview{Candidate: c, Start: when.Start + shift, End: when.End + shift, Fixed: fixed}
 
 		for _, name := range pi.Recruiters {
+			if NormalizeName(name) == "" {
+				return nil, "", fmt.Errorf("line %d: a recruiter without a name", pi.line)
+			}
+
 			h, known := recruiters[NormalizeName(name)]
 			if !known {
-				return nil, NormalizeName(name), nil
+				return nil, NormalizeName(name) + " is not a recruiter of the problem file any more", nil
 			}
 
 			if slices.Contains(iv.Recruiters, h) {
@@ -247,6 +260,13 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 
 		slices.Sort(iv.Recruiters)
 		out = append(out, iv)
+
+		name := NormalizeName(pi.Meeting)
+		if name != "" && !slices.ContainsFunc(mine, func(r int) bool { return p.Requests[r].MeetingName == name }) {
+			return nil, fmt.Sprintf("the meeting %q is not one of theirs in the problem file any more", name), nil
+		}
+
+		names = append(names, name)
 
 		if ranked {
 			ranks = append(ranks, pi.Rank)
@@ -261,7 +281,9 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 		}
 	}
 
-	newMatcher(p, c, mine).matchAll(out, ranks, places)
+	m := newMatcher(p, c, mine)
+	m.named = slices.ContainsFunc(names, func(name string) bool { return name != "" })
+	m.matchAll(out, ranks, places, names)
 
 	return out, "", nil
 }
@@ -288,6 +310,7 @@ type matcher struct {
 	own      []int   // the requests of the candidate outside meetings
 	meetings [][]int // the requests of each meeting of theirs, in the order of the problem
 	twin     []int   // of each meeting, the first one alike: either holds what the other would
+	named    bool    // the plan names the meetings the candidate holds: an interview without a name holds no named one
 }
 
 // newMatcher returns the matcher of candidate c, whose requests are mine.
@@ -346,12 +369,12 @@ func newMatcher(p *planning.Problem, c int, mine []int) *matcher {
 // taking its best. Meetings alike are tried once, a way that cannot reach
 // the best found is left, and the work stops short all the same, up to 64
 // interviews a candidate, with the best found.
-func (m *matcher) matchAll(ivs []planning.Interview, ranks []int, places []string) {
+func (m *matcher) matchAll(ivs []planning.Interview, ranks []int, places, names []string) {
 	// The best each interview may weigh, whatever the others hold.
 	left := make([]int, len(ivs)+1) // of the interviews from i on
 	for i := len(ivs) - 1; i >= 0; i-- {
 		top := 0
-		for _, o := range m.optionsOf(ivs[i], ranks[i], places[i], nil) {
+		for _, o := range m.optionsOf(ivs[i], ranks[i], places[i], names[i], nil) {
 			top = max(top, o.score)
 		}
 
@@ -398,7 +421,7 @@ func (m *matcher) matchAll(ivs []planning.Interview, ranks []int, places []strin
 			return
 		}
 
-		for _, o := range m.optionsOf(ivs[i], ranks[i], places[i], taken) {
+		for _, o := range m.optionsOf(ivs[i], ranks[i], places[i], names[i], taken) {
 			for _, r := range o.requests {
 				taken[r] = true
 			}
@@ -494,9 +517,20 @@ func ranksFollow(p *planning.Problem, ivs []planning.Interview, held [][]int) bo
 // As good, they come in that order, as in 0.49. Failing all of them, the
 // one way is the requests outside meetings whose people are there, for
 // planning.Clean to say what no longer fits, weighed unmatched.
-func (m *matcher) optionsOf(iv planning.Interview, rank int, place string, taken map[int]bool) []option {
+func (m *matcher) optionsOf(iv planning.Interview, rank int, place, name string, taken map[int]bool) []option {
 	p, recruiters := m.p, iv.Recruiters
 	free := func(meeting []int) bool { return !slices.ContainsFunc(meeting, func(r int) bool { return taken[r] }) }
+
+	// An interview the plan names holds a meeting of that name, and nothing
+	// else; one it does not, in a plan that names them, holds no named one.
+	allowed := func(meeting []int) bool {
+		given := p.Requests[meeting[0]].MeetingName
+		if name != "" {
+			return given == name
+		}
+
+		return !m.named || given == ""
+	}
 
 	var out []option
 
@@ -507,7 +541,7 @@ func (m *matcher) optionsOf(iv planning.Interview, rank int, place string, taken
 	}
 
 	for k, meeting := range m.meetings {
-		if !free(meeting) || k != m.firstFree(k, free) {
+		if !allowed(meeting) || !free(meeting) || k != m.firstFree(k, free) {
 			continue
 		}
 
@@ -519,7 +553,7 @@ func (m *matcher) optionsOf(iv planning.Interview, rank int, place string, taken
 	}
 
 	for k, team := range m.meetings {
-		if p.Requests[team[0]].Team == 0 || !free(team) || k != m.firstFree(k, free) {
+		if p.Requests[team[0]].Team == 0 || !allowed(team) || !free(team) || k != m.firstFree(k, free) {
 			continue
 		}
 
@@ -536,7 +570,9 @@ func (m *matcher) optionsOf(iv planning.Interview, rank int, place string, taken
 		}
 	}
 
-	out = append(out, m.coverOutside(iv, rank, place, taken)...)
+	if name == "" {
+		out = append(out, m.coverOutside(iv, rank, place, taken)...)
+	}
 
 	if out != nil {
 		// As good, in a plan without ranks, the lowest rank first: the first
@@ -554,9 +590,14 @@ func (m *matcher) optionsOf(iv planning.Interview, rank int, place string, taken
 		return out
 	}
 
-	// Nothing brings exactly these people: the requests outside meetings
-	// that bring some of them, for planning.Clean to say what no longer
-	// fits — a recruiter no longer needed, one now met in a meeting.
+	// Nothing brings exactly these people: of the meeting named, those of
+	// its requests the interview brings; otherwise the requests outside
+	// meetings that bring some of them; for planning.Clean to say what no
+	// longer fits — a recruiter no longer needed, one now met in a meeting.
+	if name != "" {
+		return m.namedOutside(recruiters, allowed, free)
+	}
+
 	var some []int
 
 	for _, r := range m.own {
@@ -763,6 +804,19 @@ func fits(p *planning.Problem, requests []int, length time.Duration) bool {
 	return own == 0 || own == length
 }
 
+// meetingNameOf returns the name of the meeting requests hold, "" for one
+// without a name or none: a meeting is held alone, so its requests are
+// those of one meeting.
+func meetingNameOf(p *planning.Problem, requests []int) string {
+	for _, r := range requests {
+		if name := p.Requests[r].MeetingName; name != "" {
+			return name
+		}
+	}
+
+	return ""
+}
+
 // rankAmong returns the rank of requests, the first that has one, 0 for
 // none.
 func rankAmong(p *planning.Problem, requests []int) int {
@@ -791,6 +845,30 @@ func peopleOf(p *planning.Problem, requests []int) []int {
 	slices.Sort(out)
 
 	return out
+}
+
+// namedOutside returns what an interview named in the plan holds when it
+// brings other people than its meeting: of the first meeting of the name
+// that is free (allowed, free), the requests of the recruiters it brings;
+// nothing when none is free.
+func (m *matcher) namedOutside(recruiters []int, allowed, free func([]int) bool) []option {
+	for k, meeting := range m.meetings {
+		if !allowed(meeting) || !free(meeting) || k != m.firstFree(k, free) {
+			continue
+		}
+
+		var some []int
+
+		for _, r := range meeting {
+			if slices.Contains(recruiters, m.p.Requests[r].Recruiter) {
+				some = append(some, r)
+			}
+		}
+
+		return []option{{some, unmatched}}
+	}
+
+	return []option{{nil, unmatched}}
 }
 
 // coverOutside returns the ways requests of the candidate outside meetings,
@@ -966,6 +1044,10 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 			}
 
 			item.Content = append(item.Content, scalar("time"), plain(when.String()), scalar("recruiters"), names(who))
+			if name := meetingNameOf(p, iv.Requests); name != "" {
+				item.Content = append(item.Content, scalar("meeting"), scalar(name))
+			}
+
 			if rank := rankAmong(p, iv.Requests); rank > 0 {
 				item.Content = append(item.Content, scalar("rank"), number(rank))
 			}

@@ -65,6 +65,10 @@
                     "$ref": "#/$defs/name"
                   }
                 },
+                "meeting": {
+                  "$ref": "#/$defs/name",
+                  "description": "The name the problem file gives the meeting the interview holds, when it gives one: it tells that meeting apart from any other."
+                },
                 "rank": {
                   "type": "integer",
                   "minimum": 1,
