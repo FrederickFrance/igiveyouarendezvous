@@ -22,8 +22,8 @@ type Interview struct {
 }
 
 // Score is the value reached on one objective, or on one level of
-// MaxPriorities, MaxUrgency, MaxFairShare, MaxRecruiterFairShare or
-// MinRecruiterLoad.
+// MaxPriorities, MaxUrgency, MaxFairShare, MaxRecruiterFairShare,
+// MinRecruiterLoad or MinRegret.
 type Score struct {
 	Objective Objective
 	// Priority is the priority level counted, for MaxPriorities.
@@ -39,12 +39,15 @@ type Score struct {
 	// Rank is the recruiter counted, for MinRecruiterLoad: 1 for the most
 	// loaded, 2 for the next, and so on down to the least.
 	Rank int
+	// Regret is the regret counted, for MinRegret: the candidates whose
+	// regret is that much.
+	Regret int
 	// Value is a count for MaxPriorities and MaxUrgency (the complete
 	// candidates of the level), MaxFairShare (the candidates with the share),
-	// MaxRecruiterFairShare (the recruiters with the share),
-	// MaxCompleteCandidates, MaxMeetings, MinInterviews,
+	// MaxRecruiterFairShare (the recruiters with the share), MinRegret
+	// (the candidates with the regret), MaxCompleteCandidates, MaxMeetings, MinInterviews,
 	// MinRecruiters, MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits
-	// and MinPanelSpread, and minutes for the other
+	// and MinPanelSpread, a sum of scores for MinPreferences, and minutes for the other
 	// objectives (for MinEndTimes: the sum of the end times, in minutes after
 	// midnight; for MinRecruiterLoad: the time the interviews of the
 	// recruiter of that rank cover).
@@ -225,6 +228,12 @@ func checkRules(p *Problem, opts Options, s *Schedule) error {
 
 	if err := checkShared(p, heldOnce(held)); err != nil {
 		return err
+	}
+
+	for h, n := range meetingsWith(p, heldOnce(held)) {
+		if most := p.Recruiters[h].MaxMeetings; most > 0 && n > most {
+			return fmt.Errorf("%s has %d meetings, more than %d", p.Recruiters[h].Name, n, most)
+		}
 	}
 
 	if err := checkOverlaps(p, s); err != nil {
@@ -1027,7 +1036,23 @@ func planProblem(p *Problem, o Options, ivs []Interview, breaks []Interval) erro
 		}
 	}
 
-	last := 0 // the rank of the previous ranked interview
+	last := 0               // the rank of the previous ranked interview
+	chosen := map[int]int{} // [recruiter]: the choice outside meetings that brings them
+
+	for _, iv := range ivs {
+		for _, r := range iv.Requests {
+			req := &p.Requests[r]
+			if req.Meeting != 0 || req.Choice == 0 || len(req.With) > 0 {
+				continue
+			}
+
+			if ch, ok := chosen[req.Recruiter]; ok && ch != req.Choice {
+				return fmt.Errorf("%s meets %s for two choices", name, p.Recruiters[req.Recruiter].Name)
+			}
+
+			chosen[req.Recruiter] = req.Choice
+		}
+	}
 
 	for _, iv := range ivs {
 		rank := 0
@@ -1262,6 +1287,8 @@ func scoresOf(p *Problem, o Options, s *Schedule) []Score {
 
 	var loads []int // and once for all the ranks
 
+	var prefs *preferences // and once for all the regrets
+
 	for i, cr := range crit {
 		switch {
 		case cr.obj == MaxFairShare && fair == nil:
@@ -1270,6 +1297,9 @@ func scoresOf(p *Problem, o Options, s *Schedule) []Score {
 			rfair = recruiterShares(p, held)
 		case cr.obj == MinRecruiterLoad && loads == nil:
 			loads = recruiterLoads(p, s.Interviews)
+		case (cr.obj == MinPreferences || cr.obj == MinRegret) && prefs == nil:
+			pr := p.preferences()
+			prefs = &pr
 		}
 
 		switch cr.obj {
@@ -1283,6 +1313,10 @@ func scoresOf(p *Problem, o Options, s *Schedule) []Score {
 			continue
 		case MinRecruiterLoad:
 			scores[i] = cr.score(loads[cr.level-1])
+
+			continue
+		case MinPreferences, MinRegret:
+			scores[i] = cr.score(choiceValueWith(p, cr, held, *prefs))
 
 			continue
 		default:
@@ -1486,6 +1520,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return recruiterShares(p, held)[cr.share]
 	case MinRecruiterLoad:
 		return recruiterLoads(p, s.Interviews)[cr.level-1]
+	case MinShortfall, MinPreferences, MinRegret:
+		return choiceValue(p, cr, held)
 	case MaxGuestTime:
 		var total minuteSum
 
@@ -1845,4 +1881,57 @@ func heldOnce(held []int) []bool {
 	}
 
 	return out
+}
+
+// meetingsWith returns the meetings held with each recruiter, as
+// Recruiter.MaxMeetings counts them: the requests naming them that are
+// held.
+func meetingsWith(p *Problem, held []bool) []int {
+	out := make([]int, len(p.Recruiters))
+
+	for r, h := range held {
+		if h {
+			out[p.Requests[r].Recruiter]++
+		}
+	}
+
+	return out
+}
+
+// choiceValue is evaluate for the objectives of the choices with scores and
+// of the counts of meetings: MinShortfall, MinPreferences and MinRegret.
+func choiceValue(p *Problem, cr criterion, held []bool) int {
+	if cr.obj == MinShortfall {
+		value := 0
+		for h, n := range meetingsWith(p, held) {
+			value += max(0, p.Recruiters[h].MinMeetings-n)
+		}
+
+		return value
+	}
+
+	return choiceValueWith(p, cr, held, p.preferences())
+}
+
+// choiceValueWith is choiceValue for MinPreferences and MinRegret, the
+// scores of the problem summed up once (see Problem.preferences): the
+// Hungarian method for every candidate, at every level of the regret,
+// slowed every report of the progress down.
+func choiceValueWith(p *Problem, cr criterion, held []bool, pr preferences) int {
+	value := 0
+
+	switch cr.obj {
+	case MinPreferences:
+		for _, v := range p.preferencesHeld(held, pr) {
+			value += v
+		}
+	default: // MinRegret: the candidates with the regret of the level
+		for c, v := range p.preferencesHeld(held, pr) {
+			if v-pr.best[c] == cr.level {
+				value++
+			}
+		}
+	}
+
+	return value
 }

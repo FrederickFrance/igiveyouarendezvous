@@ -7,6 +7,49 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.53.0] - 2026-12-17 "Ghostface" 📞
+
+Candidates may choose their interviews among recruiters, with the scores
+they give them, and recruiters may hold some meetings and no more: the
+interview assignment problem of CSPLib (problem 062).
+
+### Added
+
+- **`choose`** on a candidate: `{count: 3, among: {Acme: 1, Bolt: 3, Coil:
+  2, Dyna: 5}}` makes three interviews, each with a different recruiter of
+  `among`, whichever suit the schedule; the numbers are the scores the
+  candidate gives them, from 1, the best, to 99 (`regret` counts 256 regrets
+  at most: a scale of five or ten is plenty), and without them `among` is a
+  plain list. A candidate may have several groups, in a list, and `meet`
+  besides, without the recruiters of `choose`.
+- **The objectives `preferences` and `regret`**: the sum of the scores the
+  candidates get, a choice not held counting its worst score; and the
+  lexicographic minimax of the regrets, what each candidate gets above the
+  best they could have, the worst served first (Luss, 1999). The least sum
+  of each candidate is found by the Hungarian method (Kuhn, 1955), and
+  `preferences` is proven when everybody has theirs.
+- **`max-meetings` and `min-meetings`** on a recruiter, with the objective
+  `recruiter-shortfall`: the most meetings held with them, a rule, and the
+  fewest, which the objective asks for — first, it makes the minimums rules
+  wherever they can be kept.
+- **`-show-scores screen|csv|both`**, and a box in the demo: the scores, a
+  column of the output and of the table of `-csv`, with the regret of each
+  candidate below their best. None by default: the scores are the
+  candidates' own, and no plan file ever holds them — only the values of
+  the objectives, summed over the candidates.
+- **An exchange move**: two candidates exchange the alternatives of their
+  choices, and their times, which leaves every recruiter's day and every
+  count as it was. Taking a candidate away from a company at its minimum,
+  and putting them back, sends them to that company again; the exchange is
+  what changes who meets whom there.
+- In the library: `planning.Request.Score`, `planning.Recruiter.MaxMeetings`
+  and `MinMeetings`, `planning.MinPreferences`, `MinRegret` and
+  `MinShortfall`, `Problem.Regrets`, `Problem.ScoresOf`, `Score.Regret`, and
+  `config.WriteCSVWithScores`. Several choices of a candidate outside
+  meetings may now share recruiters, each met once at most: `Check` refuses
+  a schedule that holds the same recruiter for two of them, and `Validate` a
+  choice that names one twice.
+
 ## [0.52.0] - 2026-12-17 "Rumpelstiltskin" 🧵
 
 A meeting may have a name, which a plan file writes and reads back: the

@@ -125,8 +125,11 @@ type options struct {
 	workers, iterations          int
 	progress, progressJSON       bool
 	list, fixAll, check, version bool
-	problem                      string // the problem file, or "" for stdin
-	files                        files
+	// scores shows what the candidates think of what they get: on the
+	// screen, in the table of -csv, or both (see -show-scores).
+	scoresShown, scoresInCSV bool
+	problem                  string // the problem file, or "" for stdin
+	files                    files
 }
 
 func parseFlags(args []string, stderr io.Writer) (*options, error) {
@@ -156,6 +159,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.StringVar(&o.csvPath, "csv", "", "write the schedule as a table to this file, one row per interview, for a spreadsheet")
 
 	separator := fs.String("csv-separator", ",", `with -csv: the separator of the columns, "," or ";" (Excel in French, among others) or "tab"`)
+	shown := fs.String("show-scores", "", `show the scores the candidates give what they get (choose): "screen", "csv" (with -csv) or "both"; none by default, they are the candidates' own`)
 	fs.BoolVar(&o.fixAll, "fix-all", false, "with -start: keep every appointment of the file as it is (once they are announced)")
 	fs.BoolVar(&o.check, "check", false, "read the problem file and say what looks wrong in it, without planning anything")
 	fs.BoolVar(&o.list, "list-objectives", false, "list the objectives")
@@ -180,6 +184,22 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	var err error
 	if o.csvSeparator, err = config.ParseSeparator(*separator); err != nil {
 		return nil, fmt.Errorf("-csv-separator: %w", err)
+	}
+
+	switch *shown {
+	case "":
+	case "screen":
+		o.scoresShown = true
+	case "csv":
+		o.scoresInCSV = true
+	case "both":
+		o.scoresShown, o.scoresInCSV = true, true
+	default:
+		return nil, fmt.Errorf(`-show-scores: %q is "screen", "csv" or "both"`, *shown)
+	}
+
+	if o.scoresInCSV && o.csvPath == "" {
+		return nil, errors.New("-show-scores: the scores go in the table of -csv, which is not asked for")
 	}
 
 	switch fs.NArg() {
@@ -317,7 +337,7 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		printAlerts(stdout, p, s, pe, rejected)
 	}
 
-	printSchedule(stdout, p, s, pe)
+	printSchedule(stdout, p, s, pe, o.scoresShown)
 
 	if o.outPath != "" {
 		if err := o.files.write(o.outPath, func(w io.Writer) error {
@@ -329,7 +349,7 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 
 	if o.csvPath != "" {
 		if err := o.files.write(o.csvPath, func(w io.Writer) error {
-			return config.WriteCSV(w, p, s, o.from, o.csvSeparator)
+			return o.writeCSV(w, p, s)
 		}); err != nil {
 			return err
 		}
@@ -599,10 +619,10 @@ func bestReporter(o *options, p *planning.Problem, pe period, next func(planning
 	return func(pr planning.Progress) {
 		var text, plan, table strings.Builder
 
-		printSchedule(&text, p, pr.Schedule, pe)
+		printSchedule(&text, p, pr.Schedule, pe, o.scoresShown)
 
 		if o.csvPath != "" { // the table too, when asked
-			_ = config.WriteCSV(&table, p, pr.Schedule, o.from, o.csvSeparator) // to a builder: never fails
+			_ = o.writeCSV(&table, p, pr.Schedule) // to a builder: never fails
 		}
 
 		if err := config.WritePlan(&plan, p, pr.Schedule, o.from, o.to, config.JSON); err == nil {
@@ -657,4 +677,13 @@ func abbreviate(names []string, n int) string {
 	}
 
 	return strings.Join(names[:n], ", ") + fmt.Sprintf(" and %d more", len(names)-n)
+}
+
+// writeCSV writes the table of -csv, with the scores when -show-scores asks.
+func (o *options) writeCSV(w io.Writer, p *planning.Problem, s *planning.Schedule) error {
+	if o.scoresInCSV {
+		return config.WriteCSVWithScores(w, p, s, o.from, o.csvSeparator)
+	}
+
+	return config.WriteCSV(w, p, s, o.from, o.csvSeparator)
 }

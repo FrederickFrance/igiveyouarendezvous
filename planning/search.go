@@ -601,12 +601,17 @@ type searcher struct {
 	idle              []int // [unit]: free slots between first and last
 	dayMeets          []int // [unit]: interviews of the recruiter that day
 	usedAt            int   // index of MinRecruiters in crit, or -1
-	halfAt            int   // index of MinRecruiterHalfDays in crit, or -1
-	placesAt          int   // index of MinRecruiterPlaces in crit, or -1
-	panelSpreadAt     int   // index of MinPanelSpread in crit, or -1
-	visitsAt          int   // index of MinRecruiterVisits in crit, or -1
-	endAt             int   // index of MinDayEnds in crit, or -1
-	wholeAt           int   // index of MinSpan in crit, or -1
+	shortAt           int   // index of MinShortfall in crit, or -1
+	// withMeetings[recruiter]: the meetings held with them, as
+	// Recruiter.MaxMeetings counts them; nil without MinShortfall and
+	// without a maximum.
+	withMeetings  []int
+	halfAt        int // index of MinRecruiterHalfDays in crit, or -1
+	placesAt      int // index of MinRecruiterPlaces in crit, or -1
+	panelSpreadAt int // index of MinPanelSpread in crit, or -1
+	visitsAt      int // index of MinRecruiterVisits in crit, or -1
+	endAt         int // index of MinDayEnds in crit, or -1
+	wholeAt       int // index of MinSpan in crit, or -1
 	// completeFirst: complete candidates rank before meetings.
 	completeFirst bool
 	completeAt    int // index of the first criterion counting complete candidates, or -1
@@ -656,8 +661,21 @@ type searcher struct {
 	// anchor holds, while the beginning of a plan is searched again, the
 	// interviews kept at its end, in the order of time, and anchorMask what
 	// they hold (see bestPlacementBetween); nil and nought otherwise.
-	anchor     []placed
-	anchorMask uint64
+	anchor      []placed
+	anchorMask  uint64
+	anchorPicks uint64 // the recruiters shared by choices that the end kept holds (see picks)
+	// picks[option]: the recruiters shared by the choices of its candidate
+	// that it holds, one bit each (see Problem.sharedChoices): a plan holds
+	// each of them once at most.
+	picks []uint64
+	// pickFirst[option]: the parts of the twin choices it waits for while a
+	// plan is built (see twinChoices).
+	pickFirst []uint64
+	// prefs sums up the scores (see Request.Score), and prefGain[option] is
+	// what it takes off the sum of its candidate's worst scores: nil
+	// without MinPreferences and MinRegret.
+	prefs    preferences
+	prefGain []int
 	// halves: the slots of the morning of a day, offsets [0, halves[0]), and
 	// of the afternoon, offsets [halves[1], perDay).
 	halves       [2]int
@@ -767,6 +785,14 @@ type searcher struct {
 	// members, and recomposed counts the moves that did (see recompose).
 	recomposing bool
 	recomposed  int
+	// swapping tells whether candidates may exchange the alternatives of
+	// their choices, with their times, and swapped counts the moves that
+	// did (see swapChoices); alone[request] is the option that holds the
+	// request and nothing else, -1 for none.
+	swapping bool
+	swapped  int
+	alone    []int
+	swapTop  []int
 	// The tables of exactDay, kept between moves.
 	exactFit             [][]int
 	exactCost, exactBack []int32
@@ -876,6 +902,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		spread:        -1,
 		meets:         make([]int, nR),
 		usedAt:        indexOf(in.crit, MinRecruiters),
+		shortAt:       indexOf(in.crit, MinShortfall),
 		halfAt:        indexOf(in.crit, MinRecruiterHalfDays),
 		placesAt:      indexOf(in.crit, MinRecruiterPlaces),
 		panelSpreadAt: indexOf(in.crit, MinPanelSpread),
@@ -891,6 +918,8 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		lower:         make([]uint64, len(in.options)),
 		higher:        make([]uint64, len(in.options)),
 		optMask:       make([]uint64, len(in.options)),
+		picks:         make([]uint64, len(in.options)),
+		pickFirst:     make([]uint64, len(in.options)),
 		fullMask:      make([]uint64, nC),
 		needMask:      make([]uint64, nC),
 		possible:      make([]uint64, nC),
@@ -957,11 +986,19 @@ func newSearcher(in *instance, seed uint64) *searcher {
 
 	s.indexOrganisations(part)
 	s.breakSymmetries()
+	s.indexPicks(part)
+	s.indexPreferences()
+
+	if s.shortAt >= 0 || slices.ContainsFunc(in.p.Recruiters, func(r Recruiter) bool { return r.MaxMeetings > 0 }) {
+		s.withMeetings = make([]int, len(in.p.Recruiters))
+	}
+
+	s.indexSwaps()
 	s.repeats = in.repeats()
 
-	for c := range s.optionsOf { // largest groups first: good placements are found early
+	for c := range s.optionsOf { // largest groups first, the best scores first: good placements are found early
 		slices.SortStableFunc(s.optionsOf[c], func(a, b int) int {
-			return len(in.options[b].requests) - len(in.options[a].requests)
+			return cmp.Or(len(in.options[b].requests)-len(in.options[a].requests), s.gainOf(a)-s.gainOf(b))
 		})
 
 		s.holding[c] = make([][]int, parts[c])
@@ -1240,6 +1277,20 @@ func (s *searcher) indexFairShares() {
 // left out is the worst served of all.
 func (s *searcher) nothingHeld(dst []int, c int) {
 	s.fairShare(dst, c, 0)
+
+	if s.prefGain == nil {
+		return
+	}
+
+	for i, cr := range s.crit {
+		switch cr.obj {
+		case MinPreferences:
+			dst[i] = s.prefs.worst[c]
+		case MinRegret:
+			dst[i] = s.regretValue(cr, c, 0)
+		default:
+		}
+	}
 }
 
 // shareAt returns the criterion of MaxFairShare candidate c counts on with
@@ -1578,6 +1629,8 @@ func (s *searcher) bounds() []int {
 			b[i] = s.fewestChanges()
 		case MinChangedAgendas:
 			b[i] = s.fewestAgendas()
+		case MinPreferences:
+			b[i] = s.preferencesBound()
 		default: // no obvious bound: zero is never beaten
 		}
 	}
@@ -1957,9 +2010,9 @@ func (s *searcher) firstPlacement(c int) []placed {
 	nodes := 0
 
 	// grow completes the plan after an interview from slot start to slot end.
-	var grow func(mask uint64, start, end int) bool
+	var grow func(mask, picked uint64, start, end int) bool
 
-	grow = func(mask uint64, start, end int) bool {
+	grow = func(mask, picked uint64, start, end int) bool {
 		if mask&need == need {
 			return true
 		}
@@ -1975,7 +2028,8 @@ func (s *searcher) firstPlacement(c int) []placed {
 				return false
 			}
 
-			if s.optMask[o]&mask != 0 || s.before[o]&^mask != 0 || s.higher[o]&mask != 0 {
+			if s.optMask[o]&mask != 0 || s.before[o]&^mask != 0 || s.higher[o]&mask != 0 ||
+				s.picked(o, picked, mask, cur) {
 				continue
 			}
 
@@ -1992,7 +2046,7 @@ func (s *searcher) firstPlacement(c int) []placed {
 				nodes++
 				cur = append(cur, placed{o, t})
 
-				if grow(mask|s.optMask[o], t, t+s.in.options[o].length) {
+				if grow(mask|s.optMask[o], picked|s.picks[o], t, t+s.in.options[o].length) {
 					return true
 				}
 
@@ -2004,7 +2058,7 @@ func (s *searcher) firstPlacement(c int) []placed {
 	}
 
 	for _, o := range s.optionsOf[c] {
-		if s.before[o] != 0 {
+		if s.before[o] != 0 || s.pickFirst[o] != 0 {
 			continue
 		}
 
@@ -2020,7 +2074,7 @@ func (s *searcher) firstPlacement(c int) []placed {
 			nodes++
 			cur = append(cur[:0], placed{o, t})
 
-			if grow(s.optMask[o], t, t+s.in.options[o].length) {
+			if grow(s.optMask[o], s.picks[o], t, t+s.in.options[o].length) {
 				return slices.Clone(cur)
 			}
 		}
@@ -2341,6 +2395,14 @@ func (s *searcher) apply(pr *prepared) {
 
 		s.noteFixed(iv)
 
+		// The meetings a recruiter holds count the fixed ones too, or a
+		// recruiter at their most would be planned past it.
+		if s.withMeetings != nil {
+			for _, r := range iv.Requests {
+				s.withMeetings[s.in.p.Requests[r].Recruiter]++
+			}
+		}
+
 		// The slots the interview overlaps, even when it is off the grid.
 		d := dayOf(iv.Start)
 		if d < 0 || d >= s.days {
@@ -2554,6 +2616,8 @@ func (s *searcher) fits(c int, plan []placed) string {
 			return name + " would have the same meeting twice"
 		case i > 0 && pl.start < end:
 			return "two interviews of " + name + " at once"
+		case s.withMeetings != nil && s.overMost(pl.option, plan[:i]): // before free, which says it otherwise
+			return "more meetings with " + s.names(opt.recruiters) + " than they hold"
 		case !s.free(pl.option, pl.start):
 			return s.takenBy(pl)
 		case !s.clearOfChain(pl.option, pl.start, plan[:i]):
@@ -2751,6 +2815,8 @@ func (s *searcher) drawnApart() bool {
 		s.kempes++
 	case s.recomposing && s.rnd.IntN(recomposeEvery) == 0 && s.recompose():
 		s.recomposed++
+	case s.swapping && s.rnd.Float64() < swapShare && s.swapChoices():
+		s.swapped++
 	default:
 		return false
 	}
@@ -3197,6 +3263,11 @@ func (s *searcher) eject(served []int) []int {
 		}
 	}
 
+	victims, ok := s.makeRoom(plan, served, victims)
+	if !ok {
+		return nil
+	}
+
 	for _, c := range victims {
 		s.set(c, nil)
 	}
@@ -3204,6 +3275,64 @@ func (s *searcher) eject(served []int) []int {
 	s.set(x, plan)
 
 	return victims
+}
+
+// makeRoom adds to victims, the candidates of served who are in the way of
+// plan, some of the others who meet a recruiter whom plan would bring past
+// their most meetings (Recruiter.MaxMeetings), at random, until it no
+// longer would. It tells whether that was enough.
+func (s *searcher) makeRoom(plan []placed, served, victims []int) ([]int, bool) {
+	if s.withMeetings == nil {
+		return victims, true
+	}
+
+	p := s.in.p
+	over := map[int]int{} // [recruiter]: the meetings to free
+
+	count := func(plan []placed, k int) {
+		for _, pl := range plan {
+			for _, r := range s.in.options[pl.option].requests {
+				if h := p.Requests[r].Recruiter; p.Recruiters[h].MaxMeetings > 0 {
+					over[h] += k
+				}
+			}
+		}
+	}
+
+	count(plan, 1)
+
+	for h := range over {
+		over[h] += s.withMeetings[h] - p.Recruiters[h].MaxMeetings
+	}
+
+	for _, c := range victims {
+		count(s.plans[c], -1)
+	}
+
+	if !slices.ContainsFunc(slices.Collect(maps.Values(over)), func(n int) bool { return n > 0 }) {
+		return victims, true // room enough already: nothing drawn
+	}
+
+	frees := func(c int) bool {
+		return slices.ContainsFunc(s.plans[c], func(pl placed) bool {
+			return slices.ContainsFunc(s.in.options[pl.option].requests, func(r int) bool { return over[p.Requests[r].Recruiter] > 0 })
+		})
+	}
+
+	for _, i := range s.rnd.Perm(len(served)) {
+		if c := served[i]; !slices.Contains(victims, c) && frees(c) {
+			victims = append(victims, c)
+			count(s.plans[c], -1)
+		}
+	}
+
+	for _, n := range over {
+		if n > 0 {
+			return victims, false
+		}
+	}
+
+	return victims, true
 }
 
 // heldPlace returns a copy of the interviews candidate c held when their plan
@@ -3382,6 +3511,9 @@ func shareAny(a, b []int) bool {
 // of time.
 type node struct {
 	mask       uint64 // parts held
+	picked     uint64 // recruiters shared by choices held (see searcher.picks)
+	pref       int    // what the choices held take off the worst scores (see searcher.prefGain)
+	shortDelta int    // what the requests held take off the shortfall (see MinShortfall)
 	blocks     int
 	requests   int // requests held: what MaxMeetings counts, a team counting one
 	members    int // members of the teams held: what MaxTeamMembers counts
@@ -3517,6 +3649,20 @@ func (s *searcher) then(n node, o, t int) node {
 	}
 
 	n.mask |= s.optMask[o]
+	n.picked |= s.picks[o]
+
+	if s.shortAt >= 0 {
+		for _, r := range opt.requests {
+			if h := s.in.p.Requests[r].Recruiter; s.withMeetings[h] < s.in.p.Recruiters[h].MinMeetings {
+				n.shortDelta-- // nearer the minimum, as far as one placement goes
+			}
+		}
+	}
+
+	if s.prefGain != nil {
+		n.pref += s.prefGain[o]
+	}
+
 	n.blocks++
 	n.requests += opt.meetings()
 	n.members += opt.members
@@ -3553,12 +3699,13 @@ func (s *searcher) bestPlacementBetween(c int, from, to []placed) []placed {
 		return s.bestPlacementFrom(c, from)
 	}
 
-	s.anchor, s.anchorMask = to, 0
+	s.anchor, s.anchorMask, s.anchorPicks = to, 0, 0
 	for _, pl := range to {
 		s.anchorMask |= s.optMask[pl.option]
+		s.anchorPicks |= s.picks[pl.option]
 	}
 
-	defer func() { s.anchor, s.anchorMask = nil, 0 }()
+	defer func() { s.anchor, s.anchorMask, s.anchorPicks = nil, 0, 0 }()
 
 	return s.bestPlacementFrom(c, from)
 }
@@ -3657,7 +3804,8 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 		for _, o := range s.optionsOf[c] {
 			// Each interview comes after those already placed: one of a
 			// lower rank than what is held would come too late.
-			if s.optMask[o]&(n.mask|held) != 0 || s.before[o]&^n.mask != 0 || s.higher[o]&n.mask != 0 {
+			if s.optMask[o]&(n.mask|held) != 0 || s.before[o]&^n.mask != 0 || s.higher[o]&n.mask != 0 ||
+				s.picked(o, n.picked|s.anchorPicks, n.mask|held, cur) {
 				continue
 			}
 
@@ -3770,7 +3918,8 @@ func (s *searcher) withAnchor(n node, cur []placed) (node, []placed) {
 // needs nothing held before it, and holds nothing of the end kept (see
 // bestPlacementBetween).
 func (s *searcher) opens(o int) bool {
-	return s.before[o] == 0 && s.optMask[o]&s.anchorMask == 0
+	return s.before[o] == 0 && s.optMask[o]&s.anchorMask == 0 &&
+		s.picks[o]&s.anchorPicks == 0 && s.pickFirst[o]&^s.anchorMask == 0
 }
 
 // startsBefore returns the starts of option o, without those that end after
@@ -4121,6 +4270,8 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 			dst[i] = n.halfDelta
 		case MinRecruiterPlaces:
 			dst[i] = n.placeDelta
+		case MinShortfall, MinPreferences, MinRegret:
+			dst[i] = s.choiceValue(cr, c, n)
 		case MinPanelSpread, MaxFairShare, MaxRecruiterFairShare, MinRecruiterLoad: // the shares and the loads: never here (see vector)
 			dst[i] = 0 // a share of the whole, counted by score
 		case MinRecruiterVisits:
@@ -4427,6 +4578,10 @@ func (s *searcher) free(o, t int) bool {
 		return false
 	}
 
+	if s.withMeetings != nil && !s.ignoreBusy && s.overMost(o, nil) {
+		return false
+	}
+
 	// A sitting to join is there already, gaps and journeys included.
 	if joined, _ := s.seatAt(opt, t); joined {
 		return true
@@ -4705,6 +4860,16 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 			s.holdRecruiterShares(opt.requests, busy)
 		}
 
+		if s.withMeetings != nil {
+			for _, r := range opt.requests {
+				if h := s.in.p.Requests[r].Recruiter; busy {
+					s.withMeetings[h]++
+				} else {
+					s.withMeetings[h]--
+				}
+			}
+		}
+
 		// One interview takes one room however many recruiters sit in it,
 		// which is why this is counted here and not in the loop above.
 		if s.atSlot != nil && !shared {
@@ -4935,7 +5100,7 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 		}
 	}
 
-	for _, i := range []int{s.spanAt, s.gapAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.visitsAt, s.endAt, s.wholeAt} {
+	for _, i := range []int{s.spanAt, s.gapAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
 		if i >= 0 {
 			dst[i] = 0 // counted per recruiter or per day, by score
 		}
@@ -4978,6 +5143,10 @@ func (s *searcher) score() []int {
 
 	if s.prevBy != nil {
 		score[s.agendasAt] += s.changedRecruiters()
+	}
+
+	if s.shortAt >= 0 {
+		score[s.shortAt] += s.shortfall()
 	}
 
 	if s.org != nil {
@@ -5419,4 +5588,81 @@ func (s *searcher) lastEnd(c int) int {
 	}
 
 	return out
+}
+
+// overMost tells whether option o, held along with plan, the interviews of
+// the same candidate placed so far, and the end kept (see
+// bestPlacementBetween), would bring a recruiter past their most meetings
+// (Recruiter.MaxMeetings), the others' included.
+func (s *searcher) overMost(o int, plan []placed) bool {
+	p := s.in.p
+
+	for i, r := range s.in.options[o].requests {
+		h := p.Requests[r].Recruiter
+		most := p.Recruiters[h].MaxMeetings
+
+		if most == 0 {
+			continue
+		}
+
+		n := s.withMeetings[h] + 1
+
+		for _, q := range s.in.options[o].requests[:i] {
+			if p.Requests[q].Recruiter == h {
+				n++
+			}
+		}
+
+		for _, held := range [2][]placed{plan, s.anchor} {
+			for _, pl := range held {
+				for _, q := range s.in.options[pl.option].requests {
+					if p.Requests[q].Recruiter == h {
+						n++
+					}
+				}
+			}
+		}
+
+		if n > most {
+			return true
+		}
+	}
+
+	return false
+}
+
+// picked tells whether option o may not follow, while a plan is built, the
+// interviews of cur, which hold the recruiters shared by choices of picked
+// and the parts of mask (see picks): a recruiter for two choices, a twin
+// choice before the twins it waits for (see pickFirst), or a recruiter past
+// their most meetings (see overMost).
+func (s *searcher) picked(o int, picked, mask uint64, cur []placed) bool {
+	return s.picks[o]&picked != 0 || s.pickFirst[o]&^mask != 0 ||
+		s.withMeetings != nil && !s.ignoreBusy && s.overMost(o, cur)
+}
+
+// choiceValue is what a placement of candidate c, summed up by n, counts
+// on a criterion of the choices with scores or of the counts of meetings:
+// MinShortfall, MinPreferences and MinRegret.
+func (s *searcher) choiceValue(cr criterion, c int, n node) int {
+	switch cr.obj {
+	case MinShortfall:
+		return n.shortDelta
+	case MinPreferences:
+		return s.prefs.worst[c] + n.pref
+	default:
+		return s.regretValue(cr, c, n.pref)
+	}
+}
+
+// shortfall returns the meetings missing to bring each recruiter to their
+// minimum (see MinShortfall).
+func (s *searcher) shortfall() int {
+	short := 0
+
+	for h, n := range s.withMeetings {
+		short += max(0, s.in.p.Recruiters[h].MinMeetings-n)
+	}
+
+	return short
 }

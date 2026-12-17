@@ -227,6 +227,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-out plan.yaml` | écrit aussi le planning dans un fichier plan, pour reprendre avec `-start` |
 | `-csv planning.csv` | écrit aussi le planning en tableau, une ligne par entretien (date, début, fin, candidat, recruteurs, figé), pour Excel ou un publipostage des convocations |
 | `-csv-separator ";"` | le séparateur du tableau : `,` (par défaut), `;` (ce qu'attend Excel en français) ou `tab` |
+| `-show-scores screen` | montre les notes que les candidats donnent à ce qu'ils obtiennent (`choose`) : `screen` (à l'écran), `csv` (une colonne du tableau de `-csv`) ou `both` (les deux) ; aucune par défaut, elles appartiennent aux candidats |
 | `-start plan.yaml` | part de ce planning au lieu de partir de zéro (voir plus bas) |
 | `-fix-all` | avec `-start` : tous les candidats du fichier sont figés |
 | `-timeout 1m` | temps de calcul maximal |
@@ -324,8 +325,11 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.min-gap` | `recruiter-min-gap` | le temps minimal entre deux entretiens de ce recruteur, de la fin de l'un au début du suivant, nuits comprises : pour mettre ses notes au propre (`30m`), pour se reposer (`12h`) ; les trajets s'y ajoutent (voir `travel`) ; `0` : aucun |
 | `recruiters.<nom>.continuous` | `false` | pour un invité : une fois parti des visites d'un jour, il ne revient pas ce jour-là (voir les invités, plus bas) |
 | `recruiters.<nom>.capacity` | `1` | combien de candidats il reçoit à la fois, en une même séance, comme un exercice collectif (voir [Recrutement](#recrutement)) |
+| `recruiters.<nom>.max-meetings` | aucune | le plus de rencontres tenues avec lui sur la période, une par candidat qui le demande, sans compter celles où un jury l'amène : les entretiens qu'une entreprise veut tenir à un forum |
+| `recruiters.<nom>.min-meetings` | aucune | le moins de rencontres tenues avec lui que demande `recruiter-shortfall`, comptées de la même façon |
 | `recruiter-min-gap` | `0` | le `min-gap` de chaque recruteur qui n'a pas le sien, comme `10m` de battement pour tout le monde |
 | `candidates.<nom>.meet` | obligatoire sans `meetings` | les recruteurs à rencontrer, un entretien chacun, dans n'importe quel ordre, ou avec leurs rangs et les durées des rencontres (voir plus bas) |
+| `candidates.<nom>.choose` | aucune | des entretiens à choisir parmi des recruteurs, ceux qui arrangent le planning, avec les notes que le candidat leur donne : `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (voir [Recrutement](#recrutement)) |
 | `candidates.<nom>.meetings` | aucune | des rencontres avec plusieurs recruteurs à la fois, chacune telle quelle ; un recruteur peut revenir dans plusieurs (voir plus bas) |
 | `candidates.<nom>.availability` | `day` | plages du candidat, chaque jour ou par date |
 | `candidates.<nom>.priority` | `1` | plus c'est haut, plus c'est important (objectif `priorities`) |
@@ -755,6 +759,39 @@ dans une même rencontre, même conjointe, et ses alternatives ne sont pas
 membres d'un panel, qui se voit entier. Voir
 [example/fr/assessors.yaml](example/fr/assessors.yaml).
 
+**Des entretiens à choisir, avec des préférences** — un forum ou une
+conférence où chaque étudiant rencontre trois entreprises sur quinze,
+d'après ce qu'il a dit de chacune — s'écrivent avec `choose` :
+
+```yaml
+candidates:
+  Ada:
+    choose: {count: 3, among: {Acme: 1, Bolt: 3, Coil: 2, Dyna: 5}}
+```
+
+Ada a trois entretiens, chacun avec une entreprise différente des quatre,
+celles qui arrangent le planning. Les nombres sont ses notes, de 1, « très
+intéressée », à 99 (5 vaut « pas du tout » sur une échelle de cinq) ; sans
+elles, `among` est une simple liste. `regret` compte à part chaque regret
+qu'un candidat peut avoir, 256 au plus : une échelle de cinq ou de dix
+suffit largement. `preferences` abaisse les notes
+additionnées sur les candidats, un choix non tenu comptant sa plus mauvaise
+note, et `regret` ce que chaque candidat obtient au-dessus du mieux qu'il
+pouvait avoir, le moins bien servi d'abord : `[complete-candidates, regret,
+preferences]` demande, comme le problème d'affectation d'entretiens de
+CSPLib, le moins de candidats loin de leur mieux, puis les meilleures notes
+au total. Un candidat peut avoir plusieurs groupes, dans une liste, et
+`meet` en plus, sans les recruteurs de `choose`. Les notes restent dans le
+problème : un planning ne les montre pas, seulement les valeurs des
+objectifs, ni la sortie, sauf si `-show-scores` le demande. Voir [example/fr/jobfair.yaml](example/fr/jobfair.yaml).
+
+Une entreprise qui veut un certain nombre d'entretiens, et pas plus, a
+`max-meetings`, le plus de rencontres tenues avec elle, et `min-meetings`,
+le moins de rencontres que demande l'objectif `recruiter-shortfall` : en
+tête des objectifs, il fait des minimums des règles partout où ils peuvent
+être tenus, comme dans `[recruiter-shortfall, complete-candidates, regret,
+preferences]`.
+
 **Plusieurs candidats à la fois**, pour un exercice collectif ou une
 présentation, s'écrit avec une `capacity` sur le recruteur : `Farah:
 {capacity: 4}` reçoit jusqu'à quatre candidats en une même séance. Ceux
@@ -958,6 +995,9 @@ choix d'un candidat ont des lieux.
 | `recruiter-idle-spread` | minimise l'écart entre le recruteur qui a le plus de temps libre à l'intérieur de sa journée et celui qui en a le moins, parmi ceux qui ont au moins deux entretiens ce jour-là |
 | `recruiter-idle-max` | minimise le plus long temps libre à l'intérieur de la journée d'un recruteur : la journée où quelqu'un attend le plus |
 | `recruiter-load` | répartit le travail entre les recruteurs : minimise le temps que le recruteur le plus chargé passe en entretien, puis celui du suivant, et ainsi de suite (voir plus bas) |
+| `regret` | répartit équitablement les préférences : abaisse le regret du candidat le moins bien servi, ce qu'il obtient au-dessus du mieux qu'il pouvait avoir, puis celui du suivant, et ainsi de suite (voir [Recrutement](#recrutement)) |
+| `preferences` | minimise les notes que les candidats donnent à ce qu'ils obtiennent (`choose`), additionnées : 1 est la meilleure, et un choix non tenu compte sa plus mauvaise note |
+| `recruiter-shortfall` | minimise les rencontres qui manquent pour amener chaque recruteur à son `min-meetings` ; en premier, il fait des minimums des règles partout où ils peuvent être tenus |
 | `panel-spread` | minimise l'écart entre le jury qui tient le plus d'entretiens et celui qui en tient le moins, parmi les jurys nommés (`panels`) : des journées de même longueur ; un jury que personne ne rencontre n'en tient aucun |
 | `candidate-wait` | minimise l'attente des candidats entre deux entretiens d'une même journée (utile quand `max-gap` n'est pas `0`) |
 | `candidate-breaks` | minimise le nombre de fois où un candidat attend entre deux entretiens d'une même journée, chaque attente comptée une fois quelle qu'en soit la durée |
@@ -1626,12 +1666,17 @@ coloration des arêtes (Gabow & Kariv, 1982), comme à un salon de l'emploi
 recevoir plus de candidats, un sac à dos des heures de chaque recruteur
 (Kellerer et al., 2004) ; et, pour savoir quand aucun ne répartit mieux le
 travail, un semi-couplage optimal du travail que plusieurs recruteurs
-peuvent faire (Harvey et al., 2006). Quatre objectifs en viennent aussi : le minimax
-lexicographique de l'allocation équitable, sur les rencontres des candidats
-et des recruteurs et sur le temps des recruteurs en entretien (`fair-share`,
-`recruiter-fair-share` et `recruiter-load` ; Luss, 1999), et le
-problème de la perturbation minimale des emplois du temps (`changes` ;
-Müller et al., 2005). Les organisations, dont n'importe quel délégué peut
+peuvent faire (Harvey et al., 2006). Cinq objectifs en viennent aussi : le
+minimax lexicographique de l'allocation équitable, sur les rencontres des
+candidats et des recruteurs, sur le temps des recruteurs en entretien et
+sur les regrets des candidats (`fair-share`, `recruiter-fair-share`,
+`recruiter-load` et `regret` ; Luss, 1999), et le problème de la
+perturbation minimale des emplois du temps (`changes` ; Müller et al.,
+2005). Les notes que les candidats donnent aux recruteurs parmi lesquels
+ils choisissent, et le regret, sont ceux du problème d'affectation
+d'entretiens de CSPLib (`preferences` et `regret` ; Simonis, s.d.), le
+moindre regret de chacun étant trouvé par la méthode hongroise (Kuhn,
+1955). Les organisations, dont n'importe quel délégué peut
 tenir chacune des rencontres, sont les préférences complexes des salons
 professionnels (Ernst et al., 2008).
 
@@ -1668,6 +1713,9 @@ professionnels (Ernst et al., 2008).
   10*(1), 196–210. https://doi.org/10.1137/0110015
 - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). *Knapsack problems*.
   Springer. https://doi.org/10.1007/978-3-540-24777-7
+- Kuhn, H. W. (1955). The Hungarian method for the assignment problem.
+  *Naval Research Logistics Quarterly, 2*(1–2), 83–97.
+  https://doi.org/10.1002/nav.3800020109
 - Lim, A., & Zhang, X. (2007). A two-stage heuristic with ejection pools
   and generalized ejection chains for the vehicle routing problem with time
   windows. *INFORMS Journal on Computing, 19*(3), 443–457.
@@ -1695,6 +1743,9 @@ professionnels (Ernst et al., 2008).
   *Principles and practice of constraint programming — CP98* (Lecture Notes in
   Computer Science, Vol. 1520, pp. 417–431). Springer.
   https://doi.org/10.1007/3-540-49481-2_30
+- Simonis, H. (n.d.). CSPLib problem 062: Interview assignment problem. In
+  C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.), *CSPLib:
+  A problem library for constraints*. http://www.csplib.org/Problems/prob062
 
 ## Licence
 

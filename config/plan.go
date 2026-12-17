@@ -936,7 +936,7 @@ func (m *matcher) coverOutside(iv planning.Interview, rank int, place string, ta
 		}
 
 		r := outside[i]
-		if k := p.Requests[r].Choice; k == 0 || !chose[k] {
+		if k := p.Requests[r].Choice; (k == 0 || !chose[k]) && !m.sameChosen(r, chosen) {
 			if k > 0 {
 				chose[k] = true
 			}
@@ -966,6 +966,20 @@ func (m *matcher) coverOutside(iv planning.Interview, rank int, place string, ta
 	})
 
 	return found[:min(len(found), 16)]
+}
+
+// sameChosen tells whether request r, of a choice, has the recruiter of
+// one of chosen, of another choice: choices that share recruiters meet each
+// once (see planning.Request.Choice), and an interview with one of them
+// holds one of these choices.
+func (m *matcher) sameChosen(r int, chosen []int) bool {
+	req := &m.p.Requests[r]
+
+	return req.Choice > 0 && len(req.With) == 0 && slices.ContainsFunc(chosen, func(q int) bool {
+		other := &m.p.Requests[q]
+
+		return other.Choice > 0 && len(other.With) == 0 && other.Recruiter == req.Recruiter
+	})
 }
 
 // subset tells whether every element of a is in b.
@@ -1087,6 +1101,8 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 				item.Content = append(item.Content, scalar("share"), plain(fmt.Sprintf("%d/%d", sc.Held, sc.Asked)))
 			case planning.MinRecruiterLoad:
 				item.Content = append(item.Content, scalar("rank"), number(sc.Rank))
+			case planning.MinRegret:
+				item.Content = append(item.Content, scalar("regret"), number(sc.Regret))
 			default:
 			}
 

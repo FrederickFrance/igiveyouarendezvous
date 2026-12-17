@@ -141,6 +141,13 @@ type Recruiter struct {
 	// Capacity is how many candidates they receive at once, in one sitting
 	// (see planning.Recruiter.Capacity); nought or one, one at a time.
 	Capacity int `yaml:"capacity"`
+	// MinMeetings and MaxMeetings are the fewest meetings held with them
+	// that the objective recruiter-shortfall asks for, and the most the
+	// schedule holds (see planning.Recruiter.MinMeetings and MaxMeetings):
+	// the interviews a company wants at a job fair. Nought: none asked,
+	// and no limit.
+	MinMeetings int `yaml:"min-meetings"`
+	MaxMeetings int `yaml:"max-meetings"`
 }
 
 // Candidate is a candidate of the problem file.
@@ -151,6 +158,9 @@ type Candidate struct {
 	// Meetings lists the meetings with several recruiters at once, held as
 	// given: a candidate may meet a recruiter in several of them.
 	Meetings []Meeting
+	// Choose lists the interviews to choose among recruiters, with the
+	// scores the candidate gives them (see Choose).
+	Choose Chooses
 	// Priority ranks the candidate (objective "priorities"): one candidate
 	// outranks any number of candidates of lower priority. 1 by default.
 	Priority     int
@@ -185,6 +195,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	var raw struct {
 		Meet         *Meets       `yaml:"meet"`
 		Meetings     []Meeting    `yaml:"meetings"`
+		Choose       Chooses      `yaml:"choose"`
 		Priority     *int         `yaml:"priority"`
 		Availability Availability `yaml:"availability"`
 		Duration     Length       `yaml:"duration"`
@@ -201,7 +212,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	missing := 0
 
 	if raw.Meet == nil {
-		if raw.Meetings == nil {
+		if raw.Meetings == nil && raw.Choose == nil {
 			missing = n.Line
 		}
 
@@ -211,6 +222,8 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	switch {
 	case raw.Together && len(raw.Meetings) > 0:
 		return fmt.Errorf("line %d: together makes one meeting of meet: write it in meetings instead", n.Line)
+	case raw.Together && len(raw.Choose) > 0:
+		return fmt.Errorf("line %d: together makes one meeting of meet: no interviews to choose besides", n.Line)
 	case raw.Priority != nil && *raw.Priority < 1:
 		return fmt.Errorf("line %d: the priority is 1 or more", n.Line)
 	case raw.Together && slices.ContainsFunc(*raw.Meet, func(m Meet) bool { return m.Rank > 0 }):
@@ -220,7 +233,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	}
 
 	*c = Candidate{
-		Meet: *raw.Meet, Meetings: raw.Meetings, Availability: raw.Availability, Duration: Duration(raw.Duration),
+		Meet: *raw.Meet, Meetings: raw.Meetings, Choose: raw.Choose, Availability: raw.Availability, Duration: Duration(raw.Duration),
 		Together: raw.Together, Place: NormalizeName(raw.Place), Track: NormalizeName(raw.Track), Required: raw.Required,
 		missing: missing,
 	}
@@ -290,8 +303,8 @@ var problemKeys = shape{
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
 	"rooms":         nil, "break-spread": nil, "precedences": nil,
-	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil, "capacity": nil}},
-	"candidates": {"*": {"meet": nil, "meetings": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "required": nil}},
+	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil, "capacity": nil, "min-meetings": nil, "max-meetings": nil}},
+	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
 }
 
@@ -567,6 +580,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		r := planning.Recruiter{
 			Name: e.Name, Duration: time.Duration(e.Value.Duration), MinGap: time.Duration(f.RecruiterMinGap),
 			Continuous: e.Value.Continuous, Capacity: e.Value.Capacity,
+			MinMeetings: e.Value.MinMeetings, MaxMeetings: e.Value.MaxMeetings,
 		}
 		if e.Value.MinGap != nil {
 			r.MinGap = time.Duration(*e.Value.MinGap)
@@ -620,6 +634,10 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		}
 
 		if p.Requests, err = meetings(p.Requests, c, e, recruiters, o.Duration, number); err != nil {
+			return nil, o, err
+		}
+
+		if p.Requests, err = chooses(p, p.Requests, c, e, recruiters); err != nil {
 			return nil, o, err
 		}
 	}
@@ -832,6 +850,66 @@ func meetsOf(p *planning.Problem, c int, who string, line int, meet Meets, recru
 	return requests, number, entry, nil
 }
 
+// chooses adds the requests of the groups of choose of candidate c (entry
+// e) to requests and returns them: Count choices of each group, numbered
+// after those of meet, each among the recruiters of the group, with their
+// scores. Several groups may share recruiters; a recruiter met in any case,
+// alone or in a jury of meet, is not one to choose too. The members of a
+// team of meet are not met in any case, but by one of them: they may be.
+func chooses(p *planning.Problem, requests []planning.Request, c int, e Entry[Candidate], recruiters map[string]int) ([]planning.Request, error) {
+	choice := 0
+	inMeet := map[int]bool{}
+
+	for i := range requests {
+		if r := &requests[i]; r.Candidate == c && r.Meeting == 0 {
+			choice = max(choice, r.Choice)
+			inMeet[r.Recruiter] = true
+
+			for _, h := range r.With { // a member of a jury of meet, met in any case too
+				inMeet[h] = true
+			}
+		}
+	}
+
+	for _, g := range e.Value.Choose {
+		seen := map[int]bool{}
+
+		var alts []planning.Request
+
+		for _, a := range g.Among {
+			h, ok := recruiters[NormalizeName(a.Recruiter)]
+
+			switch {
+			case !ok:
+				return nil, fmt.Errorf("line %d: candidate %s: %q is not a recruiter of the file: choose is among recruiters", g.Line, e.Name, a.Recruiter)
+			case inMeet[h]:
+				return nil, fmt.Errorf("line %d: candidate %s: %s is in meet and in choose: one to meet in any case, or one to choose", g.Line, e.Name, p.Recruiters[h].Name)
+			case seen[h]:
+				return nil, fmt.Errorf("line %d: candidate %s: %s is given twice in one choose", g.Line, e.Name, p.Recruiters[h].Name)
+			}
+
+			seen[h] = true
+			alts = append(alts, planning.Request{Candidate: c, Recruiter: h, Score: a.Score})
+		}
+
+		if g.Count > len(alts) {
+			return nil, fmt.Errorf("line %d: candidate %s: choose %d among %d", g.Line, e.Name, g.Count, len(alts))
+		}
+
+		for range g.Count {
+			choice++
+
+			for i := range alts {
+				req := alts[i]
+				req.Choice = choice
+				requests = append(requests, req)
+			}
+		}
+	}
+
+	return requests, nil
+}
+
 // meetings adds the meetings of candidate c (entry e) to requests, numbered
 // after number, those already made (the teams of meet): each lasts its own
 // duration, or else the candidate's, or else the default of the file,
@@ -907,7 +985,7 @@ func groups(key string, names [][]string, recruiters map[string]int) ([][]int, e
 // has an availability by date. It does not check that they are free at the
 // same time.
 func (f *File) daysLeft(c Candidate, date string) int {
-	return f.daysLeftOf([]Availability{c.Availability}, c.Meet, c.Meetings, date)
+	return f.daysLeftOf([]Availability{c.Availability}, append(slices.Clone(c.Meet), c.Choose.meets()...), c.Meetings, date)
 }
 
 // daysLeftOf is daysLeft for whoever of people, any one of whom will do (the
@@ -1066,7 +1144,7 @@ func (f *File) Next(p *planning.Problem, s *planning.Schedule) (*File, error) {
 			}
 
 			if bare[name] { // a delegate, and nothing more
-				dropKeys(cand, "meet", "meetings")
+				dropKeys(cand, "meet", "meetings", "choose")
 			}
 
 			kept = append(kept, key, cand) // all or nothing: their meetings are all left

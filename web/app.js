@@ -9,6 +9,7 @@ const examples = [
   { file: "simple.yaml", en: "A day of interviews", fr: "Une journée d'entretiens" },
   { file: "panel.yaml", en: "A selection panel", fr: "Une commission de recrutement" },
   { file: "assessors.yaml", en: "One assessor among three", fr: "Un évaluateur parmi trois" },
+  { file: "jobfair.yaml", en: "A job fair: three companies of six, by preference", fr: "Un forum des métiers : trois entreprises sur six, par préférence" },
   { file: "sitting.yaml", en: "A group exercise, then interviews", fr: "Un exercice collectif, puis des entretiens" },
   { file: "team.yaml", en: "A hiring team, two candidates at a time", fr: "Une équipe de recrutement, deux candidats à la fois" },
   { file: "session.yaml", en: "A recruiting session by half-days", fr: "Une séance de recrutement par demi-journées" },
@@ -53,6 +54,9 @@ const objectives = [
   { name: "span", en: "Over as soon as possible", fr: "Tout fini le plus tôt possible" },
   { name: "changes", en: "Interviews of the start plan kept where they were", fr: "Entretiens du plan de départ gardés à leur place" },
   { name: "changed-agendas", en: "Fewest people whose agenda changes from the start plan", fr: "Le moins de personnes dont l'agenda change par rapport au plan de départ" },
+  { name: "regret", en: "Preferences shared out fairly, the worst served first", fr: "Préférences réparties équitablement, les moins bien servis d'abord" },
+  { name: "preferences", en: "The best scores the candidates gave", fr: "Les meilleures notes données par les candidats" },
+  { name: "recruiter-shortfall", en: "Each recruiter brought to their minimum of meetings", fr: "Chaque recruteur amené à son minimum de rencontres" },
 ];
 
 const texts = {
@@ -78,6 +82,7 @@ const texts = {
     from: "From",
     to: "To",
     timeLimit: "Search for at most",
+    showScores: "Show the candidates' scores (choose), in the result and the table",
     periodHelp: "Leave the dates empty to plan the period of the file. The search also stops when it no longer improves.",
     plan: "Plan",
     check: "Check the file",
@@ -170,6 +175,7 @@ const texts = {
     from: "Du",
     to: "Au",
     timeLimit: "Chercher au plus",
+    showScores: "Afficher les notes des candidats (choose), dans le résultat et le tableau",
     periodHelp: "Laissez les dates vides pour planifier la période du fichier. La recherche s'arrête aussi quand elle ne s'améliore plus.",
     plan: "Planifier",
     check: "Vérifier le fichier",
@@ -689,6 +695,10 @@ function plan() {
 
   if (chosen.length > 0) {
     args.push("-objectives", chosen.join(","));
+  }
+
+  if ($("show-scores").checked) { // the scores are the candidates' own: shown when asked only
+    args.push("-show-scores", "both");
   }
 
   if ($("from").value) {

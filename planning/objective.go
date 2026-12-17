@@ -300,6 +300,44 @@ const (
 	// interview would have to be cut between two recruiters, among other
 	// cases, the best load is above that bound, and is not proven.
 	MinRecruiterLoad
+	// MinPreferences minimises the scores the candidates give what they
+	// get (Request.Score): the score of the alternative held of each of
+	// their choices with scores, or the worst score of the choice when none
+	// is, summed over the candidates. A candidate who is not served counts
+	// the worst of each choice: holding nothing is never better than
+	// holding the least wanted alternative. It is the first objective of
+	// the interview assignment problem of CSPLib (Simonis, n.d.): three
+	// interviews among fifteen companies, each scored from 1, "very
+	// interested", to 5, "not at all".
+	//
+	// References:
+	//
+	//   - Simonis, H. (n.d.). CSPLib problem 062: Interview assignment
+	//     problem. In C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P.
+	//     Gent (Eds.), CSPLib: A problem library for constraints.
+	//     http://www.csplib.org/Problems/prob062
+	MinPreferences
+	// MinRegret shares the preferences out fairly between the candidates,
+	// the worst served first: the regret of a candidate is the sum of the
+	// scores they get, as MinPreferences counts them, less the least sum
+	// any schedule could give them, each alternative held once at most;
+	// the highest regret is lowered first, then the next, and so on — the
+	// lexicographic minimax of Luss (1999), on the regrets. One candidate
+	// with a regret of 3 outranks any number with a regret of 2. The
+	// interview assignment problem of CSPLib asks for the highest regret
+	// first, then for the sum of the scores: this, then MinPreferences.
+	//
+	// It stands for one criterion, with its own Score, per regret a
+	// candidate may have, the highest first: how many candidates have
+	// exactly that regret, the fewer the better.
+	MinRegret
+	// MinShortfall minimises the meetings missing to bring each recruiter
+	// to their minimum (Recruiter.MinMeetings), summed over the recruiters:
+	// a company that came for five interviews and has three counts two.
+	// Listed first, it makes the minimums rules wherever they can be kept,
+	// as the lower bounds of the companies in the interview assignment
+	// problem of CSPLib (Simonis, n.d.).
+	MinShortfall
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -332,6 +370,9 @@ var objectiveNames = map[Objective][2]string{
 	MinChangedAgendas:      {"changed-agendas", "minimise the people whose agenda differs from the schedule to start from: an interview moved, cancelled or added"},
 	MaxRecruiterFairShare:  {"recruiter-fair-share", "share the meetings out fairly between the recruiters: raise the share of what was asked of them that the worst-served recruiter gets, then the next, and so on"},
 	MinRecruiterLoad:       {"recruiter-load", "share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on"},
+	MinPreferences:         {"preferences", "minimise the scores the candidates give what they get, summed: 1 is the best"},
+	MinRegret:              {"regret", "share the preferences out fairly: lower the regret of the worst-served candidate, then the next, and so on"},
+	MinShortfall:           {"recruiter-shortfall", "minimise the meetings missing to bring each recruiter to their minimum (min-meetings)"},
 }
 
 // AllObjectives lists every objective.
@@ -341,6 +382,7 @@ func AllObjectives() []Objective {
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterLoad, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
 		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
+		MinRegret, MinPreferences, MinShortfall,
 	}
 }
 
@@ -411,7 +453,8 @@ func ParseObjectives(list string) ([]Objective, error) {
 // criterion is one level of the lexicographic optimisation: an objective,
 // and the level it counts: the priority for MaxPriorities, the days left for
 // MaxUrgency, the share for MaxFairShare and MaxRecruiterFairShare, the rank
-// of the recruiter, from 1 for the most loaded, for MinRecruiterLoad.
+// of the recruiter, from 1 for the most loaded, for MinRecruiterLoad, the
+// regret for MinRegret.
 type criterion struct {
 	obj   Objective
 	level int
@@ -466,8 +509,8 @@ func searchCriteria(p *Problem, objectives []Objective) []criterion {
 // one criterion per priority of the candidates who have requests, the
 // highest first, MaxUrgency for one per number of days left, the fewest
 // first, MaxFairShare for one per share a candidate may get short of all,
-// the least first, and MinRecruiterLoad for one per recruiter, the most
-// loaded first.
+// the least first, MinRecruiterLoad for one per recruiter, the most
+// loaded first, and MinRegret for one per regret, the highest first.
 func criteria(p *Problem, objectives []Objective) []criterion {
 	var out []criterion
 
@@ -484,6 +527,12 @@ func criteria(p *Problem, objectives []Objective) []criterion {
 		case MinRecruiterLoad:
 			for rank := range p.Recruiters {
 				out = append(out, criterion{obj: obj, level: rank + 1})
+			}
+
+			continue
+		case MinRegret:
+			for regret := p.preferences().most; regret > 0; regret-- {
+				out = append(out, criterion{obj: obj, level: regret})
 			}
 
 			continue
@@ -546,6 +595,8 @@ func (cr criterion) score(value int) Score {
 		sc.Held, sc.Asked = cr.share.held, cr.share.asked
 	case MinRecruiterLoad:
 		sc.Rank = cr.level
+	case MinRegret:
+		sc.Regret = cr.level
 	default:
 	}
 
