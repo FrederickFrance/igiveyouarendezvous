@@ -980,12 +980,12 @@ func TestTheOutputsAreFilesOfTheirOwn(t *testing.T) {
 	}
 
 	for args, want := range map[string]string{
-		"-rest " + problem:                  "-rest " + problem + " would write over the problem file",
-		"-out " + problem:                   "-out " + problem + " would write over the problem file",
-		"-out " + plan + " -csv " + plan:    "-out and -csv write the same file, " + plan,
-		"-csv ./x.csv -rest " + "x.csv":     "-csv and -rest write the same file, x.csv",
-		"-start " + plan + " -rest " + plan: "-rest " + plan + " would write over the plan to start from",
-		"-rest " + link:                     "-rest " + link + " would write over the problem file",
+		"-rest " + problem:               "-rest " + problem + " would write over the problem file",
+		"-out " + problem:                "-out " + problem + " would write over the problem file",
+		"-out " + plan + " -csv " + plan: "-out and -csv write the same file, " + plan,
+		"-csv " + filepath.Join(dir, "x.csv") + " -rest " + dir + "/./x.csv": "-csv and -rest write the same file, " + dir + "/./x.csv",
+		"-start " + plan + " -rest " + plan:                                  "-rest " + plan + " would write over the plan to start from",
+		"-rest " + link:                                                      "-rest " + link + " would write over the problem file",
 	} {
 		err := run(t.Context(), append(strings.Fields(args), problem), strings.NewReader(""), io.Discard, io.Discard)
 		require.EqualError(t, err, want, args)

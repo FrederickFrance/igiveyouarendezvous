@@ -478,18 +478,6 @@ func ranksFollow(p *planning.Problem, ivs []planning.Interview, held [][]int) bo
 	return true
 }
 
-// rankOf returns the rank of what interview iv holds, its first request
-// that has one, 0 for none.
-func rankOf(p *planning.Problem, iv planning.Interview) int {
-	for _, r := range iv.Requests {
-		if req := &p.Requests[r]; req.Rank > 0 {
-			return req.Rank
-		}
-	}
-
-	return 0
-}
-
 // optionsOf returns the ways interview iv, its recruiters sorted, may hold
 // requests not taken yet, at rank and place (see weight), the best weighed
 // first:
@@ -828,8 +816,12 @@ func (m *matcher) coverOutside(iv planning.Interview, rank int, place string, ta
 
 		req := &p.Requests[r]
 
+		// In their one interview, whatever else is: the most requests win a
+		// tie anyway, but tried in or out one by one, the requests of a
+		// candidate with twenty of them would keep the search below busy up
+		// to its limit of work.
 		if together && req.Choice == 0 {
-			sure = append(sure, r) // in their one interview, whatever else is
+			sure = append(sure, r)
 
 			continue
 		}
@@ -974,7 +966,7 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 			}
 
 			item.Content = append(item.Content, scalar("time"), plain(when.String()), scalar("recruiters"), names(who))
-			if rank := rankOf(p, iv); rank > 0 {
+			if rank := rankAmong(p, iv.Requests); rank > 0 {
 				item.Content = append(item.Content, scalar("rank"), number(rank))
 			}
 

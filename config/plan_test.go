@@ -959,3 +959,30 @@ candidates:
 	require.Len(t, cleaned.Rejected, 1)
 	require.Contains(t, cleaned.Rejected[0].Reason, "one choice of which is enough")
 }
+
+// A candidate met by twenty recruiters together has one interview, read back
+// whole, at once.
+func TestTwentyRecruitersMetTogetherReadBack(t *testing.T) {
+	t.Parallel()
+
+	var names []string
+	for i := range 20 {
+		names = append(names, fmt.Sprint("R", i+1))
+	}
+
+	f, err := Parse([]byte("from: 2026-12-10\nday: 09:00-13:00\nduration: 1h\nrecruiters: {" + strings.Join(names, ": , ") +
+		": }\ncandidates:\n  Ana: {meet: [" + strings.Join(names, ", ") + "], together: true}\n"))
+	require.NoError(t, err)
+
+	p, o, err := f.Problem(string(f.From), string(f.To))
+	require.NoError(t, err)
+
+	plan, err := ReadPlan([]byte("from: 2026-12-10\nto: 2026-12-10\ncandidates:\n  Ana:\n    fixed: true\n    interviews:\n"+
+		"      - {date: 2026-12-10, time: 09:00-10:00, recruiters: ["+strings.Join(names, ", ")+"]}\n"), p, true)
+	require.NoError(t, err)
+	require.Len(t, plan.Schedule.Interviews[0].Requests, 20)
+
+	cleaned, err := planning.Clean(p, o, plan.Schedule)
+	require.NoError(t, err)
+	require.Empty(t, cleaned.Rejected)
+}
