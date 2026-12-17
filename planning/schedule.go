@@ -195,9 +195,10 @@ func checkRules(p *Problem, opts Options, s *Schedule) error {
 
 	held := make([]int, len(p.Requests))
 	breaks := o.everyDay(o.Breaks)
+	g := newCheckIndex(p)
 
 	for _, iv := range s.Interviews {
-		if err := checkInterview(p, o, iv, held, breaks); err != nil {
+		if err := checkInterview(p, o, iv, held, breaks, g); err != nil {
 			return err
 		}
 	}
@@ -516,7 +517,28 @@ func checkMeetingsWhole(p *Problem, s *Schedule) error {
 	return nil
 }
 
-func checkInterview(p *Problem, o Options, iv Interview, held []int, breaks []Interval) error {
+// checkIndex is what checkGathering reads of a problem, made once for all
+// the interviews of a schedule: the unit of each request (see
+// Problem.units), and the requests of each candidate, in their order.
+type checkIndex struct {
+	unit []int
+	mine [][]int
+}
+
+func newCheckIndex(p *Problem) *checkIndex {
+	g := &checkIndex{mine: make([][]int, len(p.Candidates))}
+	g.unit, _ = p.units()
+
+	for r := range p.Requests {
+		if c := p.Requests[r].Candidate; c >= 0 && c < len(g.mine) {
+			g.mine[c] = append(g.mine[c], r)
+		}
+	}
+
+	return g
+}
+
+func checkInterview(p *Problem, o Options, iv Interview, held []int, breaks []Interval, g *checkIndex) error {
 	if iv.Candidate < 0 || iv.Candidate >= len(p.Candidates) {
 		return fmt.Errorf("interview with unknown candidate %d", iv.Candidate)
 	}
@@ -547,7 +569,7 @@ func checkInterview(p *Problem, o Options, iv Interview, held []int, breaks []In
 
 	recruiters = p.gather(iv.Requests)
 
-	if err := checkGathering(p, o, iv, recruiters, meeting); err != nil {
+	if err := checkGathering(p, o, iv, recruiters, meeting, g); err != nil {
 		return err
 	}
 
@@ -779,7 +801,7 @@ func gapError(r Recruiter, gap time.Duration, a, b Interval, places []string, pa
 // checkGathering verifies who meets candidate c in interview iv: the whole
 // of one meeting and nobody else, or the rules of the panels, the joint
 // groups and Candidate.Together outside meetings.
-func checkGathering(p *Problem, o Options, iv Interview, recruiters []int, meeting int) error {
+func checkGathering(p *Problem, o Options, iv Interview, recruiters []int, meeting int, g *checkIndex) error {
 	c := iv.Candidate
 	candidate := p.Candidates[c].Name
 
@@ -792,14 +814,13 @@ func checkGathering(p *Problem, o Options, iv Interview, recruiters []int, meeti
 	if meeting > 0 {
 		var all []int
 
-		for r := range p.Requests {
-			req := &p.Requests[r]
-			if req.Candidate == c && req.Meeting == meeting {
+		for _, r := range g.mine[c] {
+			if p.Requests[r].Meeting == meeting {
 				all = append(all, r)
 			}
 		}
 
-		if ok, who := gathered(p, all, iv.Requests); !ok {
+		if ok, who := gathered(p, g.unit, all, iv.Requests); !ok {
 			return fmt.Errorf("%s meets %s in one interview, without anybody else", candidate, who)
 		}
 
@@ -820,16 +841,7 @@ func checkGathering(p *Problem, o Options, iv Interview, recruiters []int, meeti
 	}
 
 	if p.Candidates[c].Together {
-		var all []int
-
-		for r := range p.Requests {
-			req := &p.Requests[r]
-			if req.Candidate == c {
-				all = append(all, r)
-			}
-		}
-
-		if ok, _ := gathered(p, all, iv.Requests); !ok {
+		if ok, _ := gathered(p, g.unit, g.mine[c], iv.Requests); !ok {
 			return fmt.Errorf("%s meets everybody together, in one interview", candidate)
 		}
 	}
@@ -843,9 +855,7 @@ func checkGathering(p *Problem, o Options, iv Interview, recruiters []int, meeti
 // that time, and one alternative of each choice (see Request.Choice). A
 // gathering made of guests only has nobody to be held around: it is held
 // whole. It also returns who is needed, in words, for a message.
-func gathered(p *Problem, all, held []int) (bool, string) {
-	unit, _ := p.units()
-
+func gathered(p *Problem, unit, all, held []int) (bool, string) {
 	guests := true // all of them: then nobody is let off
 	for _, r := range all {
 		guests = guests && p.Requests[r].Optional

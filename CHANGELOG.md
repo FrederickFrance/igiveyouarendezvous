@@ -7,6 +7,26 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.50.1] - 2026-12-17 "Tom Cutler" 🧽
+
+A version of cleaning: nothing it plans, writes or says changes.
+
+### Changed
+
+- **Starting from a fixed plan of hundreds of candidates is quick again.**
+  Each interview of the plan was checked with what each request stands for
+  counted afresh, for every candidate added: starting from a plan of 300
+  candidates with ten meetings each took fifty seconds before the search
+  began, and now takes five.
+- **A pull request plays a third of the comparisons with an exhaustive
+  search** (`DEEP_FEW=3`): its checks take about half the time. The pushes
+  on `dev` and `main`, the weekly run and the deep run play them all.
+- The tests: the winner of the workers that end on the same score is
+  chosen by a function of its own, tested without a race of goroutines,
+  which one processor could not show; the test of the outputs writes in a
+  folder of its own, whatever breaks; a candidate met by twenty recruiters
+  together reads back from a plan at once.
+
 ## [0.50.0] - 2026-12-15 "Angus MacGyver" 📎
 
 ### Changed

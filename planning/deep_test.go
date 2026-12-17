@@ -22,13 +22,15 @@ import (
 //
 //	DEEP_FROM=<seed> DEEP_SEEDS=1 go test -run <the test> ./planning/
 //
-// plays that problem again.
+// plays that problem again. DEEP_FEW=3, which the CI gives a pull request,
+// keeps the first third of the problems of each test, one at least: the
+// pushes on the branches, the weekly run and the deep run play them all.
 func deepSeeds(t testing.TB, n int) iter.Seq[uint64] {
 	t.Helper()
 
-	from, count := uint64(0), uint64(n)
+	from, count, few := uint64(0), uint64(n), uint64(1)
 
-	for name, value := range map[string]*uint64{"DEEP_FROM": &from, "DEEP_SEEDS": &count} {
+	for name, value := range map[string]*uint64{"DEEP_FROM": &from, "DEEP_SEEDS": &count, "DEEP_FEW": &few} {
 		text := os.Getenv(name)
 		if text == "" {
 			continue
@@ -40,6 +42,10 @@ func deepSeeds(t testing.TB, n int) iter.Seq[uint64] {
 		}
 
 		*value = v
+	}
+
+	if few > 1 && os.Getenv("DEEP_SEEDS") == "" {
+		count = (count + few - 1) / few // one at least, of one or more
 	}
 
 	return func(yield func(uint64) bool) {
@@ -131,5 +137,7 @@ func deepRecord(t testing.TB, variable, name, line string) {
 // what a test knows of those, such as how many days of them a move can work
 // on, says nothing of the problems a deep run draws.
 func usualSeeds() bool {
-	return os.Getenv("DEEP_FROM") == "" && os.Getenv("DEEP_SEEDS") == ""
+	few := os.Getenv("DEEP_FEW")
+
+	return os.Getenv("DEEP_FROM") == "" && os.Getenv("DEEP_SEEDS") == "" && (few == "" || few == "1")
 }

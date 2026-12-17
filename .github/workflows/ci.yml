@@ -51,6 +51,11 @@ jobs:
         # comparisons with an exhaustive search take five of them here, and
         # every version adds some. A slow runner must not fail a sound change.
         run: go test -timeout 20m -coverpkg=./... -coverprofile=coverage.out ./...
+        env:
+          # A pull request plays a third of the problems of each comparison
+          # with an exhaustive search (see deepSeeds): its checks are waited
+          # for. The pushes on dev and main, after it, play them all.
+          DEEP_FEW: ${{ github.event_name == 'pull_request' && '3' || '1' }}
       - name: Coverage
         run: go tool cover -func=coverage.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
 

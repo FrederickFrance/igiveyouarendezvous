@@ -496,19 +496,8 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		done.moves = append(done.moves, s.moves)
 	}
 
-	s := searchers[0]
-	for _, other := range searchers[1:] {
-		if compare(other.best.score, s.best.score) < 0 {
-			s = other
-		}
-	}
-
-	// Several workers often end on the same score with different schedules:
-	// the first of them wins, whichever finished first, so that the same
-	// seeds and moves give the same schedule. When Progress reported
-	// another one last, the result is told too: the end of the progress is
-	// the result.
-	if reporter != nil && reporter != s && compare(reporter.best.score, s.best.score) == 0 {
+	s, again := winner(searchers, reporter)
+	if again {
 		tell(s, s.moves, true)
 	}
 
@@ -5131,6 +5120,24 @@ func (s *searcher) guestReturns(continuous bool, cand int, plan []placed) int {
 type guestVisit struct {
 	start         time.Duration
 	with, without bool
+}
+
+// winner returns the worker whose best schedule is the result of the
+// workers, the best: several workers often end on the same score with
+// different schedules, and the first of them wins, whichever finished
+// first, so that the same seeds and moves give the same schedule. It also
+// tells whether the result must be told again (see SearchOptions.Progress):
+// when the worker reporter, told last, holds another schedule of that score,
+// the end of the progress is the result all the same.
+func winner(searchers []*searcher, reporter *searcher) (*searcher, bool) {
+	s := searchers[0]
+	for _, other := range searchers[1:] {
+		if compare(other.best.score, s.best.score) < 0 {
+			s = other
+		}
+	}
+
+	return s, reporter != nil && reporter != s && compare(reporter.best.score, s.best.score) == 0
 }
 
 func (s *searcher) snapshot() solution {
