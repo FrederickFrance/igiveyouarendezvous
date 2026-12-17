@@ -7,6 +7,24 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.51.1] - 2026-12-17 "Harry Tuttle" 🔧
+
+A fix: nothing the program plans, writes or says changes.
+
+### Fixed
+
+- **The tests pass on macOS** (#81). The sh of macOS is bash 3.2, of
+  2006, which cannot read a `case` inside `$( )` whose patterns do not
+  open with their parenthesis: `scripts/versions.sh`, the weekly watch of
+  the versions, could not be read there, and its two tests failed on every
+  Mac. Every pattern of the scripts now opens with its parenthesis,
+  `(v[0-9]*)`, which every shell reads, and a test keeps it so.
+
+### Changed
+
+- **The tests also run on macOS** in the checks of every change, all of
+  them, so that what only macOS refuses is seen before it is merged.
+
 ## [0.51.0] - 2026-12-17 "Charles Francis Xavier" 🧠
 
 The shares of `fair-share` and of `recruiter-fair-share` are proven far

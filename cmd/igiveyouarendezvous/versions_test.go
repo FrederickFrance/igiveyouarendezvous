@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -117,4 +118,88 @@ func TestTheVersionsWatchIsQuietWhenAllIsUpToDate(t *testing.T) {
 
 	require.Contains(t, out, "No new major version of the modules go.mod requires")
 	require.NotContains(t, out, "would run")
+}
+
+// casePatterns returns the patterns of the case statements of a shell
+// script, each the line it starts, as written: those that open a branch,
+// after "in" or after the ";;" of the branch before. A case may start
+// anywhere on its line, as in y=$(case $x in, and an esac may close its
+// line with ;; or ). It reads the scripts as they are written, a case and
+// its "in" on one line, a pattern on a line of its own; the job of the
+// checks on macOS runs them all the same.
+func casePatterns(script string) []string {
+	var (
+		patterns []string
+		depth    int
+		expect   bool // the next line opens a branch
+	)
+
+	opens := regexp.MustCompile(`(^|[\s;|(])case\s.*\sin$`)
+	closes := regexp.MustCompile(`^esac\b`)
+
+	for line := range strings.SplitSeq(script, "\n") {
+		code := strings.TrimSpace(line)
+		if strings.HasPrefix(code, "#") {
+			continue
+		}
+
+		if i := strings.Index(code, " #"); i >= 0 && !strings.ContainsAny(code[:i], `"'`) {
+			code = strings.TrimSpace(code[:i])
+		}
+
+		switch {
+		case code == "":
+			continue
+		case opens.MatchString(code):
+			depth++
+			expect = true
+
+			continue
+		case closes.MatchString(code):
+			depth--
+			expect = depth > 0 && strings.HasSuffix(code, ";;")
+
+			continue
+		}
+
+		if depth > 0 && expect {
+			patterns = append(patterns, code)
+		}
+
+		expect = depth > 0 && strings.HasSuffix(code, ";;")
+	}
+
+	return patterns
+}
+
+// Every pattern of a case statement opens with its parenthesis, (v[0-9]*):
+// without it, the bash 3.2 that is the sh of macOS takes the parenthesis
+// that closes the pattern for the end of a $( ) around the statement, and
+// cannot read the script at all. Dash and later versions of bash read both.
+func TestTheScriptsOpenEveryCasePatternWithItsParenthesis(t *testing.T) {
+	t.Parallel()
+
+	scripts, err := filepath.Glob(filepath.Join("..", "..", "scripts", "*.sh"))
+	require.NoError(t, err)
+	require.NotEmpty(t, scripts)
+
+	cases := 0
+
+	for _, name := range scripts {
+		data, err := os.ReadFile(name)
+		require.NoError(t, err)
+
+		for _, pattern := range casePatterns(string(data)) {
+			require.True(t, strings.HasPrefix(pattern, "("), "%s: %q opens no parenthesis", filepath.Base(name), pattern)
+
+			cases++
+		}
+	}
+
+	require.Positive(t, cases, "the scripts have case statements to check")
+	require.Equal(t, []string{"(a)", "(*) b ;;", "(c)"}, casePatterns("case $x in\n(a)\n  case $y in\n  (*) b ;; # note\n  esac\n  ;;\n(c)\n  d\n  ;;\nesac\n"),
+		"the patterns of a nested case too, and no line of a branch")
+	require.Equal(t, []string{"v[0-9]*)", "(*) b ;;", "(c) d ;;"},
+		casePatterns("y=$(case $x in\n  v[0-9]*)\n    case $y in\n    (*) b ;;\n    esac ;;\n  (c) d ;;\nesac)\n"),
+		"a case inside $( ), which bash 3.2 misreads, and an esac that ends a branch")
 }

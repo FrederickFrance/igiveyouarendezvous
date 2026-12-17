@@ -59,6 +59,23 @@ jobs:
       - name: Coverage
         run: go tool cover -func=coverage.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # The same tests on macOS, whose sh is bash 3.2, of 2006: a script that
+  # dash and later versions of bash read may not parse there (issue #81),
+  # and the tests of the scripts run them through sh.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Tests on macOS
+        run: go test -timeout 20m ./...
+        env:
+          DEEP_FEW: ${{ github.event_name == 'pull_request' && '3' || '1' }}
+
   # The race detector slows the program down several times over: it runs
   # apart, beside the tests above, and leaves out the comparisons with an
   # exhaustive search (-short): they share nothing between goroutines, so
