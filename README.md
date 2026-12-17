@@ -577,7 +577,7 @@ candidates:
   episode Lille:
     meetings:
       - {with: [Host, Camera], duration: 1h, times: 2}   # two such meetings
-      - {with: [Host, Camera, Nathan], duration: 2h, rank: 2}
+      - {with: [Host, Camera, Nathan], duration: 2h, rank: 2, name: interview}
 ```
 
 `times` repeats a meeting (64 times at most, the most interviews a
@@ -588,7 +588,11 @@ recruiter's, since they are several. The candidate meets all of `meet` and
 all of `meetings`, or nothing; the gaps (`min-gap`, `max-gap`) apply between
 all their interviews, and the `min-gap` of a recruiter between two meetings
 of the same candidate too. `together: true` is a shortcut for one meeting
-with everybody of `meet`, so it does not go with `meetings`.
+with everybody of `meet`, so it does not go with `meetings`. `name` tells a
+meeting apart in a plan file, and nowhere else: the plan says which
+interview holds it, whatever else is alike (see *Following, stopping and
+resuming*); a candidate has one meeting of a name, its copies (`times`)
+aside.
 
 **Places and journeys.** A candidate may have a `place`, such as the city
 of a shoot; the recruiters travel from one to the next. Between two
@@ -1220,7 +1224,11 @@ without (written so: an empty value says nothing of rooms): two juries of
 the same people in two rooms are told apart by it. In a plan that gives
 ranks, an interview without one holds nothing of a rank; a plan without
 any, as plans written before 0.50 are, is read by the order of the
-interviews.
+interviews. One that holds a meeting with a `name` says so,
+`meeting: interview`, and the name decides: the interview holds that
+meeting, and nothing else. Of a candidate whose interviews give names, an
+interview without one holds no named meeting; a name the problem file no
+longer has is read as a recruiter who is no longer in it (see below).
 
 - **A fixed candidate** has been convened: their appointments are kept
   exactly as they are, and the search plans around them. The fixed plans are

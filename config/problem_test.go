@@ -533,7 +533,7 @@ func TestMeetingsOfTheFile(t *testing.T) {
 		"    meetings: [{with: [Host], times: 1000000000}]":                            "Episode: line 5: times is 1000000000: a candidate holds 64 interviews at most",
 		"    meetings: [{with: [Host], duration: 2}]":                                  "Episode: line 5: the duration of a meeting has its unit, such as 45m or 1h",
 		"    meetings: [{with: [Host], rank: first}]":                                  "Episode: line 5: the rank of a meeting is 1, 2... or X for any time",
-		"    meetings: [{with: [Host], length: 1h}]":                                   `Episode: line 5: unknown key "length" in a meeting (known: duration, rank, times, with)`,
+		"    meetings: [{with: [Host], length: 1h}]":                                   `Episode: line 5: unknown key "length" in a meeting (known: duration, name, rank, times, with)`,
 		"    meet: [Host, Camera]\n    together: true\n    meetings: [{with: [Host]}]": "Episode: line 5: together makes one meeting of meet: write it in meetings instead",
 		"    priority: 2":                                                              `Episode: line 5: "meet" is missing: the recruiters to meet (or "meetings")`,
 	} {

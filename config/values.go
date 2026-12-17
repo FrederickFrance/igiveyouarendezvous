@@ -711,6 +711,10 @@ func (j *Journey) unmarshal(n *yaml.Node) error {
 // with nobody else, such as {with: [Host, Camera], duration: 1h, times: 5}
 // (see planning.Request.Meeting).
 type Meeting struct {
+	// Name tells the meeting apart in a plan read back (see ReadPlan), and
+	// nowhere else: given, it is the candidate's only meeting of that name,
+	// its copies (Times) aside; normalised (see NormalizeName).
+	Name     string
 	With     []string // normalised (see NormalizeName)
 	Choice   []int    // of each of With: 0, or the choice it is one alternative of, from 1
 	Duration time.Duration
@@ -759,8 +763,14 @@ func (m *Meeting) unmarshal(n *yaml.Node) error {
 			if err != nil {
 				return fmt.Errorf("line %d: the rank of a meeting is 1, 2... or X for any time", v.Line)
 			}
+		case "name":
+			if v.Kind != yaml.ScalarNode || NormalizeName(v.Value) == "" {
+				return fmt.Errorf("line %d: the name of a meeting tells it apart in a plan, such as jury 2", v.Line)
+			}
+
+			meeting.Name = NormalizeName(v.Value)
 		default:
-			return fmt.Errorf("line %d: unknown key %q in a meeting (known: duration, rank, times, with)", k.Line, k.Value)
+			return fmt.Errorf("line %d: unknown key %q in a meeting (known: duration, name, rank, times, with)", k.Line, k.Value)
 		}
 
 		if err != nil {

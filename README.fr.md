@@ -605,7 +605,7 @@ candidates:
   épisode Lille:
     meetings:
       - {with: [Animatrice, Cadreur], duration: 1h, times: 2}   # deux rencontres pareilles
-      - {with: [Animatrice, Cadreur, Nathan], duration: 2h, rank: 2}
+      - {with: [Animatrice, Cadreur, Nathan], duration: 2h, rank: 2, name: entretien}
 ```
 
 `times` répète une rencontre (64 fois au plus, le plus d'entretiens
@@ -617,7 +617,10 @@ candidat a tout `meet` et tout `meetings`, ou rien ; les écarts (`min-gap`,
 `max-gap`) valent entre tous ses entretiens, et le `min-gap` d'un recruteur
 entre deux rencontres d'un même candidat aussi. `together: true` est un
 raccourci pour une seule rencontre avec tout `meet` : il ne va donc pas avec
-`meetings`.
+`meetings`. `name` distingue une rencontre dans un fichier de planning, et
+nulle part ailleurs : le planning dit quel entretien la tient, quoi que
+d'autre lui ressemble (voir *Suivre, arrêter et reprendre*) ; un candidat a une
+seule rencontre d'un nom, ses copies (`times`) mises à part.
 
 **Lieux et trajets.** Un candidat peut avoir un lieu, `place`, comme la
 ville d'un tournage ; les recruteurs vont de l'un à l'autre. Entre deux
@@ -1280,7 +1283,12 @@ alternative siège dans une salle à elle dit `place: Salle B`, ou
 rien des salles) : deux jurys des mêmes personnes dans deux salles se
 distinguent ainsi. Dans un planning qui donne des rangs, un entretien
 sans rang ne tient rien qui en ait un ; un planning sans aucun rang, comme
-ceux écrits avant la 0.50, se lit par l'ordre des entretiens.
+ceux écrits avant la 0.50, se lit par l'ordre des entretiens. Un entretien
+qui tient une rencontre avec un `name` le dit, `meeting: entretien`, et le
+nom décide : l'entretien tient cette rencontre, et rien d'autre. D'un
+candidat dont les entretiens donnent des noms, un entretien sans nom ne
+tient aucune rencontre nommée ; un nom que le fichier du problème n'a plus
+se lit comme un recruteur qui n'y est plus (voir plus bas).
 
 - **Un candidat figé** (`fixed: true`) a été convoqué : ses rendez-vous sont
   gardés exactement tels quels, et la recherche planifie autour. Les plannings

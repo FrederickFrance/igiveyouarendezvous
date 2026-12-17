@@ -7,6 +7,36 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.52.0] - 2026-12-17 "Rumpelstiltskin" 🧵
+
+A meeting may have a name, which a plan file writes and reads back: the
+interview it names holds that meeting, whatever else is alike.
+
+### Added
+
+- **`name` on a meeting** of `meetings`, such as `{with: [Host, Camera],
+  duration: 1h, name: shoot}`: it tells the meeting apart in a plan file,
+  and nowhere else. A candidate has one meeting of a name, its copies
+  (`times`) aside; two are refused, with the lines of both.
+- **`meeting` in a plan file**: an interview that holds a named meeting
+  says its name, and reads back as that meeting, without the reading by
+  the people, the ranks, the times and the rooms that tells apart those
+  without a name — a rehearsal and a shoot of the same people for as long
+  are no longer read by the order of the problem. Of a candidate whose
+  interviews give names, an interview without one holds no named meeting.
+  A name the problem file no longer has is read as a recruiter who is no
+  longer in it: the plan of a fixed candidate is rejected with an alert,
+  that of another dropped with a note. Plans without names read as before.
+- `planning.Request.MeetingName` carries the name; the search makes nothing
+  of it. `Validate` refuses a meeting with two names, and a name on a
+  request outside meetings.
+
+### Fixed
+
+- **A recruiter without a name in a plan file** (`recruiters: [" "]`) is an
+  error of its line: it was read as no recruiter at all, and the
+  candidate's interviews went without a word.
+
 ## [0.51.1] - 2026-12-17 "Harry Tuttle" 🔧
 
 A fix: nothing the program plans, writes or says changes.
