@@ -64,11 +64,14 @@ majors=$(printf '%s\n' "$requires" | while read -r path version; do
   base=$path
   major=1
   last=${path##*/}
+  # Each pattern opens with its parenthesis: without it, the bash 3.2 of
+  # macOS takes the one that closes it for the end of $( ) and cannot read
+  # the script.
   case $last in
-    v[0-9]*)
+    (v[0-9]*)
       case ${last#v} in
-        *[!0-9]*) ;; # a name that starts with v and a digit, not a version
-        *) base=${path%/*} major=${last#v} ;;
+        (*[!0-9]*) ;; # a name that starts with v and a digit, not a version
+        (*) base=${path%/*} major=${last#v} ;;
       esac
       ;;
   esac

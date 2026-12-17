@@ -217,15 +217,15 @@ run() {
 }
 
 case $mode in
-run)
+(run)
   run_part "${DEEP_PART:-0}" "${DEEP_PARTS:-1}" "${DEEP_OUT:?DEEP_OUT: the directory the part leaves its results in}"
   ;;
-report)
+(report)
   out=${DEEP_OUT:?DEEP_OUT: the directory of the parts}
   mkdir -p "$out" # no part left anything: the report says so
   report
   ;;
-all)
+(all)
   out=$(mktemp -d)
   run_part 0 1 "$out" || true # the report tells, and fails
   status=0
@@ -233,7 +233,7 @@ all)
   rm -rf "$out"
   exit "$status"
   ;;
-*)
+(*)
   echo "usage: $0 [run|report]" >&2
   exit 2
   ;;
