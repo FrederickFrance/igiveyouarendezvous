@@ -152,7 +152,10 @@
 // allocation, on the meetings of the candidates and of the recruiters and
 // on the recruiters' time in interviews (MaxFairShare, MaxRecruiterFairShare
 // and MinRecruiterLoad; Luss, 1999), and the minimal perturbation problem
-// of timetabling (MinChanges; Müller et al., 2005). The
+// of timetabling (MinChanges; Müller et al., 2005). The shares of the
+// first two are proven after the lexicographically optimal flows of a
+// network of capacities (Megiddo, 1974; Fujishige, 1980), in whole
+// meetings by marginal allocation (Federgruen & Groenevelt, 1986). The
 // organisations, any one of whose delegates may hold each of their
 // meetings, are the complex preferences of trade events (Ernst et al.,
 // 2008).
@@ -172,6 +175,13 @@
 //     at trade events with complex preferences. In Proceedings of the
 //     Eighteenth International Conference on Automated Planning and
 //     Scheduling (ICAPS 2008) (pp. 76–82). AAAI Press.
+//   - Federgruen, A., & Groenevelt, H. (1986). Optimal flows in networks with
+//     multiple sources and sinks, with applications to oil and gas lease
+//     investment programs. Operations Research, 34(2), 218–225.
+//     https://doi.org/10.1287/opre.34.2.218
+//   - Fujishige, S. (1980). Lexicographically optimal base of a polymatroid with
+//     respect to a weight vector. Mathematics of Operations Research, 5(2),
+//     186–196. https://doi.org/10.1287/moor.5.2.186
 //   - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring
 //     bipartite graphs and multigraphs. SIAM Journal on Computing, 11(1),
 //     117–129. https://doi.org/10.1137/0211009
@@ -190,6 +200,9 @@
 //   - Luss, H. (1999). On equitable resource allocation problems: A
 //     lexicographic minimax approach. Operations Research, 47(3),
 //     361–378. https://doi.org/10.1287/opre.47.3.361
+//   - Megiddo, N. (1974). Optimal flows in networks with multiple sources and
+//     sinks. Mathematical Programming, 7, 97–107.
+//     https://doi.org/10.1007/BF01585506
 //   - Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation
 //     problem in course timetabling. In E. K. Burke & M. A. Trick
 //     (Eds.), Practice and theory of automated timetabling V (Lecture

@@ -12,7 +12,9 @@ import (
 )
 
 // Rose is there for an hour: Anne, who also asks for Victor, or Bruno, who
-// asks for nobody else, meets her. The fair share gives her to Bruno.
+// asks for nobody else, meets her. The fair share gives her to Bruno, and
+// proves it: Rose serves one meeting, so Anne holds half of hers at best
+// while Bruno holds his.
 const fairForum = `day: 09:00-11:00
 duration: 1h
 objectives: [fair-share, meetings]
@@ -35,7 +37,7 @@ func TestRunSumsUpTheFairShare(t *testing.T) {
 
 	text := out.String()
 	require.Contains(t, text, "Bruno")
-	require.Regexp(t, `\n  1\. fair-share +1/2: 1, all: 1 +not proven\n  2\. meetings +2/3 `, text)
+	require.Regexp(t, `\n  1\. fair-share +1/2: 1, all: 1 +proven optimal\n  2\. meetings +2/3 `, text)
 	require.NotContains(t, text, "none:", "nobody has none: not said")
 
 	var last progressLine
@@ -48,7 +50,7 @@ func TestRunSumsUpTheFairShare(t *testing.T) {
 
 	require.Len(t, last.Scores, 2, "fair-share and meetings, one score each")
 	require.Equal(t, progressScore{
-		Objective: "fair-share", Label: "fair-share", Value: 50, Unit: "percent", Direction: "max",
+		Objective: "fair-share", Label: "fair-share", Value: 50, Unit: "percent", Direction: "max", Proven: true,
 	}, last.Scores[0])
 	// Past the three least shares, the others are left out: a forum may have
 	// dozens.
@@ -77,7 +79,7 @@ func TestRunSumsUpTheFairShare(t *testing.T) {
 // Rose and Sam are there two hours: Anne, Bruno and Carla ask for Rose, Dan
 // for Sam, Xavier for both. Three candidates fit; the recruiters' share
 // takes Xavier, which leaves Rose with half of what was asked of her and
-// Sam with all.
+// Sam with all, and proves it: Rose has the time for two of the four.
 const recruiterForum = `day: 09:00-11:00
 duration: 1h
 objectives: [complete-candidates, recruiter-fair-share]
@@ -102,7 +104,7 @@ func TestRunSumsUpTheRecruiterFairShare(t *testing.T) {
 
 	text := out.String()
 	require.Contains(t, text, "Xavier")
-	require.Regexp(t, `\n  1\. complete-candidates +3/5 .*\n  2\. recruiter-fair-share +1/2: 1, all: 1 +not proven\n`, text)
+	require.Regexp(t, `\n  1\. complete-candidates +3/5 .*\n  2\. recruiter-fair-share +1/2: 1, all: 1 +proven optimal\n`, text)
 
 	var last progressLine
 
@@ -114,7 +116,7 @@ func TestRunSumsUpTheRecruiterFairShare(t *testing.T) {
 
 	require.Len(t, last.Scores, 2, "complete-candidates and recruiter-fair-share, one score each")
 	require.Equal(t, progressScore{
-		Objective: "recruiter-fair-share", Label: "recruiter-fair-share", Value: 50, Unit: "percent", Direction: "max",
+		Objective: "recruiter-fair-share", Label: "recruiter-fair-share", Value: 50, Unit: "percent", Direction: "max", Proven: true,
 	}, last.Scores[1])
 
 	require.Equal(t, "fair-share least 1/2, recruiter-fair-share least none", progressText([]planning.Score{

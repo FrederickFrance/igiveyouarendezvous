@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"testing"
 	"time"
 
@@ -572,5 +573,232 @@ func randomSitting(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 		MaxGap:     planning.Gap{Duration: []time.Duration{0, 30 * time.Minute, planning.NoLimit}[rnd.IntN(3)]},
 		Rooms:      rnd.IntN(3),
 		Objectives: all[:2+rnd.IntN(5)],
+	}
+}
+
+// Koro receives two candidates at once, Solo one; Anne and Bruno, of the
+// same track, ask for Koro, and Xavier for Solo, at a forum of one room
+// open half an hour. Anne and Bruno sit with Koro together, in the room,
+// and Xavier is left out: one candidate with nothing, and no fewer. A
+// sitting takes one room however many sit in it, so the rooms leave room
+// for two meetings, not one: a schedule that holds Xavier alone, from
+// which the search starts, is no proof of two left out.
+func TestTheShareOfASittingInOneRoom(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Koro", Capacity: 2}, {Name: "Solo"}},
+		Candidates: []planning.Candidate{{Name: "Anne", Track: "dev"}, {Name: "Bruno", Track: "dev"}, {Name: "Xavier", Track: "ops"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0},
+			{Candidate: 1, Recruiter: 0},
+			{Candidate: 2, Recruiter: 1},
+		},
+	}
+	o := planning.Options{
+		Day:        []planning.Interval{{Start: clock(9, 0), End: clock(9, 30)}},
+		Duration:   30 * time.Minute,
+		Rooms:      1,
+		MaxGap:     planning.Gap{Duration: planning.NoLimit},
+		Objectives: []planning.Objective{planning.MaxFairShare},
+	}
+	require.NoError(t, p.Validate(o))
+
+	start := &planning.Schedule{
+		Interviews:  []planning.Interview{{Candidate: 2, Recruiters: []int{1}, Requests: []int{2}, Start: clock(9, 0), End: clock(9, 30)}},
+		Unscheduled: []int{0, 1},
+	}
+
+	for seed := range uint64(6) {
+		for _, from := range []*planning.Schedule{nil, start} {
+			s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 500, Workers: 1, Start: from})
+			require.NoError(t, err)
+
+			for _, sc := range s.Scores {
+				require.False(t, sc.Proven && sc.Value != 1, "seed %d, from %v: %d/%d proven at %d", seed, from != nil, sc.Held, sc.Asked, sc.Value)
+			}
+		}
+	}
+}
+
+// The same between the recruiters: Anne and Bruno ask for Koro, Xavier and
+// Yann for Solo, one room, half an hour. Koro holding both of his, in one
+// sitting, and Solo none leaves nobody at a half: no schedule is proven to
+// leave somebody there.
+func TestTheRecruiterShareOfASittingInOneRoom(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Koro", Capacity: 2}, {Name: "Solo"}},
+		Candidates: []planning.Candidate{
+			{Name: "Anne", Track: "dev"}, {Name: "Bruno", Track: "dev"}, {Name: "Xavier", Track: "ops"}, {Name: "Yann", Track: "ops"},
+		},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0},
+			{Candidate: 1, Recruiter: 0},
+			{Candidate: 2, Recruiter: 1},
+			{Candidate: 3, Recruiter: 1},
+		},
+	}
+	o := planning.Options{
+		Day:        []planning.Interval{{Start: clock(9, 0), End: clock(9, 30)}},
+		Duration:   30 * time.Minute,
+		Rooms:      1,
+		MaxGap:     planning.Gap{Duration: planning.NoLimit},
+		Objectives: []planning.Objective{planning.MaxRecruiterFairShare},
+	}
+	require.NoError(t, p.Validate(o))
+
+	start := &planning.Schedule{
+		Interviews:  []planning.Interview{{Candidate: 2, Recruiters: []int{1}, Requests: []int{2}, Start: clock(9, 0), End: clock(9, 30)}},
+		Unscheduled: []int{0, 1, 3},
+	}
+
+	for seed := range uint64(6) {
+		for _, from := range []*planning.Schedule{nil, start} {
+			s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 500, Workers: 1, Start: from})
+			require.NoError(t, err)
+
+			for _, sc := range s.Scores {
+				if sc.Held == 1 && sc.Asked == 2 {
+					require.False(t, sc.Proven && sc.Value > 0, "seed %d, from %v: a recruiter proven at a half", seed, from != nil)
+				}
+			}
+		}
+	}
+}
+
+// The shares against every schedule there is, with sittings in one room
+// open an hour or half an hour, which the rooms rather than anyone's time
+// fill: a share comes first, so that what is proven of it is checked (see
+// TestSittingsAgainstBruteForce, where the meetings come first and are
+// rarely proven, and the rooms seldom full).
+func TestSharesOfSittingsAgainstBruteForce(t *testing.T) {
+	t.Parallel()
+
+	if testing.Short() {
+		t.Skip("exhaustive search")
+	}
+
+	for seed := range planning.DeepSeeds(t, 30) {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+
+			p, o := randomSitting(rand.New(rand.NewPCG(seed, 43)))
+			share := []planning.Objective{planning.MaxFairShare, planning.MaxRecruiterFairShare}[seed%2]
+			o.Objectives = append([]planning.Objective{share}, slices.DeleteFunc(slices.Clone(o.Objectives), func(obj planning.Objective) bool {
+				return obj == share
+			})...)
+			o.Rooms = 1
+			o.Day = []planning.Interval{{Start: clock(9, 0), End: []time.Duration{clock(9, 30), clock(10, 0)}[seed/2%2]}}
+			require.NoError(t, p.Validate(o), "seed %d", seed)
+
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // generous: the race detector is slow
+			s, err := search(ctx, p, o)
+
+			cancel()
+
+			require.NoError(t, err, "seed %d", seed)
+			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
+			best := bestSchedule(t, p, o)
+			requireBest(t, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
+			requireShareBounds(t, p, o, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
+		})
+	}
+}
+
+// randomMixedSitting is a small problem of sittings of every kind: Koro and
+// Bruno receive several candidates at once, together as a team at times,
+// Solo one at a time; interviews of half an hour or an hour, one day or
+// two, a day cut by a break, one room or two; a share first, or both. Six
+// requests at most keep the exhaustive search short.
+func randomMixedSitting(rnd *rand.Rand) (*planning.Problem, planning.Options) {
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{
+			{Name: "Koro", Duration: []time.Duration{30, 60}[rnd.IntN(2)] * time.Minute, Capacity: 2 + rnd.IntN(2)},
+			{Name: "Bruno", Duration: 30 * time.Minute, Capacity: 1 + rnd.IntN(3)},
+			{Name: "Solo", Duration: []time.Duration{30, 60}[rnd.IntN(2)] * time.Minute},
+		},
+	}
+
+	team := rnd.IntN(2) == 0
+	if team {
+		p.Teams = [][]int{{0, 1}}
+	}
+
+	for c := range 3 + rnd.IntN(2) {
+		if len(p.Requests) >= 6 {
+			break
+		}
+
+		p.Candidates = append(p.Candidates, planning.Candidate{Name: string(rune('a' + c)), Track: []string{"", "x"}[rnd.IntN(2)]})
+
+		switch k := rnd.IntN(4); {
+		case team && k == 0:
+			p.Requests = append(p.Requests,
+				planning.Request{Candidate: c, Recruiter: 0, Meeting: 1, Team: 1},
+				planning.Request{Candidate: c, Recruiter: 1, Meeting: 1, Team: 1, Optional: rnd.IntN(2) == 0})
+		case k == 1:
+			p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 1})
+		default:
+			p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 0})
+		}
+
+		if rnd.IntN(2) == 0 && len(p.Requests) < 6 {
+			p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 2})
+		}
+	}
+
+	o := planning.Options{
+		Days:   1 + rnd.IntN(2),
+		Day:    []planning.Interval{{Start: clock(9, 0), End: clock(9, 30+30*rnd.IntN(2))}},
+		MaxGap: planning.Gap{Duration: planning.NoLimit},
+		Rooms:  1 + rnd.IntN(2),
+	}
+
+	if rnd.IntN(3) == 0 {
+		o.Day = []planning.Interval{{Start: clock(9, 0), End: clock(9, 30)}, {Start: clock(10, 0), End: clock(10, 30)}}
+	}
+
+	share := []planning.Objective{planning.MaxFairShare, planning.MaxRecruiterFairShare}[rnd.IntN(2)]
+	o.Objectives = []planning.Objective{share, planning.MaxMeetings}
+
+	if rnd.IntN(2) == 0 {
+		o.Objectives = []planning.Objective{planning.MaxFairShare, planning.MaxRecruiterFairShare}
+	}
+
+	return p, o
+}
+
+// The shares against every schedule there is, with sittings of every kind
+// in rooms that run short (see randomMixedSitting): a recruiter or a team
+// seats several candidates in one room, which the bounds of the shares
+// count as one sitting, however long, whatever the day.
+func TestSharesOfMixedSittingsAgainstBruteForce(t *testing.T) {
+	t.Parallel()
+
+	if testing.Short() {
+		t.Skip("exhaustive search")
+	}
+
+	for seed := range planning.DeepSeeds(t, 30) {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+
+			p, o := randomMixedSitting(rand.New(rand.NewPCG(seed, 99)))
+			require.NoError(t, p.Validate(o), "seed %d", seed)
+
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // generous: the race detector is slow
+			s, err := search(ctx, p, o)
+
+			cancel()
+
+			require.NoError(t, err, "seed %d", seed)
+			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
+
+			best := bestSchedule(t, p, o)
+			requireBest(t, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
+			requireShareBounds(t, p, o, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
+		})
 	}
 }

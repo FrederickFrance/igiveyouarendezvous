@@ -7,6 +7,54 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.51.0] - 2026-12-17 "Charles Francis Xavier" 🧠
+
+The shares of `fair-share` and of `recruiter-fair-share` are proven far
+more often: the search now knows the best a schedule can give, share by
+share, in two stages.
+
+### Added
+
+- **The share of each, alone.** A candidate who gets all they can get
+  alone, everybody else aside, holds a share no schedule beats; so does a
+  recruiter who holds every meeting asked of them that some interview can
+  hold (a meeting of an organisation once, whichever delegate holds it).
+  The criteria of the shares count them, and a share they reach is proven.
+  A candidate whose plan is kept as it is counts in none of them, as the
+  search counts them apart.
+- **The shares of all, together.** Times left aside, the meetings asked
+  make a network of capacities: each candidate holds no more than their
+  time allows, each recruiter serves no more than theirs, and the rooms,
+  when they are counted, hold no more sittings at once than there are
+  rooms, a sitting taking one room however many sit in it. The evenest
+  sharing of that network, found one meeting at a time for the least
+  served, is at least as even as that of any schedule (after the
+  lexicographically optimal flows of Megiddo, 1974, and Fujishige, 1980;
+  in whole meetings, by marginal allocation, Federgruen & Groenevelt,
+  1986). The
+  shares a schedule reaches with it are proven. A forum whose rooms are
+  few, where the rooms rather than anyone's time decide who gets what, is
+  now proven share by share; so are recruiters who share candidates short
+  of time. The network depends on the problem alone, and is worked out
+  once for all the workers; it is left out while interviews are kept as they are,
+  and, for the recruiters, with an organisation.
+- These bounds hold only while the criteria before them are at their best:
+  they prove, and stay out of the `bound` of the scores, as those of
+  `recruiter-load` do.
+
+### Changed
+
+- The tests hold the bounds of the shares, which no score shows, against
+  the best schedule there is, and not only what the search finds: a bound
+  that is too tight proves nothing wrong as long as the search finds the
+  best, and is caught all the same.
+
+### Fixed
+
+- The tests: the exhaustive search gives a meeting the length of the
+  options when nobody gives it one; it gave it none, and found only the
+  empty schedule of a problem without lengths of its own.
+
 ## [0.50.1] - 2026-12-17 "Tom Cutler" 🧽
 
 A version of cleaning: nothing it plans, writes or says changes.

@@ -204,6 +204,7 @@ func recruiterShareSearch(t *testing.T, seed uint64, p *planning.Problem, o plan
 	require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 
 	requireBest(t, best, s.Scores, "seed %d, objectives %v, problem %+v", seed, o.Objectives, p)
+	requireShareBounds(t, p, o, best, s.Scores, "seed %d, objectives %v, problem %+v", seed, o.Objectives, p)
 }
 
 // The search against every schedule there is, on small random problems
@@ -238,5 +239,195 @@ func TestRecruiterFairShareAgainstBruteForce(t *testing.T) {
 			p, o := planning.RandomOrganisation(rand.New(rand.NewPCG(seed, 97)))
 			recruiterShareSearch(t, seed, p, o)
 		})
+	}
+}
+
+// Anne and Bruno each ask to meet Victor, as guests of a forum; Anne is
+// there only in the afternoon, Victor only in the morning: Victor gets half
+// of what is asked of him at best, and does. His share is proven the best
+// there is; the bound, which holds only while the shares before it are at
+// theirs, stays out of the score.
+func TestTheShareOfARecruiterWhoGetsAllTheyCanIsProven(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Victor", Availability: []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}}},
+		Candidates: []planning.Candidate{
+			{Name: "Anne", Availability: []planning.Interval{{Start: clock(14, 0), End: clock(17, 0)}}},
+			{Name: "Bruno"},
+		},
+		Requests: []planning.Request{{Candidate: 0, Recruiter: 0, Optional: true}, {Candidate: 1, Recruiter: 0, Optional: true}},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(17, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxRecruiterFairShare},
+	}
+
+	for seed := range uint64(4) {
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 200, Workers: 1})
+		require.NoError(t, err)
+
+		var levels []string
+
+		for _, sc := range s.Scores {
+			levels = append(levels, fmt.Sprintf("%d/%d: %d", sc.Held, sc.Asked, sc.Value))
+			require.True(t, sc.Proven, "seed %d, %d/%d", seed, sc.Held, sc.Asked)
+			require.Zero(t, sc.Bound, "seed %d: a bound that holds only with the shares before it", seed)
+		}
+
+		require.Equal(t, []string{"0/1: 0", "1/2: 1"}, levels, "seed %d", seed)
+	}
+}
+
+// Acme sends Anne and Bruno to meet Victor, as one meeting of the
+// organisation that either of them may hold; Carl asks for Victor too, but is there only when Victor is
+// not. Two meetings are asked of Victor — that of Acme once, whichever
+// delegate holds it — and one can be held: his share is proven at a half.
+func TestTheShareOfARecruiterCountsAMeetingOfAnOrganisationOnce(t *testing.T) {
+	t.Parallel()
+
+	morning := []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}}
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Victor", Availability: morning}},
+		Candidates: []planning.Candidate{
+			{Name: "Anne"}, {Name: "Bruno"},
+			{Name: "Carl", Availability: []planning.Interval{{Start: clock(14, 0), End: clock(17, 0)}}},
+		},
+		Organisations: []planning.Organisation{{Name: "Acme", Members: []int{0, 1}}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Shared: 1, Optional: true},
+			{Candidate: 1, Recruiter: 0, Shared: 1, Optional: true},
+			{Candidate: 2, Recruiter: 0, Optional: true},
+		},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(17, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxRecruiterFairShare},
+	}
+
+	for seed := range uint64(4) {
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 200, Workers: 1})
+		require.NoError(t, err)
+
+		half := false
+
+		for _, sc := range s.Scores {
+			require.True(t, sc.Proven, "seed %d, %d/%d: %d", seed, sc.Held, sc.Asked, sc.Value)
+
+			if sc.Held == 1 && sc.Asked == 2 {
+				half = true
+
+				require.Equal(t, 1, sc.Value, "seed %d: Victor at a half", seed)
+			}
+		}
+
+		require.True(t, half, "seed %d: the share of a half", seed)
+	}
+}
+
+// Anne and Bruno ask for Rose, Chloé and David for Sam, at a forum of one
+// room open two hours: two meetings are held in all. Each recruiter alone
+// could hold both of theirs, so the share of each proves nothing; the room
+// proves that one of them holding both leaves the other with none, and
+// that each holding half is the evenest there is. With two rooms, all four
+// are held. The meetings come next, as they would at a forum: alone, the
+// shares of the recruiters leave a meeting to the search, which the
+// placement of the candidates does not see.
+func TestTheShareOfARecruiterInAForumOfOneRoomIsProven(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Rose"}, {Name: "Sam"}},
+		Candidates: []planning.Candidate{{Name: "Anne"}, {Name: "Bruno"}, {Name: "Chloé"}, {Name: "David"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Optional: true},
+			{Candidate: 1, Recruiter: 0, Optional: true},
+			{Candidate: 2, Recruiter: 1, Optional: true},
+			{Candidate: 3, Recruiter: 1, Optional: true},
+		},
+	}
+
+	for rooms, want := range map[int][]string{1: {"0/1: 0", "1/2: 2"}, 2: {"0/1: 0", "1/2: 0"}} {
+		o := planning.Options{
+			Day:        []planning.Interval{{Start: clock(9, 0), End: clock(11, 0)}},
+			Duration:   time.Hour,
+			Rooms:      rooms,
+			Objectives: []planning.Objective{planning.MaxRecruiterFairShare, planning.MaxMeetings},
+		}
+
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200, Workers: 1})
+		require.NoError(t, err)
+		require.Equal(t, want, recruiterScores(s.Scores), "%d rooms", rooms)
+
+		for _, sc := range s.Scores {
+			if sc.Objective != planning.MaxRecruiterFairShare {
+				continue
+			}
+
+			require.True(t, sc.Proven, "%d rooms, %d/%d", rooms, sc.Held, sc.Asked)
+			require.Zero(t, sc.Bound, "%d rooms: a bound that holds only with the shares before it", rooms)
+		}
+	}
+}
+
+// The recruiters' shares of a forum whose rooms are few are proven by the
+// evenest sharing of the network of capacities, rooms counted: never
+// wrongly (see randomRoomsForum).
+func TestRecruiterFairShareInFewRoomsAgainstBruteForce(t *testing.T) {
+	t.Parallel()
+
+	if testing.Short() {
+		t.Skip("exhaustive search")
+	}
+
+	for seed := range planning.DeepSeeds(t, 60) {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+
+			p, o := randomRoomsForum(rand.New(rand.NewPCG(seed, 107)))
+			recruiterShareSearch(t, seed, p, o)
+		})
+	}
+}
+
+// Anne, there from nine to ten, is asked for by Rose and by Sam, there all
+// morning. She meets one of them: one recruiter gets none of what was asked
+// of them, which the time of Anne proves, though each alone could have her.
+// When Rose and Sam may meet a candidate together, she meets both at once,
+// an interview counting for each of them, and nobody is left with none.
+func TestTheShareOfRecruitersSharingACandidateShortOfTimeIsProven(t *testing.T) {
+	t.Parallel()
+
+	for _, joint := range []bool{false, true} {
+		p := &planning.Problem{
+			Recruiters: []planning.Recruiter{{Name: "Rose"}, {Name: "Sam"}},
+			Candidates: []planning.Candidate{{Name: "Anne", Availability: []planning.Interval{{Start: clock(9, 0), End: clock(10, 0)}}}},
+			Requests: []planning.Request{
+				{Candidate: 0, Recruiter: 0, Optional: true},
+				{Candidate: 0, Recruiter: 1, Optional: true},
+			},
+		}
+		want := []string{"0/1: 1"}
+
+		if joint {
+			p.JointGroups = [][]int{{0, 1}}
+			want = []string{"0/1: 0"}
+		}
+
+		o := planning.Options{
+			Day:        []planning.Interval{{Start: clock(9, 0), End: clock(12, 0)}},
+			Duration:   time.Hour,
+			Objectives: []planning.Objective{planning.MaxRecruiterFairShare, planning.MaxMeetings},
+		}
+
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200, Workers: 1})
+		require.NoError(t, err)
+		require.Equal(t, want, recruiterScores(s.Scores), "joint %v", joint)
+
+		for _, sc := range s.Scores {
+			if sc.Objective == planning.MaxRecruiterFairShare {
+				require.True(t, sc.Proven, "joint %v, %d/%d", joint, sc.Held, sc.Asked)
+			}
+		}
 	}
 }

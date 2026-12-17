@@ -223,6 +223,7 @@ func TestFairShareAgainstBruteForce(t *testing.T) {
 			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
 
 			requireBest(t, best, s.Scores, "seed %d, objectives %v, problem %+v", seed, o.Objectives, p)
+			requireShareBounds(t, p, o, best, s.Scores, "seed %d, objectives %v, problem %+v", seed, o.Objectives, p)
 		})
 	}
 }
@@ -268,6 +269,7 @@ func TestFairShareOfTeamsAgainstBruteForce(t *testing.T) {
 
 			best := bestSchedule(t, p, o)
 			requireBest(t, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
+			requireShareBounds(t, p, o, best, s.Scores, "seed %d, options %+v, problem %+v", seed, o, p)
 		})
 	}
 }
@@ -322,4 +324,210 @@ func TestTheSharesAreCountedTogether(t *testing.T) {
 
 	require.Equal(t, map[string]int{"0/1": 0, "1/4": 0, "1/2": 2, "3/4": 0}, got,
 		"Anne one of two, Bruno two of four; Carl, who asks for nothing, nowhere")
+}
+
+// Anne asks for Rose and for Victor, who never comes; Bruno for Sam alone,
+// as guests of a forum. Anne gets half of what she asked at best, and does:
+// her share is proven the best there is, as she got all she could alone.
+// The bound, which holds only while the shares before it are at theirs,
+// stays out of the score.
+func TestTheShareOfACandidateWhoGetsAllTheyCanIsProven(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Rose"}, {Name: "Sam"}, {Name: "Victor", Availability: []planning.Interval{}}},
+		Candidates: []planning.Candidate{{Name: "Anne"}, {Name: "Bruno"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Optional: true},
+			{Candidate: 0, Recruiter: 2, Optional: true},
+			{Candidate: 1, Recruiter: 1, Optional: true},
+		},
+	}
+
+	for seed := range uint64(4) {
+		s, err := planning.Search(t.Context(), p, duoOptions(planning.MaxFairShare), planning.SearchOptions{Seed: seed, Iterations: 200, Workers: 1})
+		require.NoError(t, err)
+		require.Equal(t, []string{"0/1: 0", "1/2: 1"}, fairScores(s), "seed %d", seed)
+
+		for _, sc := range s.Scores {
+			require.True(t, sc.Proven, "seed %d, %d/%d", seed, sc.Held, sc.Asked)
+			require.Zero(t, sc.Bound, "seed %d: a bound that holds only with the shares before it", seed)
+		}
+	}
+}
+
+// Anne and Bruno ask for Rose, Chloé and David for Sam, at a forum of one
+// room open two hours: two of them are met, whatever the schedule, and two
+// are not. Each of them alone could be met, so the share of each proves
+// nothing; the room, which serves two meetings in all, proves the two left
+// out the fewest there can be. With two rooms, all four are met.
+func TestTheShareOfAForumOfOneRoomIsProven(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Rose"}, {Name: "Sam"}},
+		Candidates: []planning.Candidate{{Name: "Anne"}, {Name: "Bruno"}, {Name: "Chloé"}, {Name: "David"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Optional: true},
+			{Candidate: 1, Recruiter: 0, Optional: true},
+			{Candidate: 2, Recruiter: 1, Optional: true},
+			{Candidate: 3, Recruiter: 1, Optional: true},
+		},
+	}
+
+	for rooms, want := range map[int]string{1: "0/1: 2", 2: "0/1: 0"} {
+		o := planning.Options{
+			Day:        []planning.Interval{{Start: clock(9, 0), End: clock(11, 0)}},
+			Duration:   time.Hour,
+			Rooms:      rooms,
+			Objectives: []planning.Objective{planning.MaxFairShare},
+		}
+
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200, Workers: 1})
+		require.NoError(t, err)
+		require.Equal(t, []string{want}, fairScores(s), "%d rooms", rooms)
+
+		for _, sc := range s.Scores {
+			require.True(t, sc.Proven, "%d rooms, %d/%d", rooms, sc.Held, sc.Asked)
+			require.Zero(t, sc.Bound, "%d rooms: a bound that holds only with the shares before it", rooms)
+		}
+	}
+}
+
+// Anne, there from nine to ten, asks for Rose and for Sam; Bruno for Rose,
+// at a forum from nine to eleven. Anne has the time for one meeting: half
+// of hers, which she gets, and Bruno all of his. The network of capacities
+// gives her as many meetings as her time holds, no fewer: her share and
+// Bruno's are proven.
+func TestTheShareOfACandidateShortOfTimeIsProven(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Rose"}, {Name: "Sam"}},
+		Candidates: []planning.Candidate{
+			{Name: "Anne", Availability: []planning.Interval{{Start: clock(9, 0), End: clock(10, 0)}}},
+			{Name: "Bruno"},
+		},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Optional: true},
+			{Candidate: 0, Recruiter: 1, Optional: true},
+			{Candidate: 1, Recruiter: 0, Optional: true},
+		},
+	}
+
+	for seed := range uint64(4) {
+		s, err := planning.Search(t.Context(), p, duoOptions(planning.MaxFairShare), planning.SearchOptions{Seed: seed, Iterations: 200, Workers: 1})
+		require.NoError(t, err)
+		require.Equal(t, []string{"0/1: 0", "1/2: 1"}, fairScores(s), "seed %d", seed)
+
+		for _, sc := range s.Scores {
+			require.True(t, sc.Proven, "seed %d, %d/%d", seed, sc.Held, sc.Asked)
+		}
+	}
+}
+
+// Anne's meeting with Rose, at nine, is announced and kept as it is; Bruno
+// and Chloé ask for Rose and for Sam. Everybody is met, and that is proven.
+// When Anne also asked for Sam, she keeps half of hers, the same in every
+// schedule, and that is proven too: a candidate whose plan is kept counts
+// in no bound, as the search counts them apart.
+func TestTheShareOfAForumWithAKeptMeetingIsProven(t *testing.T) {
+	t.Parallel()
+
+	for _, sam := range []bool{false, true} {
+		p := &planning.Problem{
+			Recruiters: []planning.Recruiter{{Name: "Rose"}, {Name: "Sam"}},
+			Candidates: []planning.Candidate{{Name: "Anne"}, {Name: "Bruno"}, {Name: "Chloé"}},
+			Requests: []planning.Request{
+				{Candidate: 0, Recruiter: 0, Optional: true},
+				{Candidate: 1, Recruiter: 0, Optional: true},
+				{Candidate: 2, Recruiter: 1, Optional: true},
+			},
+		}
+		start := &planning.Schedule{
+			Interviews: []planning.Interview{
+				{Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: clock(9, 0), End: clock(10, 0), Fixed: true},
+			},
+			Unscheduled: []int{1, 2},
+		}
+		want := []string{"0/1: 0"}
+
+		if sam {
+			p.Requests = append(p.Requests, planning.Request{Candidate: 0, Recruiter: 1, Optional: true})
+			start.Unscheduled = append(start.Unscheduled, 3)
+			want = []string{"0/1: 0", "1/2: 1"}
+		}
+
+		for seed := range uint64(4) {
+			s, err := planning.Search(t.Context(), p, duoOptions(planning.MaxFairShare),
+				planning.SearchOptions{Seed: seed, Iterations: 200, Workers: 1, Start: start})
+			require.NoError(t, err)
+			require.Equal(t, want, fairScores(s), "Sam %v, seed %d", sam, seed)
+
+			for _, sc := range s.Scores {
+				require.True(t, sc.Proven, "Sam %v, seed %d, %d/%d", sam, seed, sc.Held, sc.Asked)
+			}
+		}
+	}
+}
+
+// randomRoomsForum is a small forum where every meeting is optional, one
+// or two rooms for a few people: the rooms, more than anyone's time, decide
+// who gets what.
+func randomRoomsForum(rnd *rand.Rand) (*planning.Problem, planning.Options) {
+	p := &planning.Problem{}
+
+	for i := range 2 + rnd.IntN(2) {
+		p.Recruiters = append(p.Recruiters, planning.Recruiter{Name: string(rune('A' + i))})
+	}
+
+	// Six requests at most: the exhaustive search goes through every
+	// schedule, some eight choices a request, without a limit.
+	for c := range 3 + rnd.IntN(2) {
+		p.Candidates = append(p.Candidates, planning.Candidate{Name: string(rune('a' + c))})
+
+		for _, h := range rnd.Perm(len(p.Recruiters))[:1+rnd.IntN(2)] {
+			if len(p.Requests) < 6 {
+				p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: h, Optional: true})
+			}
+		}
+	}
+
+	o := planning.Options{
+		Day:        []planning.Interval{{Start: clock(9, 0), End: clock(11+rnd.IntN(2), 0)}},
+		Duration:   time.Hour,
+		Rooms:      1 + rnd.IntN(2),
+		Objectives: []planning.Objective{planning.MaxFairShare, planning.MaxMeetings},
+	}
+
+	return p, o
+}
+
+// The shares of a forum whose rooms are few are proven by the evenest
+// sharing of the network of capacities, rooms counted: never wrongly.
+func TestFairShareInFewRoomsAgainstBruteForce(t *testing.T) {
+	t.Parallel()
+
+	if testing.Short() {
+		t.Skip("exhaustive search")
+	}
+
+	for seed := range planning.DeepSeeds(t, 60) {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+
+			p, o := randomRoomsForum(rand.New(rand.NewPCG(seed, 107)))
+
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			s, err := search(ctx, p, o)
+
+			cancel()
+			require.NoError(t, err, "seed %d", seed)
+			require.NoError(t, planning.Check(p, o, s), "seed %d", seed)
+
+			best := bestSchedule(t, p, o)
+			requireBest(t, best, s.Scores, "seed %d, problem %+v, options %+v", seed, p, o)
+			requireShareBounds(t, p, o, best, s.Scores, "seed %d, problem %+v, options %+v", seed, p, o)
+		})
+	}
 }

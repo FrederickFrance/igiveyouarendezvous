@@ -962,9 +962,15 @@ team, and above all a forum where every meeting is `optional: true`;
 without any, `-check` says that it changes nothing. The output sums it up
 on one line, the candidates by the share they get, the least first, those
 nobody has left out and the others past the third: `fair-share   1/3: 2,
-1/2: 5, all: 14`. The search has no bound for a share some candidate is
-left with: the line is proven only when everybody gets all they asked for.
-In a large forum, each move of the search takes longer with it.
+1/2: 5, all: 14`. A share is proven when no schedule leaves fewer
+candidates with it: when each gets the most they could alone, or the
+evenest sharing there is of the meetings asked, times left aside, each
+candidate within their own time, each recruiter within theirs and the
+rooms within their number, a sitting taking one room however many sit
+in it (after the lexicographically optimal flows of Megiddo, 1974, and
+Fujishige, 1980; in whole meetings, by marginal allocation, Federgruen &
+Groenevelt, 1986). A forum whose rooms are few is proven that way. In a
+large forum, each move of the search takes longer with it.
 
 `recruiter-fair-share` does the same **between the recruiters**: the share
 of the meetings asked of a recruiter that are held, raised for whoever has
@@ -982,7 +988,8 @@ leaving one of them with half their day empty. Listed after
 `complete-candidates`, it chooses among the schedules that serve as many;
 before it, it may serve fewer to share out better. The output sums it up
 the same way, the recruiters by the share they get:
-`recruiter-fair-share   3/4: 1, all: 5`.
+`recruiter-fair-share   3/4: 1, all: 5`, and is proven the same way, the
+candidates' time and the rooms bounding what each recruiter can hold.
 
 `recruiter-load` shares out **the work**, where `recruiter-fair-share`
 shares out the meetings asked for: it shortens the time the most loaded
@@ -1558,6 +1565,13 @@ are the complex preferences of trade events (Ernst et al., 2008).
   events with complex preferences. In *Proceedings of the Eighteenth
   International Conference on Automated Planning and Scheduling (ICAPS
   2008)* (pp. 76–82). AAAI Press.
+- Federgruen, A., & Groenevelt, H. (1986). Optimal flows in networks with
+  multiple sources and sinks, with applications to oil and gas lease
+  investment programs. *Operations Research, 34*(2), 218–225.
+  https://doi.org/10.1287/opre.34.2.218
+- Fujishige, S. (1980). Lexicographically optimal base of a polymatroid with
+  respect to a weight vector. *Mathematics of Operations Research, 5*(2),
+  186–196. https://doi.org/10.1287/moor.5.2.186
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
@@ -1576,6 +1590,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Luss, H. (1999). On equitable resource allocation problems: A
   lexicographic minimax approach. *Operations Research, 47*(3), 361–378.
   https://doi.org/10.1287/opre.47.3.361
+- Megiddo, N. (1974). Optimal flows in networks with multiple sources and
+  sinks. *Mathematical Programming, 7*, 97–107.
+  https://doi.org/10.1007/BF01585506
 - Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation problem
   in course timetabling. In E. K. Burke & M. A. Trick (Eds.), *Practice and
   theory of automated timetabling V* (Lecture Notes in Computer Science,

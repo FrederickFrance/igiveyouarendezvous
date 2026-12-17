@@ -1,6 +1,7 @@
 package planning_test
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math/rand/v2"
@@ -282,7 +283,8 @@ func bestScheduleKeeping(
 	}
 
 	// The length of a meeting: its own, or the candidate's, or the
-	// recruiter's; of an interview: its longest meeting.
+	// recruiter's, or that of the options, or the default one; of an
+	// interview: its longest meeting.
 	length := func(iv planning.Interview) time.Duration {
 		d := time.Duration(0)
 
@@ -293,7 +295,7 @@ func bestScheduleKeeping(
 			case p.Candidates[iv.Candidate].Duration > 0:
 				d = max(d, p.Candidates[iv.Candidate].Duration)
 			default:
-				d = max(d, p.Recruiters[req.Recruiter].Duration)
+				d = max(d, cmp.Or(p.Recruiters[req.Recruiter].Duration, o.Duration, planning.DefaultDuration))
 			}
 		}
 
@@ -699,4 +701,62 @@ func better(scores []planning.Score, best []int) bool {
 	}
 
 	return false
+}
+
+// The exhaustive search gives a meeting the length of the options when
+// nobody gives it one: otherwise its meetings last no time, no schedule
+// that holds one is valid, and the best it finds is the empty one.
+func TestTheExhaustiveSearchTakesTheLengthOfTheOptions(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Ada"}},
+		Candidates: []planning.Candidate{{Name: "Bob"}},
+		Requests:   []planning.Request{{Candidate: 0, Recruiter: 0, Optional: true}},
+	}
+
+	for _, d := range []time.Duration{0, 90 * time.Minute} {
+		o := planning.Options{
+			Day:        []planning.Interval{{Start: clock(9, 0), End: clock(11, 0)}},
+			Duration:   d,
+			Objectives: []planning.Objective{planning.MaxMeetings},
+		}
+
+		oracle := bestScheduleWithin(t, p, o, 0, planning.DeepTooLarge)
+
+		require.Equal(t, []int{1}, oracle.values, "length %v", d)
+		require.Len(t, oracle.sched.Interviews, 1, "length %v", d)
+
+		iv := oracle.sched.Interviews[0]
+		require.Equal(t, cmp.Or(d, planning.DefaultDuration), iv.End-iv.Start, "length %v", d)
+	}
+}
+
+// requireShareBounds requires the bounds of the shares the search starts
+// from, which stay out of Score.Bound, to be beaten by no schedule: on each
+// share objective of scores, the counts of the bound, the least share
+// first, are lexicographically no greater than those of the best schedule
+// there is (the oracle), whatever comes before. A bound that is is wrong,
+// and may prove a worse schedule the best (see planning.InternalBounds).
+func requireShareBounds(t testing.TB, p *planning.Problem, o planning.Options, oracle optimum, scores []planning.Score, format string, args ...any) {
+	t.Helper()
+
+	bounds, err := planning.InternalBounds(p, o)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(bounds), len(scores))
+
+	for _, obj := range []planning.Objective{planning.MaxFairShare, planning.MaxRecruiterFairShare} {
+		for i, sc := range scores {
+			if sc.Objective != obj {
+				continue
+			}
+
+			if bounds[i] != oracle.values[i] {
+				require.Less(t, bounds[i], oracle.values[i], append([]any{"%v at %d/%d: the bound %d beats the best schedule, %d; " + format,
+					obj, sc.Held, sc.Asked, bounds[i], oracle.values[i]}, args...)...)
+
+				break
+			}
+		}
+	}
 }

@@ -95,6 +95,7 @@ type instance struct {
 	options    []option
 	comps      map[string]int32 // the compositions of the team interviews, by team and recruiters (see compOf)
 	compCap    []int            // [composition]: how many candidates it seats at once; 0 for none, outside the teams
+	fair       fairCache        // the evenest sharings of the networks of the shares (see fairShares)
 	crit       []criterion      // the objectives, MaxPriorities and MaxUrgency expanded by level
 	trips      journeys         // the journeys between the places of the candidates
 	travel     bool             // some journey takes time

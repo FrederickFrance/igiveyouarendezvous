@@ -1010,10 +1010,17 @@ et surtout un forum où toutes les rencontres sont `optional: true` ; sans
 aucune, `-check` dit qu'il ne change rien. La sortie le résume sur une
 ligne, les candidats par part obtenue, la plus petite d'abord, sans celles
 que personne n'a ni celles qui suivent la troisième : `fair-share   1/3: 2,
-1/2: 5, all: 14`. La recherche n'a pas de borne pour une part où reste un
-candidat : la ligne n'est prouvée que lorsque chacun obtient tout ce qu'il
-a demandé. Dans un grand forum, chaque mouvement de la recherche prend plus
-de temps avec lui.
+1/2: 5, all: 14`. Une part est prouvée quand aucun planning n'y laisse
+moins de candidats : quand chacun obtient le plus qu'il pourrait seul, ou
+le partage le plus égal qui soit des rencontres demandées, les horaires
+mis de côté, chaque candidat dans les limites de son temps, chaque
+recruteur des siennes et les salles de leur nombre, une séance prenant
+une salle quel que soit le nombre de ceux qui y siègent (d'après les
+flots lexicographiquement optimaux de Megiddo, 1974, et de Fujishige,
+1980 ; en rencontres entières, par allocation marginale, Federgruen &
+Groenevelt, 1986). Un forum aux salles peu nombreuses est prouvé ainsi.
+Dans un grand forum, chaque mouvement de la recherche prend plus de temps
+avec lui.
 
 `recruiter-fair-share` fait de même **entre les recruteurs** : la part des
 rencontres demandées à un recruteur qui sont tenues, relevée pour celui qui
@@ -1032,7 +1039,9 @@ recruteurs, plutôt que de laisser à l'un d'eux une demi-journée vide. Placé
 après `complete-candidates`, il choisit parmi les plannings qui en
 reçoivent autant ; avant, il peut en recevoir moins pour mieux répartir. La
 sortie le résume de la même façon, les recruteurs par part obtenue :
-`recruiter-fair-share   3/4: 1, all: 5`.
+`recruiter-fair-share   3/4: 1, all: 5`, et elle est prouvée de la même
+façon, le temps des candidats et les salles bornant ce que chaque
+recruteur peut tenir.
 
 `recruiter-load` répartit **le travail**, là où `recruiter-fair-share`
 répartit les rencontres demandées : il raccourcit le temps que le recruteur
@@ -1633,6 +1642,13 @@ professionnels (Ernst et al., 2008).
   events with complex preferences. In *Proceedings of the Eighteenth
   International Conference on Automated Planning and Scheduling (ICAPS
   2008)* (pp. 76–82). AAAI Press.
+- Federgruen, A., & Groenevelt, H. (1986). Optimal flows in networks with
+  multiple sources and sinks, with applications to oil and gas lease
+  investment programs. *Operations Research, 34*(2), 218–225.
+  https://doi.org/10.1287/opre.34.2.218
+- Fujishige, S. (1980). Lexicographically optimal base of a polymatroid with
+  respect to a weight vector. *Mathematics of Operations Research, 5*(2),
+  186–196. https://doi.org/10.1287/moor.5.2.186
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
@@ -1651,6 +1667,9 @@ professionnels (Ernst et al., 2008).
 - Luss, H. (1999). On equitable resource allocation problems: A
   lexicographic minimax approach. *Operations Research, 47*(3), 361–378.
   https://doi.org/10.1287/opre.47.3.361
+- Megiddo, N. (1974). Optimal flows in networks with multiple sources and
+  sinks. *Mathematical Programming, 7*, 97–107.
+  https://doi.org/10.1007/BF01585506
 - Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation problem
   in course timetabling. In E. K. Burke & M. A. Trick (Eds.), *Practice and
   theory of automated timetabling V* (Lecture Notes in Computer Science,
