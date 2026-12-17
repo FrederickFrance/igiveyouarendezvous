@@ -1583,6 +1583,7 @@ func (s *searcher) bounds() []int {
 	}
 
 	s.loadBounds(b)
+	s.shareBounds(b)
 
 	return b
 }
@@ -5164,9 +5165,10 @@ func (s *searcher) evaluate(sched *Schedule, score []int) {
 	for i, proven := range s.proven(score)[own : own+len(scores)] {
 		scores[i].Proven = proven
 
-		// The bound of a load holds while the objectives before it are at
-		// their best, and is no bound otherwise: it proves, and is kept in.
-		if bound, cr := s.bound[own+i], s.crit[own+i]; bound != 0 && cr.obj != MinRecruiterLoad {
+		// The bound of a load, or of a share, holds while the objectives
+		// before it are at their best, and is no bound otherwise: it
+		// proves, and is kept in.
+		if bound, cr := s.bound[own+i], s.crit[own+i]; bound != 0 && cr.obj != MinRecruiterLoad && cr.obj != MaxFairShare && cr.obj != MaxRecruiterFairShare {
 			// The bound is of what the search places, and the value
 			// counts the interviews kept as well (see SearchOptions.Start):
 			// what they add, the value less the search's own count, is

@@ -462,7 +462,8 @@ type Options struct {
 	// them: the rooms, tables or booths there are. Zero means no cap, which
 	// is right when everybody meets in their own office and wrong in a hall
 	// — twenty recruiters free at ten o'clock cannot all be met at ten
-	// o'clock with four tables.
+	// o'clock with four tables. A sitting takes one room however many
+	// candidates sit in it (see Recruiter.Capacity).
 	Rooms int
 	// Objectives are optimised in this order (lexicographically); nil means
 	// DefaultObjectives.

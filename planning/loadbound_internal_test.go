@@ -376,3 +376,32 @@ func TestTheLeastTimeOfTheRecruitersOfACandidate(t *testing.T) {
 		require.Zero(t, bound, "nothing is known of the load")
 	}
 }
+
+// A meeting of an organisation counts nothing of Anne's own: her plans
+// with Sam and Tom hold as many meetings with Victor, of Acme, as without
+// him. The least time they take of Victor is that of the plans without
+// him, nothing, though the plan with him comes last; and the plan with Sam
+// and Victor, which holds fewer meetings, takes nothing of Tom's time, but
+// is no plan with the most meetings.
+func TestTheLeastTimeOfAPlanWithAMeetingOfAnOrganisation(t *testing.T) {
+	t.Parallel()
+
+	p := &Problem{
+		Recruiters:    []Recruiter{{Name: "Sam"}, {Name: "Tom"}, {Name: "Victor"}},
+		Candidates:    []Candidate{{Name: "Anne"}, {Name: "Bruno"}},
+		Organisations: []Organisation{{Name: "Acme", Members: []int{0, 1}}},
+		Requests: []Request{
+			{Candidate: 0, Recruiter: 0},
+			{Candidate: 0, Recruiter: 1, Optional: true},
+			{Candidate: 0, Recruiter: 2, Shared: 1, Optional: true},
+			{Candidate: 1, Recruiter: 2, Shared: 1, Optional: true},
+		},
+	}
+
+	s := boundSearcher(t, p, 4, MaxMeetings, MinRecruiterLoad)
+	people := []int{0, 1, 2}
+
+	least, ok := s.leastTimes(0, true, people, nil)
+	require.True(t, ok)
+	require.Equal(t, []int{1, 1, 0}, least, "Sam and Tom, for the most meetings; Victor, of the organisation, not for sure")
+}
