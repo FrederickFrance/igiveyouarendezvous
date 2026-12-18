@@ -19,7 +19,7 @@ func changes(p *Problem, previous, s *Schedule) int {
 
 	held := map[string]int{}
 	for _, iv := range s.Interviews {
-		held[asBefore(iv)]++
+		held[asBefore(p, iv)]++
 	}
 
 	n := 0
@@ -29,7 +29,7 @@ func changes(p *Problem, previous, s *Schedule) int {
 			continue
 		}
 
-		if k := asBefore(iv); held[k] > 0 {
+		if k := asBefore(p, iv); held[k] > 0 {
 			held[k]--
 		} else {
 			n++
@@ -58,12 +58,12 @@ func changedAgendas(p *Problem, previous, s *Schedule) int {
 				continue
 			}
 
-			k := asBefore(iv)
+			k := asBefore(p, iv)
 			people := []int{iv.Candidate}
 
 			for _, h := range iv.Recruiters {
 				if h >= 0 && h < len(p.Recruiters) {
-					people = append(people, nC+h)
+					people = append(people, nC+p.company(h)) // the desks of a recruiter are one agenda
 				}
 			}
 
@@ -96,9 +96,23 @@ func changedAgendas(p *Problem, previous, s *Schedule) int {
 }
 
 // asBefore is what MinChanges compares of an interview: its candidate, its
-// recruiters in any order, its start and its end.
-func asBefore(iv Interview) string {
-	return fmt.Sprint(iv.Candidate, slices.Sorted(slices.Values(iv.Recruiters)), iv.Start, iv.End)
+// recruiters in any order, its start and its end; a recruiter, whatever
+// their desk (see Recruiter.Desks).
+func asBefore(p *Problem, iv Interview) string {
+	return fmt.Sprint(iv.Candidate, companies(p, iv.Recruiters), iv.Start, iv.End)
+}
+
+// companies returns recruiters hs of p, sorted, each as their first desk
+// (see Problem.company).
+func companies(p *Problem, hs []int) []int {
+	out := make([]int, len(hs))
+	for i, h := range hs {
+		out[i] = p.company(h)
+	}
+
+	slices.Sort(out)
+
+	return out
 }
 
 // previousOf returns the interviews of Options.Previous of each candidate of
@@ -139,7 +153,7 @@ func (s *searcher) indexChanges() {
 
 		for _, iv := range before[opt.candidate] {
 			t, ok := in.g.slot(iv.Start)
-			if !ok || in.g.end(t, opt.length) != iv.End || !slices.Equal(slices.Sorted(slices.Values(iv.Recruiters)), opt.recruiters) {
+			if !ok || in.g.end(t, opt.length) != iv.End || !slices.Equal(companies(in.p, iv.Recruiters), companies(in.p, opt.recruiters)) {
 				continue
 			}
 
@@ -155,7 +169,7 @@ func (s *searcher) indexChanges() {
 				held[opt.candidate] = map[string]bool{}
 			}
 
-			held[opt.candidate][asBefore(iv)] = true
+			held[opt.candidate][asBefore(in.p, iv)] = true
 		}
 	}
 
@@ -194,7 +208,7 @@ func (s *searcher) indexAgendas(before [][]Interview) {
 		}
 
 		for _, iv := range ivs {
-			for _, h := range iv.Recruiters {
+			for _, h := range iv.Recruiters { // as given: a recruiter, whatever their desk
 				if h >= 0 && h < nR {
 					s.prevBy[h]++
 				}
@@ -269,6 +283,8 @@ func (s *searcher) markAgendas(opt *option, pl placed, busy bool) {
 	kept := slices.Contains(s.kept[pl.option], pl.start)
 
 	for _, h := range opt.recruiters {
+		h = s.in.p.company(h) // the desks of a recruiter are one agenda
+
 		s.heldBy[h] += d
 
 		if kept {
@@ -328,11 +344,11 @@ func (s *searcher) fixedAgendasOf(fixed []Interview) {
 		if left[c] == nil {
 			left[c] = map[string]int{}
 			for _, was := range before[c] {
-				left[c][asBefore(was)]++
+				left[c][asBefore(s.in.p, was)]++
 			}
 		}
 
-		k := asBefore(iv)
+		k := asBefore(s.in.p, iv)
 		kept := left[c][k] > 0
 
 		if kept {
@@ -346,6 +362,7 @@ func (s *searcher) fixedAgendasOf(fixed []Interview) {
 				continue
 			}
 
+			h = s.in.p.company(h)
 			s.fixedHeldBy[h]++
 
 			if kept {

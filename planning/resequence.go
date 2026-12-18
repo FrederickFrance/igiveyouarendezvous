@@ -433,9 +433,9 @@ func (s *searcher) hold(_ int, pl placed, busy bool) {
 	if s.withMeetings != nil {
 		for _, r := range opt.requests {
 			if busy {
-				s.withMeetings[s.in.p.Requests[r].Recruiter]++
+				s.withMeetings[s.in.p.company(s.in.p.Requests[r].Recruiter)]++
 			} else {
-				s.withMeetings[s.in.p.Requests[r].Recruiter]--
+				s.withMeetings[s.in.p.company(s.in.p.Requests[r].Recruiter)]--
 			}
 		}
 	}

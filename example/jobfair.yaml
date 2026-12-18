@@ -4,7 +4,8 @@
 # scored best if the companies have room. Each company wants a few
 # interviews, and no more: min-meetings and max-meetings. The objectives put
 # the companies' minimums first, then every student served, then the fewest
-# students far from their best (regret), then the best scores in all. The
+# students far from their best (regret), then the best scores in all. Dyna
+# came with two representatives: two desks, two interviews at once. The
 # scores stay with the problem: run with -show-scores screen to see them.
 
 from: 2026-11-26
@@ -18,7 +19,7 @@ recruiters:
   Acme: {min-meetings: 3, max-meetings: 4}
   Bolt: {min-meetings: 3, max-meetings: 4}
   Coil: {min-meetings: 2, max-meetings: 5}
-  Dyna: {min-meetings: 3, max-meetings: 6}
+  Dyna: {min-meetings: 3, max-meetings: 6, desks: 2}
   Echo: {min-meetings: 2, max-meetings: 5}
   Flux: {min-meetings: 3, max-meetings: 6}
 

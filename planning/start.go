@@ -47,6 +47,10 @@ type Cleaned struct {
 //     interview of a candidate no longer fits, their other interviews are
 //     dropped too.
 func Clean(p *Problem, o Options, start *Schedule) (*Cleaned, error) {
+	if q, d := p.withDesks(); d != nil {
+		return cleanWithDesks(p, q, d, o, start)
+	}
+
 	in, err := newInstance(p, o)
 	if err != nil {
 		return nil, err

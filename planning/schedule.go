@@ -19,6 +19,13 @@ type Interview struct {
 	// Fixed marks an interview already announced, which the search keeps
 	// exactly as it is (see SearchOptions.Start).
 	Fixed bool
+	// Desk is the desk of the recruiter where the interview is held, from
+	// 1, when the recruiter holds interviews at several desks (see
+	// Recruiter.Desks); zero otherwise, though desk 1, the only desk of a
+	// recruiter who has one, is accepted for them in a schedule given. Zero
+	// in a schedule given, it is the first desk free for the interview once
+	// those of the others given are placed (see desks).
+	Desk int
 }
 
 // Score is the value reached on one objective, or on one level of
@@ -177,6 +184,10 @@ func sortInterviews(interviews []Interview) {
 // Required: a schedule without them is no answer (see Candidate.Required),
 // and Search returns none.
 func Check(p *Problem, opts Options, s *Schedule) error {
+	if q, d := p.withDesks(); d != nil {
+		return checkWithDesks(p, q, d, opts, s)
+	}
+
 	if err := checkRules(p, opts, s); err != nil {
 		return err
 	}
@@ -194,6 +205,10 @@ func checkRules(p *Problem, opts Options, s *Schedule) error {
 
 	if err := p.check(o); err != nil {
 		return err
+	}
+
+	if slices.ContainsFunc(s.Interviews, func(iv Interview) bool { return iv.Desk < 0 || iv.Desk > 1 }) { // desk 1 is the only one of all (see desks)
+		return errDesks
 	}
 
 	held := make([]int, len(p.Requests))
@@ -641,8 +656,8 @@ func checkOverlaps(p *Problem, s *Schedule) error {
 				continue // see checkSittings
 			}
 
-			name := p.Recruiters[h].Name
-			byPerson["r"+name] = append(byPerson["r"+name], busy{name, span})
+			name, key := p.Recruiters[h].Name, fmt.Sprint("r", h) // by index: the desks of a recruiter share their name
+			byPerson[key] = append(byPerson[key], busy{name, span})
 		}
 	}
 
@@ -1046,11 +1061,12 @@ func planProblem(p *Problem, o Options, ivs []Interview, breaks []Interval) erro
 				continue
 			}
 
-			if ch, ok := chosen[req.Recruiter]; ok && ch != req.Choice {
-				return fmt.Errorf("%s meets %s for two choices", name, p.Recruiters[req.Recruiter].Name)
+			h := p.company(req.Recruiter) // the desks of a recruiter are one (see desks)
+			if ch, ok := chosen[h]; ok && ch != req.Choice {
+				return fmt.Errorf("%s meets %s for two choices", name, p.Recruiters[h].Name)
 			}
 
-			chosen[req.Recruiter] = req.Choice
+			chosen[h] = req.Choice
 		}
 	}
 
@@ -1214,6 +1230,10 @@ func candidateBreaks(s *Schedule, c int) int {
 // problem is evaluated all the same, as one planned before the problem
 // changed is: [Check] is what tells whether it keeps them.
 func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
+	if q, d := p.withDesks(); d != nil {
+		return evaluateWithDesks(p, q, d, opts, s)
+	}
+
 	o, err := p.withDefaults(opts)
 	if err != nil {
 		return nil, err
@@ -1225,6 +1245,10 @@ func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
 
 	if err := wellFormed(p, s); err != nil {
 		return nil, err
+	}
+
+	if slices.ContainsFunc(s.Interviews, func(iv Interview) bool { return iv.Desk < 0 || iv.Desk > 1 }) { // desk 1 is the only one of all (see desks)
+		return nil, errDesks
 	}
 
 	return scoresOf(p, o, s), nil
@@ -1891,7 +1915,7 @@ func meetingsWith(p *Problem, held []bool) []int {
 
 	for r, h := range held {
 		if h {
-			out[p.Requests[r].Recruiter]++
+			out[p.company(p.Requests[r].Recruiter)]++ // the desks of a recruiter share their meetings (see desks)
 		}
 	}
 

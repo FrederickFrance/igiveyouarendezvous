@@ -561,7 +561,7 @@ func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period
 	dropped := slices.Clone(plan.Dropped)
 	for _, d := range cleaned.Dropped {
 		dropped = append(dropped, fmt.Sprintf("%s %s with %s: %s", pe.when(planning.Interval{Start: d.Interview.Start, End: d.Interview.End}),
-			p.Candidates[d.Interview.Candidate].Name, recruiterNames(p, d.Interview.Recruiters), d.Reason))
+			p.Candidates[d.Interview.Candidate].Name, interviewRecruiters(p, d.Interview), d.Reason))
 	}
 
 	fmt.Fprintf(stderr, "start: %s: %d interviews kept (%d fixed); fixed plans that no longer hold: %d; interviews dropped: %d, their candidates are planned again\n",

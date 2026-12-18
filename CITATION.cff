@@ -4,8 +4,10 @@ type: software
 title: igiveyouarendezvous
 abstract: >-
   You have everybody's availabilities; igiveyouarendezvous makes the
-  schedule: who meets whom, and when. A command and a Go library, by local
-  search, with a demo that runs in the browser.
+  schedule: who meets whom, and when. Job interviews and job fairs, thesis
+  defences before a jury, business-to-business meetings, visits: for fifty
+  people over a week as well as for one day. A command and a Go library,
+  by local search, with a demo that runs in the browser.
 authors:
   - family-names: Sauvage Rueangpanichpiban
     given-names: Frédéric
@@ -18,7 +20,10 @@ license:
   - WTFPL
 keywords:
   - scheduling
+  - meeting scheduling
   - interview scheduling
+  - thesis defense scheduling
+  - B2B meeting scheduling
   - timetabling
   - operations research
   - local search

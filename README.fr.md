@@ -327,6 +327,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.capacity` | `1` | combien de candidats il reçoit à la fois, en une même séance, comme un exercice collectif (voir [Recrutement](#recrutement)) |
 | `recruiters.<nom>.max-meetings` | aucune | le plus de rencontres tenues avec lui sur la période, une par candidat qui le demande, sans compter celles où un jury l'amène : les entretiens qu'une entreprise veut tenir à un forum |
 | `recruiters.<nom>.min-meetings` | aucune | le moins de rencontres tenues avec lui que demande `recruiter-shortfall`, comptées de la même façon |
+| `recruiters.<nom>.desks` | `1` | combien d'entretiens il tient à la fois, chacun à un bureau, avec un candidat à lui : une entreprise venue à plusieurs représentants (voir [Recrutement](#recrutement)) |
 | `recruiter-min-gap` | `0` | le `min-gap` de chaque recruteur qui n'a pas le sien, comme `10m` de battement pour tout le monde |
 | `candidates.<nom>.meet` | obligatoire sans `meetings` | les recruteurs à rencontrer, un entretien chacun, dans n'importe quel ordre, ou avec leurs rangs et les durées des rencontres (voir plus bas) |
 | `candidates.<nom>.choose` | aucune | des entretiens à choisir parmi des recruteurs, ceux qui arrangent le planning, avec les notes que le candidat leur donne : `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (voir [Recrutement](#recrutement)) |
@@ -791,6 +792,29 @@ le moins de rencontres que demande l'objectif `recruiter-shortfall` : en
 tête des objectifs, il fait des minimums des règles partout où ils peuvent
 être tenus, comme dans `[recruiter-shortfall, complete-candidates, regret,
 preferences]`.
+
+**Plusieurs entretiens à la fois**, une entreprise venue à plusieurs
+représentants, s'écrit avec `desks` sur le recruteur : `Acme: {desks: 2}`
+tient jusqu'à deux entretiens en même temps, chacun à son bureau, avec son
+candidat, de son début à sa fin. Chaque bureau a les disponibilités, le
+`min-gap` et la durée du recruteur. Un candidat rencontre Acme une seule
+fois, à un bureau, par `meet` comme par `choose`, et `min-meetings` et
+`max-meetings` comptent les rencontres de tous les bureaux. Le planning dit
+le bureau de chaque entretien : `Acme (desk 2)` dans la sortie, `desk: 2`
+dans le planning, une colonne `desk` dans le tableau ; les bureaux d'un
+recruteur sont numérotés dans l'ordre de leurs premiers entretiens. Dans un
+planning repris (`-start`), un entretien sans bureau prend le premier libre
+pour lui, `min-gap` et trajets compris, une fois placés ceux qui ont un
+bureau ; `desk: 1` est le seul bureau d'un recruteur qui n'en a qu'un.
+`changes` et `changed-agendas` comparent les recruteurs, pas leurs bureaux :
+un entretien passé à un autre bureau du même recruteur, à la même heure,
+n'est pas un changement. Pour les objectifs sur les journées des
+recruteurs, comme `recruiter-idle`, chaque bureau a sa journée. Un tel
+recruteur reçoit seul : pas d'entretien commun, de jury ni d'équipe, pas de
+séance (`capacity`), pas d'invité, pas d'accompagnant, pas dans une
+rencontre à plusieurs (`meetings`), pas demandé par un candidat qui voit
+tout le monde ensemble (`together`), et pas avec `recruiter-fair-share`,
+qui ne le distinguerait pas de ses bureaux.
 
 **Plusieurs candidats à la fois**, pour un exercice collectif ou une
 présentation, s'écrit avec une `capacity` sur le recruteur : `Farah:

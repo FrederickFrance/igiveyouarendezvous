@@ -148,6 +148,9 @@ type Recruiter struct {
 	// and no limit.
 	MinMeetings int `yaml:"min-meetings"`
 	MaxMeetings int `yaml:"max-meetings"`
+	// Desks is how many interviews they hold at once, each at a desk of
+	// its own (see planning.Recruiter.Desks); nought or one, one at a time.
+	Desks int `yaml:"desks"`
 }
 
 // Candidate is a candidate of the problem file.
@@ -303,7 +306,7 @@ var problemKeys = shape{
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
 	"rooms":         nil, "break-spread": nil, "precedences": nil,
-	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil, "capacity": nil, "min-meetings": nil, "max-meetings": nil}},
+	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil, "capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil}},
 	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
 }
@@ -580,7 +583,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		r := planning.Recruiter{
 			Name: e.Name, Duration: time.Duration(e.Value.Duration), MinGap: time.Duration(f.RecruiterMinGap),
 			Continuous: e.Value.Continuous, Capacity: e.Value.Capacity,
-			MinMeetings: e.Value.MinMeetings, MaxMeetings: e.Value.MaxMeetings,
+			MinMeetings: e.Value.MinMeetings, MaxMeetings: e.Value.MaxMeetings, Desks: e.Value.Desks,
 		}
 		if e.Value.MinGap != nil {
 			r.MinGap = time.Duration(*e.Value.MinGap)

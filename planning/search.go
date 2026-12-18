@@ -290,6 +290,10 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 		return nil, errNoStop
 	}
 
+	if q, d := p.withDesks(); d != nil {
+		return searchDesks(ctx, p, q, d, o, so)
+	}
+
 	var before phase
 
 	// When the pause of the candidates alone makes the grid finer, the first
@@ -2406,7 +2410,7 @@ func (s *searcher) apply(pr *prepared) {
 		// recruiter at their most would be planned past it.
 		if s.withMeetings != nil {
 			for _, r := range iv.Requests {
-				s.withMeetings[s.in.p.Requests[r].Recruiter]++
+				s.withMeetings[s.in.p.company(s.in.p.Requests[r].Recruiter)]++
 			}
 		}
 
@@ -3304,7 +3308,7 @@ func (s *searcher) makeRoom(plan []placed, served, victims []int) ([]int, bool) 
 	count := func(plan []placed, k int) {
 		for _, pl := range plan {
 			for _, r := range s.in.options[pl.option].requests {
-				if h := p.Requests[r].Recruiter; p.Recruiters[h].MaxMeetings > 0 {
+				if h := p.company(p.Requests[r].Recruiter); p.Recruiters[h].MaxMeetings > 0 {
 					over[h] += k
 				}
 			}
@@ -3327,7 +3331,7 @@ func (s *searcher) makeRoom(plan []placed, served, victims []int) ([]int, bool) 
 
 	frees := func(c int) bool {
 		return slices.ContainsFunc(s.plans[c], func(pl placed) bool {
-			return slices.ContainsFunc(s.in.options[pl.option].requests, func(r int) bool { return over[p.Requests[r].Recruiter] > 0 })
+			return slices.ContainsFunc(s.in.options[pl.option].requests, func(r int) bool { return over[p.company(p.Requests[r].Recruiter)] > 0 })
 		})
 	}
 
@@ -3665,7 +3669,7 @@ func (s *searcher) then(n node, o, t int) node {
 
 	if s.shortAt >= 0 {
 		for _, r := range opt.requests {
-			if h := s.in.p.Requests[r].Recruiter; s.withMeetings[h] < s.in.p.Recruiters[h].MinMeetings {
+			if h := s.in.p.company(s.in.p.Requests[r].Recruiter); s.withMeetings[h] < s.in.p.Recruiters[h].MinMeetings {
 				n.shortDelta-- // nearer the minimum, as far as one placement goes
 			}
 		}
@@ -3893,7 +3897,7 @@ func (s *searcher) extend(n node, o, t int) node {
 	if s.prevBy != nil {
 		k := slices.Contains(s.kept[o], t)
 		for _, h := range opt.recruiters {
-			n.agendaDelta += s.agendaIncrease(h, k)
+			n.agendaDelta += s.agendaIncrease(s.in.p.company(h), k) // the desks of a recruiter are one agenda
 		}
 	}
 
@@ -4874,7 +4878,7 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 
 		if s.withMeetings != nil {
 			for _, r := range opt.requests {
-				if h := s.in.p.Requests[r].Recruiter; busy {
+				if h := s.in.p.company(s.in.p.Requests[r].Recruiter); busy {
 					s.withMeetings[h]++
 				} else {
 					s.withMeetings[h]--
@@ -5610,7 +5614,7 @@ func (s *searcher) overMost(o int, plan []placed) bool {
 	p := s.in.p
 
 	for i, r := range s.in.options[o].requests {
-		h := p.Requests[r].Recruiter
+		h := p.company(p.Requests[r].Recruiter) // the desks of a recruiter share their most (see desks)
 		most := p.Recruiters[h].MaxMeetings
 
 		if most == 0 {
@@ -5620,7 +5624,7 @@ func (s *searcher) overMost(o int, plan []placed) bool {
 		n := s.withMeetings[h] + 1
 
 		for _, q := range s.in.options[o].requests[:i] {
-			if p.Requests[q].Recruiter == h {
+			if p.company(p.Requests[q].Recruiter) == h {
 				n++
 			}
 		}
@@ -5628,7 +5632,7 @@ func (s *searcher) overMost(o int, plan []placed) bool {
 		for _, held := range [2][]placed{plan, s.anchor} {
 			for _, pl := range held {
 				for _, q := range s.in.options[pl.option].requests {
-					if p.Requests[q].Recruiter == h {
+					if p.company(p.Requests[q].Recruiter) == h {
 						n++
 					}
 				}

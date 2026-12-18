@@ -20,7 +20,8 @@ function clockMinutes(clock) {
 // a row is a candidate, the earliest first, and a strip names who they meet,
 // in the colour of the first of them: the waits of a candidate show as the
 // gaps of their row. A colour is a number from 0 to 7, the same on every
-// day for the same person.
+// day for the same person. A recruiter at several desks is a row per desk,
+// "Acme (2)", and a strip names the desk too.
 function boardDays(plan, by) {
   const candidates = Object.keys((plan && plan.candidates) || {});
   const recruiters = boardPeople(plan).map((p) => p.name);
@@ -33,7 +34,9 @@ function boardDays(plan, by) {
       if (!days.has(date)) {
         days.set(date, []);
       }
-      days.get(date).push({ candidate, start, end, recruiters: interview.recruiters, fixed: Boolean(entry.fixed) });
+      // A recruiter at several desks is a row per desk: "Acme (2)" (see planning.Interview.Desk).
+      const recruiters = interview.desk ? interview.recruiters.map((r) => `${r} (${interview.desk})`) : interview.recruiters;
+      days.get(date).push({ candidate, start, end, recruiters, first: interview.recruiters[0], fixed: Boolean(entry.fixed) });
     }
   }
 
@@ -61,7 +64,7 @@ function boardDays(plan, by) {
           start: iv.start,
           end: iv.end,
           label: by === "candidates" ? iv.recruiters.join(" + ") : iv.candidate,
-          colour: (by === "candidates" ? recruiters.indexOf(iv.recruiters[0]) : candidates.indexOf(iv.candidate)) % 8,
+          colour: (by === "candidates" ? recruiters.indexOf(iv.first) : candidates.indexOf(iv.candidate)) % 8,
           fixed: iv.fixed,
           title: `${iv.candidate}, ${clockText(iv.start)}-${clockText(iv.end)}, ${iv.recruiters.join(" + ")}`,
         })),

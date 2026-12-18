@@ -35,11 +35,12 @@ type zenodo struct {
 // citation is what this test reads of CITATION.cff, behind the "Cite this
 // repository" of GitHub.
 type citation struct {
-	Type    string   `yaml:"type"`
-	Title   string   `yaml:"title"`
-	Version string   `yaml:"version"`
-	License []string `yaml:"license"`
-	Authors []struct {
+	Type     string   `yaml:"type"`
+	Title    string   `yaml:"title"`
+	Abstract string   `yaml:"abstract"`
+	Version  string   `yaml:"version"`
+	License  []string `yaml:"license"`
+	Authors  []struct {
 		FamilyNames string `yaml:"family-names"`
 		GivenNames  string `yaml:"given-names"`
 		ORCID       string `yaml:"orcid"`
@@ -50,7 +51,8 @@ type citation struct {
 	Keywords   []string `yaml:"keywords"`
 }
 
-// The two descriptions of the software for citing it say the same: Zenodo
+// The two descriptions of the software for citing it say the same, summary
+// and keywords alike: Zenodo
 // reads only .zenodo.json when both are there, so the one GitHub shows would
 // drift away from it unseen. Same title and author, with the same ORCID; no
 // affiliation, the project being a personal one; no version, which the tag
@@ -110,6 +112,8 @@ func TestTheCitationFilesAgree(t *testing.T) {
 	}
 
 	require.Equal(t, c.Keywords, z.Keywords)
+	require.NotEmpty(t, c.Abstract)
+	require.True(t, strings.HasPrefix(z.Description, "<p>"+c.Abstract+"</p>"), "the same summary: %q", c.Abstract)
 
 	require.NotEmpty(t, z.Contributors)
 
