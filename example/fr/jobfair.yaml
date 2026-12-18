@@ -5,8 +5,9 @@
 # veut quelques entretiens, et pas plus : min-meetings et max-meetings. Les
 # objectifs mettent d'abord les minimums des entreprises, puis chaque
 # étudiant servi, puis le moins d'étudiants loin de leur mieux (regret),
-# puis les meilleures notes au total. Les notes restent dans le problème :
-# lancer avec -show-scores screen pour les voir.
+# puis les meilleures notes au total. Dyna est venue à deux : deux bureaux,
+# deux entretiens à la fois. Les notes restent dans le problème : lancer
+# avec -show-scores screen pour les voir.
 
 from: 2026-11-26
 day: 14:00-18:00
@@ -19,7 +20,7 @@ recruiters:
   Acme: {min-meetings: 3, max-meetings: 4}
   Bolt: {min-meetings: 3, max-meetings: 4}
   Coil: {min-meetings: 2, max-meetings: 5}
-  Dyna: {min-meetings: 3, max-meetings: 6}
+  Dyna: {min-meetings: 3, max-meetings: 6, desks: 2}
   Echo: {min-meetings: 2, max-meetings: 5}
   Flux: {min-meetings: 3, max-meetings: 6}
 

@@ -330,6 +330,11 @@
             "description": "The most meetings held with the recruiter over the period, one per candidate met, whatever the sittings: the interviews a company wants at a job fair. No limit by default.",
             "type": "integer",
             "minimum": 0
+          },
+          "desks": {
+            "description": "How many interviews the recruiter holds at once, each at a desk of its own, with a candidate of its own: a company with several representatives. Each desk has the recruiter's availability, gap and duration; a candidate meets the recruiter once, at one desk; min-meetings and max-meetings count all the desks. One by default.",
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

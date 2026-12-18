@@ -7,6 +7,49 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.55.0] - 2026-12-18 "James Arthur “Jamie” Madrox" 👥
+
+A recruiter may hold several interviews at once, each at a desk of its own:
+a company that came to a job fair with several representatives.
+
+### Added
+
+- **Desks**: `desks: 2` on a recruiter (`planning.Recruiter.Desks`) lets
+  them hold up to two interviews at once, each at a desk of its own, with a
+  candidate of its own, from its own start to its own end. Each desk has
+  the recruiter's availability, gap and duration; a candidate meets the
+  recruiter once, at one desk, by `meet` or `choose`, and `min-meetings` and
+  `max-meetings` count the meetings of all the desks. For the objectives on
+  the recruiters' days, each desk is a day of its own. Such a recruiter
+  meets their candidates alone: of no joint group, panel or team, without
+  `capacity`, never a guest nor along with a jury, not in a meeting of
+  several (`meetings`), not asked by a candidate who meets everybody
+  together (`together`), and not with `recruiter-fair-share`. `changes`
+  and `changed-agendas` compare the recruiters, not their desks.
+- **The desk of each interview** (`planning.Interview.Desk`): `Acme (desk
+  2)` in the output, `desk: 2` in the plan, a column `desk` in the table
+  when a recruiter has desks, a row per desk on the board of the demo. The
+  desks of a recruiter are numbered in the order of their first interviews,
+  those of a fixed interview keeping theirs; cleaning a plan to resume
+  keeps its desks. In a plan to resume (`-start`), an interview without a
+  desk takes the first one free for it, gap and journeys included, once
+  those with a desk are placed; `desk: 1` is the only desk of a recruiter
+  at one, as in a plan written when they had more.
+
+### Changed
+
+- **The description for citing the software** (`CITATION.cff`,
+  `.zenodo.json`) names what it schedules beyond job interviews: job
+  fairs, thesis defences before a jury, business-to-business meetings,
+  visits; with the keywords `meeting scheduling`, `thesis defense
+  scheduling` and `B2B meeting scheduling`. A test checks that both files
+  give the same summary, as they gave the same keywords.
+
+### Fixed
+
+- Two interviews at once were told apart by the names of their
+  recruiters; they are told apart by the recruiters themselves.
+
 ## [0.54.0] - 2026-12-18 "Will Hunting" 🍎
 
 The search gives the interviews of a few recruiters back to their

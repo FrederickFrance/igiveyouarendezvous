@@ -461,6 +461,14 @@ func (p *Problem) optionalTeamDoubts(o Options) []Doubt {
 // together. It is the first half of a check of a file written by hand or by
 // a model; [Problem.Doubts] is the second.
 func (p *Problem) Validate(o Options) error {
+	if q, d := p.withDesks(); d != nil {
+		if err := p.given(o); err != nil { // the problem as given, before any desk
+			return err
+		}
+
+		p = q
+	}
+
 	_, err := newInstance(p, o)
 
 	return err

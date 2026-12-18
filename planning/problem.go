@@ -125,6 +125,23 @@ type Recruiter struct {
 	// that comes for no fewer than five interviews. It is no rule of the
 	// schedule: put MinShortfall first to have it whenever it can be had.
 	MinMeetings int
+	// Desks, when more than one, is how many interviews the recruiter holds
+	// at once, each at a desk of its own with a candidate of its own, from
+	// its own start to its own end: a company at a job fair with several
+	// representatives. Each desk keeps the recruiter's availability, gap
+	// and duration, and counts as a recruiter of its own for the objectives
+	// on the recruiters' days; a candidate meets the recruiter at one desk,
+	// once, and MaxMeetings and MinMeetings count the meetings of all the
+	// desks. The schedule tells the desk of each interview (see
+	// Interview.Desk). A recruiter at several desks meets their candidates
+	// alone, by requests of their own or alternatives of a choice: of no
+	// joint group, panel or team, receiving one candidate at a time, never
+	// along with another, none of their meetings optional or part of a
+	// Meeting, and asked by no candidate who meets everybody Together; and
+	// no objective shares the meetings out between recruiters
+	// (MaxRecruiterFairShare). MinChanges and MinChangedAgendas compare the
+	// recruiter, whatever the desk. Zero or one: one desk.
+	Desks int
 }
 
 // Candidate is a person who must meet some recruiters (see Request).
@@ -311,6 +328,10 @@ type Request struct {
 
 // Problem is what has to be planned.
 type Problem struct {
+	// lead is, in a problem searched with its desks (see desks), the first
+	// desk of each recruiter: the recruiter as given. Nil otherwise.
+	lead []int
+
 	Recruiters []Recruiter
 	Candidates []Candidate
 	Requests   []Request
@@ -796,7 +817,16 @@ func (p *Problem) checkIndexes() error {
 
 // check validates the problem itself, for the period of o.
 func (p *Problem) check(o Options) error {
-	if err := uniqueNames("recruiter", len(p.Recruiters), func(i int) string { return p.Recruiters[i].Name }); err != nil {
+	given := len(p.Recruiters) // the later desks of a recruiter, after all of them, share their name (see desks)
+	for h, lead := range p.lead {
+		if lead != h {
+			given = h
+
+			break
+		}
+	}
+
+	if err := uniqueNames("recruiter", given, func(i int) string { return p.Recruiters[i].Name }); err != nil {
 		return err
 	}
 
@@ -809,6 +839,10 @@ func (p *Problem) check(o Options) error {
 	}
 
 	if err := p.checkRecruiters(o); err != nil {
+		return err
+	}
+
+	if err := p.checkDesks(o); err != nil {
 		return err
 	}
 
@@ -1087,7 +1121,7 @@ func (p *Problem) sharedChoices() (shared [][]int, linked map[choiceKey]bool) {
 			continue
 		}
 
-		k := [2]int{r.Candidate, r.Recruiter}
+		k := [2]int{r.Candidate, p.company(r.Recruiter)} // the desks of a recruiter are one (see desks)
 		if !slices.Contains(choices[k], r.Choice) {
 			choices[k] = append(choices[k], r.Choice)
 		}

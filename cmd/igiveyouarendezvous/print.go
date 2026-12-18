@@ -61,7 +61,7 @@ func printAlerts(w io.Writer, p *planning.Problem, s *planning.Schedule, pe peri
 
 		for _, iv := range s.Interviews {
 			if iv.Candidate == a.Candidate && a.Candidate >= 0 {
-				now = append(now, fmt.Sprintf("%s with %s", pe.when(planning.Interval{Start: iv.Start, End: iv.End}), recruiterNames(p, iv.Recruiters)))
+				now = append(now, fmt.Sprintf("%s with %s", pe.when(planning.Interval{Start: iv.Start, End: iv.End}), interviewRecruiters(p, iv)))
 			}
 		}
 
@@ -126,7 +126,7 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 		}
 
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n",
-			pe.when(planning.Interval{Start: iv.Start, End: iv.End}), candidate, recruiterNames(p, iv.Recruiters), mark)
+			pe.when(planning.Interval{Start: iv.Start, End: iv.End}), candidate, interviewRecruiters(p, iv), mark)
 	}
 
 	_ = tw.Flush() // to the terminal: nothing sensible to do on failure
@@ -760,6 +760,17 @@ func progressText(scores []planning.Score) string {
 	}
 
 	return strings.Join(parts, ", ")
+}
+
+// interviewRecruiters names the recruiters of interview iv, with its desk
+// when its recruiter holds interviews at several: "Acme (desk 2)".
+func interviewRecruiters(p *planning.Problem, iv planning.Interview) string {
+	names := recruiterNames(p, iv.Recruiters)
+	if iv.Desk > 0 {
+		names += fmt.Sprintf(" (desk %d)", iv.Desk)
+	}
+
+	return names
 }
 
 func recruiterNames(p *planning.Problem, recruiters []int) string {

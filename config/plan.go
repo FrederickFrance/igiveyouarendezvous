@@ -62,6 +62,7 @@ type planInterview struct {
 	Meeting    string   `yaml:"meeting"` // the name of the meeting held, when the problem file gives it one: it tells it apart from any other
 	Rank       int      `yaml:"rank"`    // of the meeting held, when it has one: two of the same people are told apart by it
 	Place      *string  `yaml:"place"`   // of the alternative held of a choice with places, "" for one without: two juries of the same people are told apart by it
+	Desk       int      `yaml:"desk"`    // of a recruiter at several desks, from 1; nought for the first free (see planning.Interview.Desk)
 	line       int
 }
 
@@ -84,7 +85,7 @@ func (pi *planInterview) unmarshal(n *yaml.Node) error {
 
 var planKeys = shape{
 	"$schema": nil, "from": nil, "to": nil, "scores": nil,
-	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "meeting": nil, "rank": nil, "place": nil}}},
+	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "meeting": nil, "rank": nil, "place": nil, "desk": nil}}},
 }
 
 // Plan is a schedule read back by ReadPlan.
@@ -259,6 +260,11 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 		}
 
 		slices.Sort(iv.Recruiters)
+
+		if err := deskOf(p, &iv, pi); err != nil {
+			return nil, "", err
+		}
+
 		out = append(out, iv)
 
 		name := NormalizeName(pi.Meeting)
@@ -286,6 +292,25 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 	m.matchAll(out, ranks, places, names)
 
 	return out, "", nil
+}
+
+// deskOf sets the desk of iv, read from pi: one of those of its recruiter,
+// who holds interviews at several desks, alone.
+func deskOf(p *planning.Problem, iv *planning.Interview, pi planInterview) error {
+	if pi.Desk == 0 {
+		return nil
+	}
+
+	h := iv.Recruiters[0]
+	if pi.Desk < 0 || len(iv.Recruiters) > 1 || pi.Desk > max(1, p.Recruiters[h].Desks) {
+		return fmt.Errorf("line %d: %s has no desk %d", pi.line, p.Recruiters[h].Name, pi.Desk)
+	}
+
+	if p.Recruiters[h].Desks > 1 { // desk 1 is the only one of a recruiter at one desk: a plan written when they had more
+		iv.Desk = pi.Desk
+	}
+
+	return nil
 }
 
 // option is a way an interview may hold requests, and how well (see
@@ -1058,6 +1083,10 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 			}
 
 			item.Content = append(item.Content, scalar("time"), plain(when.String()), scalar("recruiters"), names(who))
+			if iv.Desk > 0 {
+				item.Content = append(item.Content, scalar("desk"), number(iv.Desk))
+			}
+
 			if name := meetingNameOf(p, iv.Requests); name != "" {
 				item.Content = append(item.Content, scalar("meeting"), scalar(name))
 			}

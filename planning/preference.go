@@ -83,7 +83,7 @@ func (p *Problem) scoredChoices() [][]scoredChoice {
 		}
 
 		ch := &out[r.Candidate][j]
-		ch.recruiters = append(ch.recruiters, r.Recruiter)
+		ch.recruiters = append(ch.recruiters, p.company(r.Recruiter)) // the desks of a recruiter are one (see desks)
 		ch.scores = append(ch.scores, r.Score)
 		ch.juries = append(ch.juries, len(r.With) > 0)
 		ch.worst = max(ch.worst, r.Score)

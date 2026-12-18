@@ -47,7 +47,7 @@ func (s *searcher) indexPicks(part []int) {
 				continue
 			}
 
-			s.picks[o] |= bit[c][req.Recruiter]
+			s.picks[o] |= bit[c][in.p.company(req.Recruiter)]
 			s.pickFirst[o] |= earlier[c][part[r]]
 		}
 

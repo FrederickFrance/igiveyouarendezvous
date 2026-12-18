@@ -143,3 +143,32 @@ test("the key gives each person who receives the colour of their strips", () => 
   assert.equal(boardPeople(many)[8].colour, 0, "eight colours, then again");
   assert.deepEqual(boardPeople({}), []);
 });
+
+// Acme holds two interviews at once, at two desks: a row for each desk.
+test("a recruiter at two desks is a row per desk", () => {
+  const desks = {
+    candidates: {
+      Ada: { interviews: [{ time: "09:00-10:00", recruiters: ["Acme"], desk: 1 }] },
+      Bo: { interviews: [{ time: "09:00-10:00", recruiters: ["Acme"], desk: 2 }] },
+    },
+  };
+
+  const [day] = boardDays(desks, "recruiters");
+  assert.deepEqual(
+    day.rows.map((r) => [r.name, r.strips.map((s) => s.label)]),
+    [
+      ["Acme (1)", ["Ada"]],
+      ["Acme (2)", ["Bo"]],
+    ],
+  );
+
+  const [byCandidate] = boardDays(desks, "candidates");
+  assert.deepEqual(
+    byCandidate.rows.map((r) => [r.strips[0].label, r.strips[0].colour]),
+    [
+      ["Acme (1)", 0],
+      ["Acme (2)", 0],
+    ],
+    "the colour of Acme, whatever the desk",
+  );
+});

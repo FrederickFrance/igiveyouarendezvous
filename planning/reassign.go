@@ -37,8 +37,9 @@ type opening struct {
 	h, start, length int
 }
 
-// reassign draws two to four recruiters and gives the interviews that
-// candidates hold with them by their choices back to the same candidates,
+// reassign draws two to four recruiters, each with all their desks, and
+// gives the interviews that candidates hold with them by their choices back
+// to the same candidates,
 // the best way at once: the Hungarian method (Kuhn, 1955) on the scores they
 // give them. It tells whether it changed anything; the changes are in the
 // log, for the caller to weigh or undo.
@@ -65,17 +66,7 @@ type opening struct {
 //     Naval Research Logistics Quarterly, 2(1–2), 83–97.
 //     https://doi.org/10.1002/nav.3800020109
 func (s *searcher) reassign() bool {
-	held := map[int][]holding{} // [recruiter]: the interviews held by a choice
-
-	for c, plan := range s.plans {
-		for _, pl := range plan {
-			if r, ok := s.choiceHeld(pl); ok {
-				h := s.in.p.Requests[r].Recruiter
-				held[h] = append(held[h], holding{c, pl, r})
-			}
-		}
-	}
-
+	held := s.heldChoices()
 	if len(held) < 2 {
 		return false
 	}
@@ -106,6 +97,24 @@ func drawAtMost[T any](rnd *rand.Rand, items []T, most int) []T {
 	rnd.Shuffle(len(items), func(i, j int) { items[i], items[j] = items[j], items[i] })
 
 	return items[:most]
+}
+
+// heldChoices returns, for each recruiter, the interviews candidates hold
+// with them by a choice: for a recruiter at several desks, those of all
+// their desks (see desks), which a reassignment draws together.
+func (s *searcher) heldChoices() map[int][]holding {
+	held := map[int][]holding{}
+
+	for c, plan := range s.plans {
+		for _, pl := range plan {
+			if r, ok := s.choiceHeld(pl); ok {
+				h := s.in.p.company(s.in.p.Requests[r].Recruiter)
+				held[h] = append(held[h], holding{c, pl, r})
+			}
+		}
+	}
+
+	return held
 }
 
 // reassignAmong frees holdings and gives them back to their candidates, the

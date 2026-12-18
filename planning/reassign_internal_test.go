@@ -921,6 +921,41 @@ func TestDrawAtMost(t *testing.T) {
 	require.Equal(t, drawn, drawAtMost(rand.New(rand.NewPCG(4, 5)), slices.Clone(items), 3))
 }
 
+// Acme is at two desks: the interviews held at both are Acme's, which a
+// reassignment draws together.
+func TestTheHeldChoicesOfADeskAreTheRecruiters(t *testing.T) {
+	t.Parallel()
+
+	p := &Problem{Recruiters: []Recruiter{{Name: "Acme", Desks: 2}, {Name: "Bolt"}}}
+	for c := range 3 {
+		p.Candidates = append(p.Candidates, Candidate{Name: string(rune('a' + c))})
+		p.Requests = append(p.Requests, Request{Candidate: c, Recruiter: 0, Choice: 1, Score: 1}, Request{Candidate: c, Recruiter: 1, Choice: 1, Score: 2})
+	}
+
+	q, d := p.withDesks()
+	require.NotNil(t, d)
+
+	o, err := q.withDefaults(Options{
+		Day: []Interval{{Start: 9 * time.Hour, End: 11 * time.Hour}}, Duration: time.Hour,
+		MaxGap: Gap{Duration: NoLimit}, Objectives: []Objective{MaxCompleteCandidates, MinPreferences},
+	})
+	require.NoError(t, err)
+
+	in, err := newInstance(q, o)
+	require.NoError(t, err)
+
+	s := newSearcher(in, 1)
+	desk2 := d.copies[2][1] // b's request of Acme, at the second desk
+	s.set(0, []placed{{s.alone[0], 0}})
+	s.set(1, []placed{{s.alone[desk2], 0}})
+	s.set(2, []placed{{s.alone[5], 1}}) // c meets Bolt
+
+	held := s.heldChoices()
+	require.Len(t, held, 2)
+	require.Len(t, held[0], 2, "both desks of Acme")
+	require.Len(t, held[1], 1)
+}
+
 // The search draws the reassignments, on a share of the moves of their
 // own, on a problem with scores.
 func TestTheSearchReassigns(t *testing.T) {

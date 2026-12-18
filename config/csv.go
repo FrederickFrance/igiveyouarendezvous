@@ -64,6 +64,11 @@ func writeCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from strin
 		header = slices.Insert(slices.Clone(CSVHeader), 4, "place")
 	}
 
+	desks := slices.ContainsFunc(p.Recruiters, func(r planning.Recruiter) bool { return r.Desks > 1 })
+	if desks { // the desk of each interview, after its recruiters (see planning.Interview.Desk)
+		header = slices.Insert(slices.Clone(header), len(header)-1, "desk")
+	}
+
 	if scores {
 		header = append(slices.Clone(header), "score")
 	}
@@ -99,6 +104,15 @@ func writeCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from strin
 		}
 		if places {
 			row = slices.Insert(row, 4, cell(p.PlaceOf(iv)))
+		}
+
+		if desks {
+			desk := ""
+			if iv.Desk > 0 {
+				desk = strconv.Itoa(iv.Desk)
+			}
+
+			row = slices.Insert(row, len(row)-1, desk)
 		}
 
 		if scores {

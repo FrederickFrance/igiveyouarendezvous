@@ -311,6 +311,7 @@ candidates:
 | `recruiters.<name>.capacity` | `1` | how many candidates they receive at once, in one sitting, such as a group exercise (see [Recruiting](#recruiting)) |
 | `recruiters.<name>.max-meetings` | none | the most meetings held with them over the period, one per candidate who asks for them, not counting those where a panel brings them along: the interviews a company wants at a job fair |
 | `recruiters.<name>.min-meetings` | none | the fewest meetings held with them that `recruiter-shortfall` asks for, counted the same way |
+| `recruiters.<name>.desks` | `1` | how many interviews they hold at once, each at a desk of its own with a candidate of its own: a company with several representatives (see [Recruiting](#recruiting)) |
 | `recruiter-min-gap` | `0` | the `min-gap` of every recruiter without one of their own, such as `10m` of break for everybody |
 | `candidates.<name>.meet` | mandatory without `meetings` | the recruiters to meet, one interview each, in any order, or with their ranks and the lengths of the meetings (see below) |
 | `candidates.<name>.choose` | none | interviews to choose among recruiters, whichever suit the schedule, with the scores the candidate gives them: `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (see [Recruiting](#recruiting)) |
@@ -750,6 +751,28 @@ most meetings held with them, and `min-meetings`, the fewest that the
 objective `recruiter-shortfall` asks for: first among the objectives, it
 makes the minimums rules wherever they can be kept, as in
 `[recruiter-shortfall, complete-candidates, regret, preferences]`.
+
+**Several interviews at once**, a company with several representatives, is
+`desks` on the recruiter: `Acme: {desks: 2}` holds up to two interviews at
+the same time, each at a desk of its own, with a candidate of its own, from
+its own start to its own end. Each desk has the recruiter's availability,
+gap and duration. A candidate meets Acme once, at one desk, whether by
+`meet` or `choose`, and `min-meetings` and `max-meetings` count the meetings
+of all the desks. The schedule tells the desk of each interview: `Acme
+(desk 2)` in the output, `desk: 2` in the plan, a column `desk` in the
+table; the desks of a recruiter are numbered in the order of their first
+interviews. In a plan given to resume (`-start`), an interview without a
+desk takes the first one free for it, gap and journeys included, once those
+with a desk are placed; `desk: 1` is the only desk of a recruiter at one.
+`changes` and `changed-agendas` compare the recruiters, not their desks: an
+interview moved to another desk of the same recruiter, at the same time,
+is no change. For the objectives on the recruiters' days, such as
+`recruiter-idle`, each desk is a day of its own. Such a recruiter meets
+their candidates alone: no joint interview, panel or team, no sitting
+(`capacity`), not a guest, not with a jury, not in a meeting of several
+(`meetings`), not asked by a candidate who meets everybody together
+(`together`), and not with `recruiter-fair-share`, which would not tell
+them from their desks.
 
 **Several candidates at once**, for a group exercise or a presentation, is a
 `capacity` on the recruiter: `Farah: {capacity: 4}` receives up to four
