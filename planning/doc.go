@@ -157,14 +157,20 @@
 // recruiters they choose among, and the regret, are those of the interview
 // assignment problem of CSPLib (MinPreferences and MinRegret; Simonis,
 // n.d.), the least regret of each found by the Hungarian method (Kuhn,
-// 1955). The shares of the
-// first two are proven after the lexicographically optimal flows of a
-// network of capacities (Megiddo, 1974; Fujishige, 1980), in whole
-// meetings by marginal allocation (Federgruen & Groenevelt, 1986). The
+// 1955), which also gives the interviews a few recruiters hold by such
+// choices back to their candidates the best way at once: a very
+// large-scale neighbourhood searched exactly (Ahuja et al., 2002). The
+// shares of the first two are proven after the lexicographically optimal
+// flows of a network of capacities (Megiddo, 1974; Fujishige, 1980), in
+// whole meetings by marginal allocation (Federgruen & Groenevelt, 1986). The
 // organisations, any one of whose delegates may hold each of their
 // meetings, are the complex preferences of trade events (Ernst et al.,
 // 2008).
 //
+//   - Ahuja, R. K., Ergun, Ö., Orlin, J. B., & Punnen, A. P. (2002). A
+//     survey of very large-scale neighborhood search techniques. Discrete
+//     Applied Mathematics, 123(1–3), 75–102.
+//     https://doi.org/10.1016/S0166-218X(01)00338-9
 //   - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling
 //     interviews for a job fair. Operations Research, 38(6), 951–960.
 //     https://doi.org/10.1287/opre.38.6.951

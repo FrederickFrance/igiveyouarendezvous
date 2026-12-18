@@ -8,8 +8,9 @@ const swapShare = 0.2
 
 // indexSwaps sets swapping, and alone, when the problem has scores or
 // counts of meetings: it is there that an exchange does what no insertion
-// does. Nothing is drawn otherwise, so that the moves of the other problems
-// stay what they were.
+// does; and reassigning, with regretFirst, when it has scores and an
+// objective that weighs them (see reassign). Nothing is drawn otherwise, so
+// that the moves of the other problems stay what they were.
 func (s *searcher) indexSwaps() {
 	p := s.in.p
 	s.swapping = slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Score > 0 }) ||
@@ -18,6 +19,10 @@ func (s *searcher) indexSwaps() {
 	if !s.swapping {
 		return
 	}
+
+	s.reassigning = s.prefGain != nil && slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Score > 0 }) // the scores to weigh a reassignment by
+	regret, sum := indexOf(s.crit, MinRegret), indexOf(s.crit, MinPreferences)
+	s.regretFirst = regret >= 0 && (sum < 0 || regret < sum)
 
 	s.alone = make([]int, len(p.Requests))
 	for r := range s.alone {

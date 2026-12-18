@@ -793,6 +793,13 @@ type searcher struct {
 	swapped  int
 	alone    []int
 	swapTop  []int
+	// reassigning tells whether the interviews of a few recruiters may be
+	// given again the best way at once, with scores to weigh them by, and
+	// reassigned counts the moves that did (see reassign); regretFirst
+	// whether MinRegret comes before MinPreferences.
+	reassigning bool
+	reassigned  int
+	regretFirst bool
 	// The tables of exactDay, kept between moves.
 	exactFit             [][]int
 	exactCost, exactBack []int32
@@ -2806,7 +2813,10 @@ func (s *searcher) move() {
 // (SearchOptions.Kempe); nought draws nothing, so that the moves of a seed
 // stay what they were. Then a team interview changes its members for all
 // its candidates at once (see recompose); nothing is drawn without a team
-// to recompose, for the same reason.
+// to recompose, for the same reason. Then, on a problem with scores, two
+// candidates exchange their choices (see swapChoices), or a few
+// recruiters' interviews are given back the best way at once (see
+// reassign), nothing drawn without scores either.
 func (s *searcher) drawnApart() bool {
 	switch {
 	case s.exact > 0 && s.rnd.Float64() < s.exact && s.exactDay():
@@ -2817,6 +2827,8 @@ func (s *searcher) drawnApart() bool {
 		s.recomposed++
 	case s.swapping && s.rnd.Float64() < swapShare && s.swapChoices():
 		s.swapped++
+	case s.reassigning && s.rnd.Float64() < reassignShare && s.reassign():
+		s.reassigned++
 	default:
 		return false
 	}

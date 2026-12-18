@@ -174,9 +174,16 @@ const unassignable = math.MaxInt32
 //     Naval Research Logistics Quarterly, 2(1–2), 83–97.
 //     https://doi.org/10.1002/nav.3800020109
 func assignment(cost [][]int) int {
+	total, _ := assignmentOf(cost)
+
+	return total
+}
+
+// assignmentOf is assignment, with the column of each row.
+func assignmentOf(cost [][]int) (total int, columns []int) {
 	n := len(cost)
 	if n == 0 {
-		return 0
+		return 0, nil
 	}
 
 	m := len(cost[0])
@@ -234,15 +241,16 @@ func assignment(cost [][]int) int {
 		}
 	}
 
-	total := 0
+	columns = make([]int, n)
 
 	for j := 1; j <= m; j++ {
 		if row[j] > 0 {
 			total += cost[row[j]-1][j-1]
+			columns[row[j]-1] = j - 1
 		}
 	}
 
-	return total
+	return total, columns
 }
 
 // preferencesHeld returns, for each candidate, the sum of the scores they
