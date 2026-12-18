@@ -7,7 +7,30 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
-## [0.53.0] - 2026-12-17 "Ghostface" 📞
+## [0.54.0] - 2026-12-18 "Will Hunting" 🍎
+
+The search gives the interviews of a few recruiters back to their
+candidates the best way at once, by the method it already uses for the
+best each candidate could have.
+
+### Added
+
+- **A reassignment move**: on a problem with scores, and `preferences` or
+  `regret` among its objectives, the search draws two to four recruiters,
+  frees the interviews candidates hold with them by a choice, and gives
+  them back to the same candidates the best way at once, by the Hungarian
+  method (Kuhn, 1955) — the scores first, or the regrets first when
+  `regret` comes before `preferences`. Each candidate takes one of the
+  interviews freed, or one at a time its recruiter has free, and each
+  recruiter keeps as many meetings as before. Three candidates or more may
+  move round, as no exchange of two can make them: a very large-scale
+  neighbourhood searched exactly (Ahuja et al., 2002), the assignment then
+  checked as a whole. It takes 24 candidates and 32 free times of each
+  recruiter at most, drawn among more, so that a try stays cheap on a large
+  problem. Other problems are searched as before, a given seed giving the
+  same schedule.
+
+## [0.53.0] - 2026-12-16 "Ghostface" 📞
 
 Candidates may choose their interviews among recruiters, with the scores
 they give them, and recruiters may hold some meetings and no more: the
@@ -50,7 +73,7 @@ interview assignment problem of CSPLib (problem 062).
   a schedule that holds the same recruiter for two of them, and `Validate` a
   choice that names one twice.
 
-## [0.52.0] - 2026-12-17 "Rumpelstiltskin" 🧵
+## [0.52.0] - 2026-12-16 "Rumpelstiltskin" 🧵
 
 A meeting may have a name, which a plan file writes and reads back: the
 interview it names holds that meeting, whatever else is alike.
@@ -80,7 +103,7 @@ interview it names holds that meeting, whatever else is alike.
   error of its line: it was read as no recruiter at all, and the
   candidate's interviews went without a word.
 
-## [0.51.1] - 2026-12-17 "Harry Tuttle" 🔧
+## [0.51.1] - 2026-12-16 "Harry Tuttle" 🔧
 
 A fix: nothing the program plans, writes or says changes.
 
@@ -98,7 +121,7 @@ A fix: nothing the program plans, writes or says changes.
 - **The tests also run on macOS** in the checks of every change, all of
   them, so that what only macOS refuses is seen before it is merged.
 
-## [0.51.0] - 2026-12-17 "Charles Francis Xavier" 🧠
+## [0.51.0] - 2026-12-16 "Charles Francis Xavier" 🧠
 
 The shares of `fair-share` and of `recruiter-fair-share` are proven far
 more often: the search now knows the best a schedule can give, share by
@@ -146,7 +169,7 @@ share, in two stages.
   options when nobody gives it one; it gave it none, and found only the
   empty schedule of a problem without lengths of its own.
 
-## [0.50.1] - 2026-12-17 "Tom Cutler" 🧽
+## [0.50.1] - 2026-12-16 "Tom Cutler" 🧽
 
 A version of cleaning: nothing it plans, writes or says changes.
 

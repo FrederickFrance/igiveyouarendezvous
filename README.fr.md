@@ -1676,10 +1676,16 @@ perturbation minimale des emplois du temps (`changes` ; Müller et al.,
 ils choisissent, et le regret, sont ceux du problème d'affectation
 d'entretiens de CSPLib (`preferences` et `regret` ; Simonis, s.d.), le
 moindre regret de chacun étant trouvé par la méthode hongroise (Kuhn,
-1955). Les organisations, dont n'importe quel délégué peut
-tenir chacune des rencontres, sont les préférences complexes des salons
-professionnels (Ernst et al., 2008).
+1955), qui rend aussi d'un coup, au mieux, les entretiens que quelques
+recruteurs tiennent par ces choix à leurs candidats : un très grand
+voisinage exploré exactement (Ahuja et al., 2002). Les organisations, dont
+n'importe quel délégué peut tenir chacune des rencontres, sont les
+préférences complexes des salons professionnels (Ernst et al., 2008).
 
+- Ahuja, R. K., Ergun, Ö., Orlin, J. B., & Punnen, A. P. (2002). A survey of
+  very large-scale neighborhood search techniques. *Discrete Applied
+  Mathematics, 123*(1–3), 75–102.
+  https://doi.org/10.1016/S0166-218X(01)00338-9
 - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
   job fair. *Operations Research, 38*(6), 951–960.
   https://doi.org/10.1287/opre.38.6.951
