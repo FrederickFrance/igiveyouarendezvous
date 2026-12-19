@@ -7,6 +7,25 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.58.0] - 2026-12-19 "Robin of Locksley" 🏹
+
+A recruiter who is full goes to the candidates who need them most.
+
+### Added
+
+- **Chains of places**: when a candidate misses a recruiter they score
+  better because the recruiter holds the most of their meetings
+  (`max-meetings`), the search gives them the recruiter along a chain: a
+  candidate who holds that recruiter takes instead, at one of their times,
+  the same one or another, an alternative they score as well or better,
+  of a recruiter with room, or full too and so on, up to one with room —
+  an ejection chain (Glover, 1996). No candidate on the way holds a worse
+  score for that choice, and no recruiter goes beyond the most of their
+  meetings; what else changes, a recruiter left under their least, a
+  wait, the objectives weigh. Drawn only on problems with scores and a
+  maximum of meetings, so that the moves of the others stay what they
+  were.
+
 ## [0.57.0] - 2026-12-19 "Speedy Gonzales" 🐭
 
 The search makes the same moves in less time: from a fifth to nearly half

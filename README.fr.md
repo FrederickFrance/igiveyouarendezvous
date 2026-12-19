@@ -1715,7 +1715,11 @@ d'entretiens de CSPLib (`preferences` et `regret` ; Simonis, s.d.), le
 moindre regret de chacun étant trouvé par la méthode hongroise (Kuhn,
 1955), qui rend aussi d'un coup, au mieux, les entretiens que quelques
 recruteurs tiennent par ces choix à leurs candidats : un très grand
-voisinage exploré exactement (Ahuja et al., 2002). Les organisations, dont
+voisinage exploré exactement (Ahuja et al., 2002) ; et un recruteur plein
+est donné à un candidat qui le note mieux le long d'une chaîne de places,
+chaque candidat du chemin prenant, à l'un de ses créneaux, une alternative
+qu'il note aussi bien ou mieux, jusqu'à un recruteur qui a de la place :
+une chaîne d'éjection (Glover, 1996). Les organisations, dont
 n'importe quel délégué peut tenir chacune des rencontres, sont les
 préférences complexes des salons professionnels (Ernst et al., 2008).
 
@@ -1748,6 +1752,10 @@ préférences complexes des salons professionnels (Ernst et al., 2008).
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
+- Glover, F. (1996). Ejection chains, reference structures and alternating
+  path methods for traveling salesman problems. *Discrete Applied
+  Mathematics, 65*(1–3), 223–253.
+  https://doi.org/10.1016/0166-218X(94)00037-E
 - Harvey, N. J. A., Ladner, R. E., Lovász, L., & Tamir, T. (2006).
   Semi-matchings for bipartite graphs and load balancing. *Journal of
   Algorithms, 59*(1), 53–78. https://doi.org/10.1016/j.jalgor.2005.01.003
