@@ -150,7 +150,7 @@ func TestBothEndsAreCut(t *testing.T) {
 	}
 
 	require.Positive(t, s.startCuts, "beginnings are cut")
-	require.Less(t, s.startCuts+s.trimmed, s.cuts, "and ends")
+	require.Less(t, s.startCuts+s.trimmed, s.made[cutMove], "and ends")
 }
 
 // minuteSlot returns the slot that starts at minute m of the period.

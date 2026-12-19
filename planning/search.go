@@ -105,6 +105,14 @@ type SearchOptions struct {
 	// Calls are serialised, even with several workers, and block the worker
 	// that found the schedule: keep them short.
 	Progress func(Progress)
+	// Moves, when not nil, is called once the search is over with what it
+	// did with each kind of move (see MoveCount), in the same order every
+	// time, summed over the workers and the phases of the search: a
+	// measurement, for a bench or to see which moves a problem calls for. It
+	// changes nothing in the search. It is called whenever the search ran,
+	// even when Search then refuses its schedule, for a required candidate
+	// left out; not when Search refuses the problem or the options.
+	Moves func([]MoveCount)
 	// Start, when set, is the schedule the search starts from, usually one
 	// returned by an earlier Search: the search resumes where it was, and
 	// never returns anything worse on an unchanged problem.
@@ -328,9 +336,13 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 
 	so, before = beforeChanges(ctx, p, o, so, before)
 
-	sched, _, err := search(ctx, p, o, so, before, 0)
+	sched, done, err := search(ctx, p, o, so, before, 0)
 	if err != nil {
 		return nil, err
+	}
+
+	if so.Moves != nil {
+		so.Moves(done.counts[:])
 	}
 
 	if err := requiredHeld(p, sched); err != nil {
@@ -375,6 +387,7 @@ type phase struct {
 	elapsed time.Duration
 	moves   []int
 	last    []Score
+	counts  [moveIDs]MoveCount // what the moves did, since the first phase
 }
 
 // search is Search on one grid, after the phase before when there was one.
@@ -495,9 +508,10 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 
 	wg.Wait()
 
-	done := phase{elapsed: before.elapsed + clock().Sub(start), last: last}
+	done := phase{elapsed: before.elapsed + clock().Sub(start), last: last, counts: before.counts}
 	for _, s := range searchers {
 		done.moves = append(done.moves, s.moves)
+		s.counted(&done.counts)
 	}
 
 	s, again := winner(searchers, reporter)
@@ -753,10 +767,11 @@ type searcher struct {
 	// retime is the share of the moves that try a retiming, or negative to
 	// leave the choice to the yields (see yieldDecay).
 	retime float64
-	// retimed, waved and ruined count the moves of each kind that were
-	// made: what a measurement reads.
-	retimed, waved, ruined int
-	cuts                   int // the cuts kept (see cutEnd)
+	// tried, made, held, better and bests count the moves of each kind of
+	// the registry (see registry and MoveCount), what a measurement reads;
+	// moved is the kind of the move just made, noMove for none.
+	tried, made, held, better, bests [moveIDs]int
+	moved                            moveID
 	// inserted holds the candidates recreate has placed in this move, in
 	// the order it placed them, and mended tells whether mend took some
 	// of them back to keep the rules over several candidates.
@@ -765,8 +780,8 @@ type searcher struct {
 	// cutFrom: the interviews a candidate needs for a cut to take its end
 	// (see cutEnd); zero, no cuts (see cutAt).
 	cutFrom   int
-	startCuts int // the cuts of a beginning kept, among cuts
-	trimmed   int // the trims kept, among cuts
+	startCuts int // the cuts of a beginning kept, among made[cutMove]
+	trimmed   int // the trims kept, among made[cutMove]
 	// yields holds what each kind of move brought (see yieldDecay), and
 	// charges the kinds drawn for the current move, which credit settles.
 	yields  [moveKinds]yield
@@ -780,9 +795,7 @@ type searcher struct {
 	// any room.
 	shortest int
 	exact    float64 // SearchOptions.Exact
-	exacted  int
 	kempe    float64 // SearchOptions.Kempe
-	kempes   int     // the Kempe exchanges made
 	// A Kempe exchange (see kempeAt): the interviews at its two times; for
 	// each recruiter, then each candidate, the links of the chain they
 	// hold; the entries of that in use; the links still to follow.
@@ -792,29 +805,22 @@ type searcher struct {
 	kempeTodo    []int
 	kempeTop     []int // the best score of the times tried (see kempeBest)
 	// recomposing tells whether some team interview may change its
-	// members, and recomposed counts the moves that did (see recompose).
+	// members (see recompose).
 	recomposing bool
-	recomposed  int
 	// swapping tells whether candidates may exchange the alternatives of
-	// their choices, with their times, and swapped counts the moves that
-	// did (see swapChoices); alone[request] is the option that holds the
-	// request and nothing else, -1 for none.
+	// their choices, with their times (see swapChoices); alone[request] is
+	// the option that holds the request and nothing else, -1 for none.
 	swapping bool
-	swapped  int
 	alone    []int
 	swapTop  []int
 	// reassigning tells whether the interviews of a few recruiters may be
-	// given again the best way at once, with scores to weigh them by, and
-	// reassigned counts the moves that did (see reassign); regretFirst
-	// whether MinRegret comes before MinPreferences.
+	// given again the best way at once, with scores to weigh them by (see
+	// reassign); regretFirst whether MinRegret comes before MinPreferences.
 	reassigning bool
-	reassigned  int
 	regretFirst bool
 	// robbing tells whether a chain of places may give a candidate a
-	// recruiter who is full (see robin), and robbed counts the moves that
-	// did.
+	// recruiter who is full (see robin).
 	robbing bool
-	robbed  int
 	wanting [][2]int   // [candidate, interview]: those a better alternative may take the place of
 	holders [][]holder // [recruiter]: the interviews that hold them by a choice (see robin)
 	// ignoreMost lets free leave the most of each recruiter's meetings
@@ -1881,7 +1887,8 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 		slot := it % lahcHistory
 		better := compare(score, s.current.score) < 0
 
-		if s.accepts(score, slot) {
+		kept := s.accepts(score, slot)
+		if kept {
 			s.current = s.snapshot()
 		} else {
 			s.undo()
@@ -1891,7 +1898,19 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 
 		s.history[slot] = s.current.score
 
+		if kept && s.moved != noMove {
+			s.held[s.moved]++
+
+			if better {
+				s.better[s.moved]++
+			}
+		}
+
 		if compare(s.current.score, s.best.score) < 0 {
+			if kept && s.moved != noMove { // not a shake's, kept before it (see stallMoves)
+				s.bests[s.moved]++
+			}
+
 			s.best = s.current
 			improved, settled = time.Now(), it
 
@@ -2757,6 +2776,7 @@ func (s *searcher) retiming() bool {
 func (s *searcher) move() {
 	s.charges = s.charges[:0]
 	s.mended = false
+	s.moved = noMove
 
 	if s.drawnApart() {
 		return
@@ -2766,11 +2786,15 @@ func (s *searcher) move() {
 	// it changes nothing, or when the draw goes to a rebuild, a wave or a
 	// ruin and recreate takes over. The yields choose between them.
 	if s.retiming() {
+		s.tried[retimeMove]++
+
 		if s.resequence() {
-			s.retimed++
+			s.made[retimeMove]++
+			s.moved = retimeMove
 
 			if !s.fair() {
 				s.undo()
+				s.moved = noMove
 			}
 
 			return
@@ -2782,8 +2806,11 @@ func (s *searcher) move() {
 	}
 
 	if s.draw(moveWave, moveRuin) == moveWave {
+		s.tried[waveMove]++
+
 		if s.wave() {
-			s.waved++
+			s.made[waveMove]++
+			s.moved = waveMove
 
 			return
 		}
@@ -2793,9 +2820,12 @@ func (s *searcher) move() {
 
 	// Nothing is drawn unless some candidate has enough interviews for a
 	// cut, so that the moves of the other problems stay what they were.
-	if s.cuttable() && s.draw(moveCut, moveRuin) == moveCut {
+	if registry[cutMove].suits(s) && s.draw(moveCut, moveRuin) == moveCut {
+		s.tried[cutMove]++
+
 		if s.cutEither() {
-			s.cuts++
+			s.made[cutMove]++
+			s.moved = cutMove
 
 			return
 		}
@@ -2803,7 +2833,9 @@ func (s *searcher) move() {
 		s.giveUp(moveRuin)
 	}
 
-	s.ruined++
+	s.tried[ruinMove]++
+	s.made[ruinMove]++
+	s.moved = ruinMove
 
 	// How many of the needed ones are in before the move: the guard below
 	// compares, rather than demanding them all, so that a schedule holding
@@ -2860,43 +2892,8 @@ func (s *searcher) move() {
 	// holds obeys it too.
 	if s.needing && s.neededHeld() < before || !s.fair() {
 		s.undo()
+		s.moved = noMove
 	}
-}
-
-// drawnApart makes one of the moves drawn on a share of their own, ahead of
-// the others, and tells whether it made one. On the share asked for, the
-// exact re-timing of one recruiter's day (SearchOptions.Exact), then two
-// times of the schedule exchanged along a chain of interviews
-// (SearchOptions.Kempe); nought draws nothing, so that the moves of a seed
-// stay what they were. Then a team interview changes its members for all
-// its candidates at once (see recompose); nothing is drawn without a team
-// to recompose, for the same reason. Then, on a problem with scores, two
-// candidates exchange their choices (see swapChoices), or a few
-// recruiters' interviews are given back the best way at once (see
-// reassign), nothing drawn without scores either.
-func (s *searcher) drawnApart() bool {
-	switch {
-	case s.exact > 0 && s.rnd.Float64() < s.exact && s.exactDay():
-		s.exacted++
-	case s.kempe > 0 && s.rnd.Float64() < s.kempe && s.kempeExchange():
-		s.kempes++
-	case s.recomposing && s.rnd.IntN(recomposeEvery) == 0 && s.recompose():
-		s.recomposed++
-	case s.swapping && s.rnd.Float64() < swapShare && s.swapChoices():
-		s.swapped++
-	case s.reassigning && s.rnd.Float64() < reassignShare && s.reassign():
-		s.reassigned++
-	case s.robbing && s.rnd.Float64() < robinShare && s.robin():
-		s.robbed++
-	default:
-		return false
-	}
-
-	if !s.fair() {
-		s.undo()
-	}
-
-	return true
 }
 
 // fair tells whether the recruiters' breaks sit within Options.BreakSpread,

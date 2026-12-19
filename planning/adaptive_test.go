@@ -162,7 +162,7 @@ func TestAFailedAttemptIsNotPaidForTheMoveThatReplacedIt(t *testing.T) {
 				}
 
 				before := s.yields
-				counts := [3]int{s.retimed, s.waved, s.cuts}
+				counts := [3]int{s.made[retimeMove], s.made[waveMove], s.made[cutMove]}
 
 				s.log = s.log[:0]
 				s.move()
@@ -170,7 +170,7 @@ func TestAFailedAttemptIsNotPaidForTheMoveThatReplacedIt(t *testing.T) {
 
 				for i, kind := range kinds {
 					drawn := s.yields[kind].work > float64(before[kind].work*yieldDecay)
-					if !drawn || [3]int{s.retimed, s.waved, s.cuts}[i] != counts[i] {
+					if !drawn || [3]int{s.made[retimeMove], s.made[waveMove], s.made[cutMove]}[i] != counts[i] {
 						continue
 					}
 
@@ -227,7 +227,7 @@ func TestTheYieldsAreTheSameForTheSameSeed(t *testing.T) {
 	require.Equal(t, a.work, b.work)
 	require.Equal(t, a.yields, b.yields)
 	require.Equal(t, a.best.score, b.best.score)
-	require.Equal(t, [3]int{a.retimed, a.waved, a.ruined}, [3]int{b.retimed, b.waved, b.ruined})
+	require.Equal(t, [3]int{a.made[retimeMove], a.made[waveMove], a.made[ruinMove]}, [3]int{b.made[retimeMove], b.made[waveMove], b.made[ruinMove]})
 }
 
 // Left alone, the search tries every kind of move, and gives more of them
@@ -238,9 +238,9 @@ func TestTheSearchGivesItsMovesToTheKindThatPays(t *testing.T) {
 	s := forumSearcher(t, 5)
 	s.run(context.Background(), SearchOptions{Iterations: 3000}, func(*searcher, int) {})
 
-	require.Positive(t, s.retimed)
-	require.Positive(t, s.waved)
-	require.Positive(t, s.ruined)
+	require.Positive(t, s.made[retimeMove])
+	require.Positive(t, s.made[waveMove])
+	require.Positive(t, s.made[ruinMove])
 
 	// A wave that changes nothing leaves the move to a ruin, so the waves
 	// made are compared with each other, not with the ruins.
@@ -257,7 +257,7 @@ func TestTheSearchGivesItsMovesToTheKindThatPays(t *testing.T) {
 			s.move()
 		}
 
-		return s.waved
+		return s.made[waveMove]
 	}
 
 	paying, idle := waves(moveWave), waves(moveRuin)

@@ -212,7 +212,7 @@ func TestExactMovesKeepTheCountersAndTheRules(t *testing.T) {
 			requireValid(t, s, o, seed, move)
 		}
 
-		exacted += s.exacted
+		exacted += s.made[exactMove]
 	}
 
 	if usualSeeds() {

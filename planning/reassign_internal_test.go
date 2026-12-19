@@ -968,7 +968,7 @@ func TestTheSearchReassigns(t *testing.T) {
 		s.drawnApart()
 	}
 
-	require.Positive(t, s.reassigned)
+	require.Positive(t, s.made[reassignMove])
 }
 
 // The weights of the regrets make one candidate more at a regret outweigh

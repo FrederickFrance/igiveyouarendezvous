@@ -162,5 +162,5 @@ func TestTheSearchDrawsChains(t *testing.T) {
 		s.undo()
 	}
 
-	require.Positive(t, s.robbed)
+	require.Positive(t, s.made[robinMove])
 }

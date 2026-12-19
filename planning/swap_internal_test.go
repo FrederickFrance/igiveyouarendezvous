@@ -134,5 +134,5 @@ func TestTheSearchExchanges(t *testing.T) {
 		s.drawnApart()
 	}
 
-	require.Positive(t, s.swapped)
+	require.Positive(t, s.made[swapMove])
 }

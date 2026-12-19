@@ -124,6 +124,7 @@ type options struct {
 	cutFrom                      int
 	workers, iterations          int
 	progress, progressJSON       bool
+	moves                        bool // print what each kind of move did (see -moves)
 	list, fixAll, check, version bool
 	// scores shows what the candidates think of what they get: on the
 	// screen, in the table of -csv, or both (see -show-scores).
@@ -154,6 +155,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.Float64Var(&o.kempe, "kempe", planning.DefaultKempe, "search, for measurements: share of the moves that exchange two times of the schedule along a chain of interviews, from 0 (never) to 1")
 	fs.IntVar(&o.cutFrom, "cut-from", planning.DefaultCutFrom, "search, for measurements: interviews a candidate needs for the moves that cut a piece of their plan and rebuild it (0: never)")
 	fs.IntVar(&o.workers, "workers", runtime.NumCPU(), "search: number of searches run in parallel")
+	fs.BoolVar(&o.moves, "moves", false, "search, for measurements: once it is over, print what each kind of move did")
 	fs.BoolVar(&o.progress, "progress", false, "search: print every improvement")
 	fs.BoolVar(&o.progressJSON, "progress-json", false, "search: print every improvement as one JSON object per line, for a program to read")
 	fs.StringVar(&o.restPath, "rest", "", "write the problem file of what is left, without the candidates served, to this file (.yaml or .json)")
@@ -625,6 +627,10 @@ func searchOptions(o *options, start *planning.Schedule, stderr io.Writer) plann
 
 	if o.retime >= 0 {
 		so.Retime = &o.retime
+	}
+
+	if o.moves {
+		so.Moves = func(counts []planning.MoveCount) { printMoves(stderr, counts) }
 	}
 
 	switch {

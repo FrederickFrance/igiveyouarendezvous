@@ -110,7 +110,7 @@ func TestTheTeamSittingsAreKeptThroughTheMoves(t *testing.T) {
 			}
 		}
 
-		recomposed += s.recomposed
+		recomposed += s.made[recomposeMove]
 	}
 
 	require.Positive(t, shared, "sittings of several candidates")
