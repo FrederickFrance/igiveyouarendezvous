@@ -136,7 +136,7 @@ func TestTrimsAreDrawn(t *testing.T) {
 
 	require.NoError(t, checkRules(p, o, standing(s)))
 	require.Positive(t, s.trimmed, "trims are drawn")
-	require.Less(t, s.trimmed, s.cuts, "beginnings and ends are cut too")
+	require.Less(t, s.trimmed, s.made[cutMove], "beginnings and ends are cut too")
 }
 
 // TestATrimCutsAroundAnEdge draws where trims cut on three heroes, many

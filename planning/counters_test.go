@@ -300,7 +300,7 @@ func TestTheShareOfRetimingsIsHonoured(t *testing.T) {
 			s.move()
 		}
 
-		return s.retimed, s.waved + s.ruined + s.cuts
+		return s.made[retimeMove], s.made[waveMove] + s.made[ruinMove] + s.made[cutMove]
 	}
 
 	retimed, rebuilt := moves(0)

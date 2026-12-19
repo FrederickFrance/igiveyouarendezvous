@@ -7,6 +7,29 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.59.0] - 2026-12-19 "Jocasta Nu" 📜
+
+Every move of the search is declared in one registry, and its work can be
+counted.
+
+### Added
+
+- **`-moves`**: once the search is over, prints what each kind of move
+  did, summed over the workers and the phases of the search: how many were
+  tried, made, kept, kept and better than the schedule before, and how
+  many gave a new best schedule. In the library, `SearchOptions.Moves`
+  receives the same counts (`MoveCount`), even when `Search` then refuses
+  its schedule for a required candidate left out. It changes nothing in
+  the search: a seed gives the same schedule with it and without.
+
+### Changed
+
+- The moves of the search are declared in one registry, each with the
+  problems it suits: the moves drawn on a share of their own are drawn in
+  its order, the others still chosen by what they lately brought, and a
+  move that does not suit a problem is never drawn, as before. The
+  schedules of a seed are the same.
+
 ## [0.58.0] - 2026-12-19 "Robin of Locksley" 🏹
 
 A recruiter who is full goes to the candidates who need them most.

@@ -241,6 +241,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-exact S` | pour les mesures, expérimental : la part des mouvements qui re-horodatent la journée d'un recruteur au moins de trous possible, de `0` (par défaut : jamais) à `1` |
 | `-kempe S` | pour les mesures : la part des mouvements qui échangent deux heures du planning le long d'une chaîne d'entretiens de même durée, de `0` à `1` (par défaut `0.1` ; `0` : jamais) |
 | `-cut-from N` | pour les mesures : le nombre d'entretiens qu'il faut à un candidat pour les mouvements qui coupent un morceau de son planning (son début, sa fin, ou autour du premier ou du dernier entretien de la journée d'un recruteur) et le reconstruisent (par défaut `8` ; `0` : jamais) |
+| `-moves` | pour les mesures : une fois la recherche finie, affiche ce qu'a fait chaque sorte de mouvement (voir plus bas) |
 | `-cpuprofile cpu.prof` | écrit un profil processeur de l'exécution, pour `go tool pprof` (voir [Développement](#développement)) ; pas dans la démo |
 | `-memprofile mem.prof` | écrit un profil de la mémoire allouée pendant l'exécution, pour `go tool pprof` ; pas dans la démo |
 | `-list-objectives` | liste les objectifs |
@@ -1305,6 +1306,26 @@ average (morning 10:32, afternoon 15:32)`.
   `recruiter-load` est un seul score aussi, le temps du recruteur le plus
   chargé, en minutes. Les deux vont sur la sortie d'erreur, donc le
   planning de la sortie standard reste propre.
+- **Mesurer les mouvements** : `-moves` affiche, une fois la recherche
+  finie, ce qu'a fait chaque sorte de mouvement essayée, en additionnant
+  les workers : combien ont été essayés (`tried`), faits (ils ont changé le
+  planning, même si une règle sur plusieurs candidats les reprend ensuite ;
+  une ruine toujours, `made`), gardés par la recherche (`kept`), gardés et
+  meilleurs que le planning d'avant (`better`), et combien ont donné un
+  nouveau meilleur planning, au worker qui les a faits (`best`). Une sorte que le problème n'appelle pas n'est
+  jamais essayée, et n'est pas affichée ; sur `example/jobfair.yaml`, avec
+  `-seed 1 -workers 2 -iterations 20000` :
+  ```
+  move            tried       made       kept     better       best
+  kempe            4041       4041       4041          0          0
+  swap             7230       7230       3164         83          2
+  reassign        14456      11311      11311        347         10
+  chain            5199        157        157        157          3
+  retime           6229       6229       6229          0          0
+  wave             6687       6022       6022          3          0
+  ruin             5010       5010       3327          8          1
+  ```
+  Cela va aussi sur la sortie d'erreur, et ne change rien à la recherche.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint, et écrit ses fichiers ; le
   code de sortie, 130, dit à un script que la recherche a été écourtée. Un
@@ -1482,6 +1503,8 @@ et `Options.NotBefore` le premier jour des nouveaux entretiens.
 
 - **Suivre** : `Progress` est appelé à chaque amélioration. En plus des
   scores, `pr.Schedule` est le planning lui-même, à afficher ou à garder.
+  `Moves` est appelé une fois la recherche finie, avec ce qu'a fait chaque
+  sorte de mouvement (`MoveCount`), comme l'affiche `-moves`.
 - **Arrêter** : `Search` s'arrête quand son contexte est terminé, et rend
   alors le meilleur planning trouvé jusque-là, sans erreur. Pour l'arrêter à
   la demande, utilisez `context.WithCancel` et appelez `cancel()`, depuis une

@@ -551,6 +551,8 @@ func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions,
 	}
 
 	if from == nil {
+		before.counts = done.counts // the turns made their moves all the same
+
 		return so, before
 	}
 

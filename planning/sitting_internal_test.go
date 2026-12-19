@@ -196,9 +196,9 @@ func TestADayWithSittingsIsNotRetimed(t *testing.T) {
 			}
 
 			if capacity > 0 {
-				require.Zero(t, s.retimed+s.exacted, "seed %d: with sittings", seed)
+				require.Zero(t, s.made[retimeMove]+s.made[exactMove], "seed %d: with sittings", seed)
 			} else {
-				plain += s.retimed + s.exacted
+				plain += s.made[retimeMove] + s.made[exactMove]
 			}
 		}
 	}

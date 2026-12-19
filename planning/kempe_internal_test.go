@@ -206,7 +206,7 @@ func TestTheCountersFollowTheKempeExchanges(t *testing.T) {
 			requireValid(t, s, o, seed, move)
 		}
 
-		exchanged += s.kempes
+		exchanged += s.made[kempeMove]
 	}
 
 	require.Positive(t, exchanged, "some exchanges went through")
@@ -237,7 +237,7 @@ func TestTheKempeExchangesKeepTheTeamSittings(t *testing.T) {
 			require.NoError(t, checkRules(p, o, standing(s)), "seed %d, move %d", seed, i)
 		}
 
-		exchanged += s.kempes
+		exchanged += s.made[kempeMove]
 	}
 
 	require.Positive(t, exchanged, "some exchanges went through")

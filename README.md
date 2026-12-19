@@ -227,6 +227,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-exact S` | for measurements, experimental: the share of the moves that re-time one recruiter's day to the fewest breaks there can be, from `0` (default: never) to `1` |
 | `-kempe S` | for measurements: the share of the moves that exchange two times of the schedule along a chain of interviews of the same length, from `0` to `1` (default `0.1`; `0`: never) |
 | `-cut-from N` | for measurements: the interviews a candidate needs for the moves that cut a piece of their plan (its beginning, its end, or around the first or last interview of a recruiter's day) and rebuild it (default `8`; `0`: never) |
+| `-moves` | for measurements: once the search is over, print what each kind of move did (see below) |
 | `-cpuprofile cpu.prof` | write a CPU profile of the run, for `go tool pprof` (see [Development](#development)); not in the demo |
 | `-memprofile mem.prof` | write a profile of the memory allocated during the run, for `go tool pprof`; not in the demo |
 | `-list-objectives` | list the objectives |
@@ -1242,6 +1243,26 @@ half-days, the output says when the candidates of each leave: `leave at
   loaded recruiter, in minutes.
   Both go to the standard error output, so the schedule on the standard
   output stays clean.
+- **Measuring the moves**: `-moves` prints, once the search is over, what
+  each kind of move tried did, summed over the workers: how many were
+  tried, made (they changed the schedule, though a rule over several
+  candidates may take them back; a ruin always), kept by the search, kept
+  and better than the schedule before, and how many gave a new best
+  schedule (to the worker that made them).
+  A kind the problem does not call for is never tried, and is left out;
+  on `example/jobfair.yaml`, with `-seed 1 -workers 2 -iterations 20000`:
+  ```
+  move            tried       made       kept     better       best
+  kempe            4041       4041       4041          0          0
+  swap             7230       7230       3164         83          2
+  reassign        14456      11311      11311        347         10
+  chain            5199        157        157        157          3
+  retime           6229       6229       6229          0          0
+  wave             6687       6022       6022          3          0
+  ruin             5010       5010       3327          8          1
+  ```
+  It goes to the standard error output too, and changes nothing in the
+  search.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
   found so far, as if the timeout had been reached, and writes its files; the
   exit code, 130, tells a script that the search was cut short. A second
@@ -1416,7 +1437,8 @@ meetings, and `Options.NotBefore` the first day of new interviews.
 
 - **Following**: `Progress` is called at every improvement. Besides the
   scores, `pr.Schedule` is the schedule itself, which can be displayed or
-  kept.
+  kept. `Moves` is called once the search is over, with what each kind of
+  move did (`MoveCount`), as `-moves` prints it.
 - **Stopping**: `Search` stops when its context is done, and then returns the
   best schedule found so far, without error. To stop it on demand, use
   `context.WithCancel` and call `cancel()`, from another goroutine or from
