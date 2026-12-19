@@ -810,6 +810,17 @@ type searcher struct {
 	reassigning bool
 	reassigned  int
 	regretFirst bool
+	// robbing tells whether a chain of places may give a candidate a
+	// recruiter who is full (see robin), and robbed counts the moves that
+	// did.
+	robbing bool
+	robbed  int
+	wanting [][2]int   // [candidate, interview]: those a better alternative may take the place of
+	holders [][]holder // [recruiter]: the interviews that hold them by a choice (see robin)
+	// ignoreMost lets free leave the most of each recruiter's meetings
+	// aside, while a chain looks for its times: the recruiter a relay takes
+	// is full until the next relay leaves (see startFor).
+	ignoreMost bool
 	// The tables of exactDay, kept between moves.
 	exactFit             [][]int
 	exactCost, exactBack []int32
@@ -1011,6 +1022,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 	}
 
 	s.indexSwaps()
+	s.indexRobin()
 	s.repeats = in.repeats()
 
 	for c := range s.optionsOf { // largest groups first, the best scores first: good placements are found early
@@ -2874,6 +2886,8 @@ func (s *searcher) drawnApart() bool {
 		s.swapped++
 	case s.reassigning && s.rnd.Float64() < reassignShare && s.reassign():
 		s.reassigned++
+	case s.robbing && s.rnd.Float64() < robinShare && s.robin():
+		s.robbed++
 	default:
 		return false
 	}
@@ -4635,7 +4649,7 @@ func (s *searcher) free(o, t int) bool {
 		return false
 	}
 
-	if s.withMeetings != nil && !s.ignoreBusy && s.overMost(o, nil) {
+	if s.withMeetings != nil && !s.ignoreBusy && !s.ignoreMost && s.overMost(o, nil) {
 		return false
 	}
 

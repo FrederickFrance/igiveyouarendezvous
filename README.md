@@ -1634,7 +1634,11 @@ assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
 also gives the interviews a few recruiters hold by such choices back to
 their candidates the best way at once: a very large-scale neighbourhood
-searched exactly (Ahuja et al., 2002). The organisations, any one of whose
+searched exactly (Ahuja et al., 2002); and a recruiter who is full is given
+to a candidate who scores them better along a chain of places, each
+candidate on the way taking, at one of their times, an alternative they
+score as well or better, up to a recruiter with room: an ejection chain
+(Glover, 1996). The organisations, any one of whose
 delegates may hold each of their meetings, are the complex preferences of
 trade events (Ernst et al., 2008).
 
@@ -1667,6 +1671,10 @@ trade events (Ernst et al., 2008).
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
+- Glover, F. (1996). Ejection chains, reference structures and alternating
+  path methods for traveling salesman problems. *Discrete Applied
+  Mathematics, 65*(1–3), 223–253.
+  https://doi.org/10.1016/0166-218X(94)00037-E
 - Harvey, N. J. A., Ladner, R. E., Lovász, L., & Tamir, T. (2006).
   Semi-matchings for bipartite graphs and load balancing. *Journal of
   Algorithms, 59*(1), 53–78. https://doi.org/10.1016/j.jalgor.2005.01.003
