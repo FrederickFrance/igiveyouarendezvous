@@ -194,7 +194,7 @@ func (s *searcher) swapAt(sw swap) bool {
 	s.set(sw.a, nil)
 	s.set(sw.b, nil)
 
-	if s.fits(sw.a, planA) != "" {
+	if !s.fit(sw.a, planA) {
 		s.undoTo(mark)
 
 		return false
@@ -202,7 +202,7 @@ func (s *searcher) swapAt(sw swap) bool {
 
 	s.set(sw.a, planA)
 
-	if s.fits(sw.b, planB) != "" {
+	if !s.fit(sw.b, planB) {
 		s.undoTo(mark)
 
 		return false

@@ -79,7 +79,7 @@ func (s *searcher) recompose() bool {
 	}
 
 	for k, sp := range seated {
-		if s.fits(sp.candidate, plans[k]) != "" {
+		if !s.fit(sp.candidate, plans[k]) {
 			s.undo()
 
 			return false

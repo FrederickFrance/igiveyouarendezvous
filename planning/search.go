@@ -565,6 +565,12 @@ type searcher struct {
 	// not those of Evaluate. Their scores are then never said proven.
 	offGrid bool
 
+	// fitting holds the interviews of the plan fits checks, again and
+	// again, rather than new ones each time (see fits).
+	fitting []Interview
+	// trial holds the plan a move tries, again and again (see trialWith).
+	trial []placed
+
 	in     *instance
 	rnd    *rand.Rand
 	crit   []criterion
@@ -2612,44 +2618,79 @@ func (s *searcher) unavailable(c int, recruiters []int, t, length int) string {
 // fits tells why candidate c, who has no interview, cannot take this plan
 // (sorted by start) given the others: "" when they can.
 func (s *searcher) fits(c int, plan []placed) string {
-	name := s.in.p.Candidates[c].Name
+	return s.fitting1(c, plan, true)
+}
+
+// fit tells whether candidate c, who has no interview, can take this plan
+// (sorted by start) given the others: fits, without saying why not, which
+// costs nothing when it fails, as it most often does.
+func (s *searcher) fit(c int, plan []placed) bool {
+	return s.fitting1(c, plan, false) == ""
+}
+
+// notFit is what fitting1 says of a plan that does not fit, when asked
+// for no reason.
+const notFit = "does not fit"
+
+// fitting1 is fits, saying why not when explain is set, and notFit
+// otherwise. The interviews it checks are views of the options, in a buffer
+// of the searcher: the checks only read them.
+func (s *searcher) fitting1(c int, plan []placed, explain bool) string {
+	why := func(reason func() string) string {
+		if explain {
+			return reason()
+		}
+
+		return notFit
+	}
 
 	var mask uint64
 
 	end := 0
-	interviews := make([]Interview, 0, len(plan))
+	interviews := s.fitting[:0]
 
 	for i, pl := range plan {
 		opt := &s.in.options[pl.option]
 
 		switch {
 		case s.optMask[pl.option]&mask != 0:
-			return name + " would have the same meeting twice"
+			return why(func() string { return s.in.p.Candidates[c].Name + " would have the same meeting twice" })
 		case i > 0 && pl.start < end:
-			return "two interviews of " + name + " at once"
+			return why(func() string { return "two interviews of " + s.in.p.Candidates[c].Name + " at once" })
 		case s.withMeetings != nil && s.overMost(pl.option, plan[:i]): // before free, which says it otherwise
-			return "more meetings with " + s.names(opt.recruiters) + " than they hold"
+			return why(func() string { return "more meetings with " + s.names(opt.recruiters) + " than they hold" })
 		case !s.free(pl.option, pl.start):
-			return s.takenBy(pl)
+			return why(func() string { return s.takenBy(pl) })
 		case !s.clearOfChain(pl.option, pl.start, plan[:i]):
-			return "too close to another interview of " + s.names(opt.recruiters) + " with " + name + ", for their gap"
+			return why(func() string {
+				return "too close to another interview of " + s.names(opt.recruiters) + " with " + s.in.p.Candidates[c].Name + ", for their gap"
+			})
 		}
 
 		mask |= s.optMask[pl.option]
 		end = pl.start + opt.length
-		interviews = append(interviews, s.interview(pl))
+		interviews = append(interviews, Interview{
+			Candidate: opt.candidate, Recruiters: opt.recruiters, Requests: opt.requests,
+			Start: s.in.g.time(pl.start), End: s.in.g.end(pl.start, opt.length),
+		})
 	}
+
+	s.fitting = interviews
 
 	if mask&s.needMask[c] != s.needMask[c] {
-		return "not all the meetings of " + name + " would be kept, and they all take place in the period"
+		return why(func() string {
+			return "not all the meetings of " + s.in.p.Candidates[c].Name + " would be kept, and they all take place in the period"
+		})
 	}
 
-	if err := planProblem(s.in.p, s.in.o, interviews, s.breaks); err != nil {
-		return err.Error()
+	if err := checkPlan(s.in.p, s.in.o, interviews, s.breaks, explain); err != nil {
+		return why(err.Error)
 	}
 
 	if s.invitesContinuous[c] && s.guestReturns(true, c, plan) > 0 {
-		return "a continuous guest of " + name + " would leave the visits of a day and come back"
+		return why(func() string {
+			return "a continuous guest of " + s.in.p.Candidates[c].Name + " would leave the visits of a day and come back"
+		})
 	}
 
 	return ""
@@ -3762,7 +3803,7 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 			}
 		}
 
-		s.vector(vec, c, n)
+		s.vector(vec, c, &n)
 		share := s.shareAt(c, n.requests)
 
 		switch cmp := s.compareOne(vec, best, share, bestShare); {
@@ -4176,7 +4217,7 @@ func pick(random, best []placed) []placed {
 }
 
 // vector writes the score contribution of a placement.
-func (s *searcher) vector(dst []int, c int, n node) {
+func (s *searcher) vector(dst []int, c int, n *node) {
 	// The criteria of MaxFairShare, which may be hundreds in a forum and
 	// count one share each, are left to fairShare: going through them one
 	// by one here, for every placement tried, took half the time of the
@@ -4222,7 +4263,7 @@ func (s *searcher) indexShareSkips() {
 }
 
 // vectorOf is vector on the criteria from to to.
-func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
+func (s *searcher) vectorOf(dst []int, c int, n *node, from, to int) {
 	// Complete is holding what the candidate cannot do without: a guest who
 	// stays at home (Request.Optional) takes nothing away from it. Counting
 	// only the plans that hold every guest, as this once did, made a visit
@@ -4232,16 +4273,16 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 	need := s.needMask[c]
 
 	for i := from; i < to; i++ {
-		cr := s.crit[i]
+		cr := &s.crit[i]
 		if cr.required || cr.returns || cr.broken {
-			dst[i] = s.ownValue(cr, c, n)
+			dst[i] = s.ownValue(*cr, c, *n)
 
 			continue
 		}
 
 		switch cr.obj {
 		case MaxCompleteCandidates, MaxPriorities, MaxUrgency:
-			dst[i] = s.completeValue(cr, c, need, n) + s.orgValue(cr, c, n.mask)
+			dst[i] = s.completeValue(*cr, c, need, n) + s.orgValue(*cr, c, n.mask)
 		case MaxMeetings:
 			dst[i] = -n.requests
 		case MaxGuestTime:
@@ -4261,7 +4302,7 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 		case MinChanges:
 			dst[i] = -n.kept // off the interviews of Options.Previous, counted once for all (see indexChanges)
 		case MinChangedAgendas:
-			dst[i] = s.agendaValue(c, n) + n.agendaDelta
+			dst[i] = s.agendaValue(c, *n) + n.agendaDelta
 		case MinSpan:
 			dst[i] = n.wholeDelta
 		case MinCandidateWait:
@@ -4287,7 +4328,7 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 		case MinRecruiterPlaces:
 			dst[i] = n.placeDelta
 		case MinShortfall, MinPreferences, MinRegret:
-			dst[i] = s.choiceValue(cr, c, n)
+			dst[i] = s.choiceValue(*cr, c, n)
 		case MinPanelSpread, MaxFairShare, MaxRecruiterFairShare, MinRecruiterLoad: // the shares and the loads: never here (see vector)
 			dst[i] = 0 // a share of the whole, counted by score
 		case MinRecruiterVisits:
@@ -4299,7 +4340,7 @@ func (s *searcher) vectorOf(dst []int, c int, n node, from, to int) {
 // completeValue is what a placement counts on a criterion of the complete
 // candidates: -1 when it holds all that candidate c needs, need, and the
 // criterion counts them.
-func (s *searcher) completeValue(cr criterion, c int, need uint64, n node) int {
+func (s *searcher) completeValue(cr criterion, c int, need uint64, n *node) int {
 	if need != 0 && n.mask&need == need && cr.counts(s.in.p, c) {
 		return -1
 	}
@@ -4650,14 +4691,14 @@ func (s *searcher) roomFor(busy bitset, h, c, place, t, length int) bool {
 	minute, step := s.in.minute, int(s.in.g.step/time.Minute)
 	start, end := minute[t], s.endMinutes(t, length)
 
-	for u := from; u < t; u++ {
-		if busy.has(u) && minute[u]+step+gap+s.journey(int(s.owner[h][u]), place) > start {
+	for u := busy.next(from, t); u >= 0; u = busy.next(u+1, t) {
+		if minute[u]+step+gap+s.journey(int(s.owner[h][u]), place) > start {
 			return false
 		}
 	}
 
-	for u := t + length; u < to; u++ {
-		if busy.has(u) && end+gap+s.journey(place, int(s.owner[h][u])) > minute[u] {
+	for u := busy.next(t+length, to); u >= 0; u = busy.next(u+1, to) {
+		if end+gap+s.journey(place, int(s.owner[h][u])) > minute[u] {
 			return false
 		}
 	}
@@ -4679,10 +4720,21 @@ func (s *searcher) gapSlots(t, length, gap int) (from, to int) {
 	minute, step := s.in.minute, int(s.in.g.step/time.Minute)
 	start, end := minute[t], s.endMinutes(t, length)
 
-	from = sort.Search(t, func(u int) bool { return minute[u]+step > start-gap })
-	to = t + length + sort.Search(len(minute)-t-length, func(i int) bool { return minute[t+length+i] >= end+gap })
+	return min(t, s.in.firstSlot(start-gap-step+1)), max(t+length, s.in.firstSlot(end+gap))
+}
 
-	return from, to
+// firstSlot returns the first slot that starts at minute m or later, the
+// number of slots when none does: a sort.Search over the starts of the
+// slots, looked up.
+func (in *instance) firstSlot(m int) int {
+	switch {
+	case m <= 0:
+		return 0
+	case m >= len(in.slotFrom):
+		return len(in.minute)
+	}
+
+	return int(in.slotFrom[m])
 }
 
 // earliestFree returns the first possible start of option o in [from, latest].
@@ -5105,7 +5157,7 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 		n = s.then(n, pl.option, pl.start)
 	}
 
-	s.vector(dst, c, n)
+	s.vector(dst, c, &n)
 
 	// The organisations complete are counted by score, once.
 	if s.org != nil {
@@ -5495,6 +5547,29 @@ func (b bitset) set(from, to int, on bool) {
 	}
 }
 
+// next returns the first slot of the set in [from, to), or -1: the slots
+// of a window visited word by word rather than one at a time.
+func (b bitset) next(from, to int) int {
+	for i := from >> 6; from < to && i <= (to-1)>>6; i++ {
+		w := b[i]
+		if i == from>>6 {
+			w &= ^uint64(0) << (from & 63)
+		}
+
+		if w == 0 {
+			continue
+		}
+
+		if u := i*64 + bits.TrailingZeros64(w); u < to {
+			return u
+		}
+
+		return -1
+	}
+
+	return -1
+}
+
 // boundsIn returns the first and last slots of the set in [from, to), or
 // -1, -1.
 func (b bitset) boundsIn(from, to int) (int, int) {
@@ -5660,7 +5735,7 @@ func (s *searcher) picked(o int, picked, mask uint64, cur []placed) bool {
 // choiceValue is what a placement of candidate c, summed up by n, counts
 // on a criterion of the choices with scores or of the counts of meetings:
 // MinShortfall, MinPreferences and MinRegret.
-func (s *searcher) choiceValue(cr criterion, c int, n node) int {
+func (s *searcher) choiceValue(cr criterion, c int, n *node) int {
 	switch cr.obj {
 	case MinShortfall:
 		return n.shortDelta

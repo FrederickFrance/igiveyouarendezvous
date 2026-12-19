@@ -148,7 +148,7 @@ func TestThePlacementWeighsWhenTheCandidateLeaves(t *testing.T) {
 				n = s.extend(n, pl.option, pl.start)
 			}
 
-			s.vector(dst, c, n)
+			s.vector(dst, c, &n)
 
 			before := s.score()[s.candEndAt]
 			s.set(c, plan)

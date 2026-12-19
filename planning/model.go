@@ -89,6 +89,7 @@ type instance struct {
 	availQ     [][]bool // [request][slot], nil when the request has no availability of its own
 	day        []int    // [slot]: its day
 	minute     []int    // [slot]: its start, in minutes from the midnight of the first day
+	slotFrom   []int32  // [minute]: the first slot that starts then or later (see firstSlot)
 	session    []int    // [slot]: part of a day between breaks, -1 during a break
 	sessions   int      // number of sessions
 	requestsOf [][]int  // requests of each candidate
@@ -167,6 +168,27 @@ func (in *instance) compOf(k int, recruiters []int) int32 {
 // parts (optMask, fullMask, needMask, possible, before, higher, and the
 // masks the explorations carry).
 const MaxInterviews = 64
+
+// slotsFrom returns, for each minute up to the start of the last slot, the
+// first slot that starts then or later (see instance.firstSlot), from the
+// starts of the slots, in minutes.
+func slotsFrom(minute []int) []int32 {
+	if len(minute) == 0 {
+		return nil
+	}
+
+	out := make([]int32, minute[len(minute)-1]+1)
+
+	for m, t := 0, 0; m < len(out); m++ {
+		for minute[t] < m {
+			t++
+		}
+
+		out[m] = int32(t)
+	}
+
+	return out
+}
 
 func newInstance(p *Problem, opts Options) (*instance, error) {
 	o, err := p.withDefaults(opts)
@@ -265,6 +287,8 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 	for t := range in.g.slots {
 		in.day[t], in.minute[t] = in.g.day(t), int(in.g.time(t)/time.Minute)
 	}
+
+	in.slotFrom = slotsFrom(in.minute)
 
 	// Sessions: the parts of each day between breaks. Nobody is available
 	// during a break.

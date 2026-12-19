@@ -110,7 +110,7 @@ func TestTheGuideOfTheLongestWaitIsItsTrueIncrease(t *testing.T) {
 					n := s.extend(node{}, o, start)
 					require.Equal(t, guide, n.topDelta, "seed %d", seed)
 
-					s.vector(dst, c, n)
+					s.vector(dst, c, &n)
 					require.Equal(t, guide, dst[s.idleMaxAt], "seed %d", seed)
 
 					before := s.idleTop

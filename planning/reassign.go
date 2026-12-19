@@ -149,7 +149,7 @@ func (s *searcher) reassignAmong(holdings []holding) bool {
 		for j, st := range openings {
 			options[i][j] = -1
 
-			if o := s.optionAt(hd, st); o >= 0 && s.fits(hd.c, withPlaced(rest[i], placed{o, st.start})) == "" {
+			if o := s.optionAt(hd, st); o >= 0 && s.fit(hd.c, s.trialWith(rest[i], placed{o, st.start})) {
 				options[i][j] = o
 			}
 		}
@@ -184,7 +184,7 @@ func (s *searcher) reassignAmong(holdings []holding) bool {
 
 	for i, j := range columns { // each against those given theirs before
 		plan := withPlaced(rest[i], placed{options[i][j], openings[j].start})
-		if s.fits(holdings[i].c, plan) != "" {
+		if !s.fit(holdings[i].c, plan) {
 			s.undoTo(mark)
 
 			return false
@@ -487,6 +487,21 @@ func (s *searcher) regretHolding(c, o int) int {
 	}
 
 	return s.prefs.worst[c] + gain - s.prefs.best[c]
+}
+
+// trialWith is withPlaced in a buffer of the searcher, for a plan that is
+// only tried (see fit), never kept: the buffer is the next one's.
+func (s *searcher) trialWith(plan []placed, pl placed) []placed {
+	i := 0
+	for i < len(plan) && plan[i].start <= pl.start {
+		i++
+	}
+
+	s.trial = append(s.trial[:0], plan[:i]...)
+	s.trial = append(s.trial, pl)
+	s.trial = append(s.trial, plan[i:]...)
+
+	return s.trial
 }
 
 // withPlaced returns plan with pl, in the order of time.
