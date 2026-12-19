@@ -130,6 +130,9 @@ type options struct {
 	scoresShown, scoresInCSV bool
 	problem                  string // the problem file, or "" for stdin
 	files                    files
+	// cpuProfile and memProfile are the files of the profiles of the run,
+	// for go tool pprof; none in the demo (see profileFlags).
+	cpuProfile, memProfile string
 }
 
 func parseFlags(args []string, stderr io.Writer) (*options, error) {
@@ -164,6 +167,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.BoolVar(&o.check, "check", false, "read the problem file and say what looks wrong in it, without planning anything")
 	fs.BoolVar(&o.list, "list-objectives", false, "list the objectives")
 	fs.BoolVar(&o.version, "version", false, "print the version of the program and exit")
+	profileFlags(fs, &o)
 
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "Usage: igiveyouarendezvous [flags] problem.yaml (or problem.json; standard input without a file)")
@@ -244,7 +248,10 @@ func (o *options) checkOutputs() error {
 		return errA == nil && errB == nil && os.SameFile(fa, fb)
 	}
 
-	outputs := []struct{ flag, path string }{{"-out", o.outPath}, {"-csv", o.csvPath}, {"-rest", o.restPath}}
+	outputs := []struct{ flag, path string }{
+		{"-out", o.outPath}, {"-csv", o.csvPath}, {"-rest", o.restPath},
+		{"-cpuprofile", o.cpuProfile}, {"-memprofile", o.memProfile},
+	}
 
 	for i, out := range outputs {
 		if same(out.path, o.problem) {
@@ -270,14 +277,40 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	return runOn(ctx, disk, args, stdin, stdout, stderr)
 }
 
-// runOn runs the command with the files of fsys.
-func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+// withProfiles returns err, the error of a run, after failed, that of the
+// writing of its profiles: failed when the run went well, and err itself
+// otherwise, whose exit code stays (exitCode tells some errors by their
+// value, and says nothing of alerts, doubts or an interruption), failed
+// being said on stderr.
+func withProfiles(err, failed error, stderr io.Writer) error {
+	switch {
+	case failed == nil:
+		return err
+	case err == nil:
+		return failed
+	}
+
+	fmt.Fprintln(stderr, "error:", failed)
+
+	return err
+}
+
+// runOn runs the command with the files of fsys, and writes the profiles
+// of the run it asks for (see profileFlags) at the end, whatever the end.
+func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdout, stderr io.Writer) (err error) {
 	o, err := parseFlags(args, stderr)
 	if err != nil {
 		return err
 	}
 
 	o.files = fsys
+
+	stop, err := startProfiles(o)
+	if err != nil {
+		return err
+	}
+
+	defer func() { err = withProfiles(err, stop(), stderr) }()
 
 	if o.version {
 		fmt.Fprintln(stdout, release())

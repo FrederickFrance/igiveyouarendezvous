@@ -7,6 +7,23 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.56.0] - 2026-12-19 "Frank Black" 👁️
+
+The command tells where a run spends its time and its memory.
+
+### Added
+
+- **Profiles**: `-cpuprofile cpu.prof` writes a CPU profile of the run,
+  from the reading of the problem to the writing of the schedule, and
+  `-memprofile mem.prof` a profile of the memory allocated, after a
+  collection, as `go test -memprofile` does; `go tool pprof` reads both,
+  `-http=:8080` with a flame graph. They are outputs of their own, never
+  the problem file, the plan to start from nor another output; their files
+  are created before the run, which a path that cannot be written stops at
+  once, and written at its end, interrupted or not, with the same exit
+  code (a profile that fails is said on the standard error). Not in the
+  demo, which has no disk to write them to.
+
 ## [0.55.0] - 2026-12-18 "James Arthur “Jamie” Madrox" 👥
 
 A recruiter may hold several interviews at once, each at a desk of its own:
