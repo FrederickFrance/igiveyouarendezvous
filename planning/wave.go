@@ -203,7 +203,7 @@ func (s *searcher) putBack(c int, rest []placed, out placed) []placed {
 		trial = append(trial, placed{out.option, t})
 		slices.SortFunc(trial, func(a, b placed) int { return a.start - b.start })
 
-		if s.fits(c, trial) != "" {
+		if !s.fit(c, trial) {
 			continue
 		}
 

@@ -190,16 +190,17 @@ func assignmentOf(cost [][]int) (total int, columns []int) {
 	u, v := make([]int, n+1), make([]int, m+1)
 	row := make([]int, m+1) // [column, from 1]: its row, from 1; 0 for none
 	way := make([]int, m+1)
+	least, used := make([]int, m+1), make([]bool, m+1) // for each row in turn
 
 	for i := 1; i <= n; i++ {
 		row[0] = i
 		j0 := 0
-		least := make([]int, m+1)
-		used := make([]bool, m+1)
 
 		for j := range least {
 			least[j] = math.MaxInt
 		}
+
+		clear(used)
 
 		for {
 			used[j0] = true

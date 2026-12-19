@@ -42,8 +42,8 @@ func TestAPlacementTowardsAMinimumCounts(t *testing.T) {
 	acme := s.then(node{}, at[0], s.in.options[at[0]].starts[0])
 	bolt := s.then(node{}, at[1], s.in.options[at[1]].starts[0])
 
-	require.Zero(t, s.choiceValue(s.crit[0], 0, acme))
-	require.Equal(t, -1, s.choiceValue(s.crit[0], 0, bolt))
+	require.Zero(t, s.choiceValue(s.crit[0], 0, &acme))
+	require.Equal(t, -1, s.choiceValue(s.crit[0], 0, &bolt))
 }
 
 // A retiming lets go of an interview before it puts it elsewhere: with its

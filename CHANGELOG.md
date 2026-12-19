@@ -7,6 +7,32 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.57.0] - 2026-12-19 "Speedy Gonzales" 🐭
+
+The search makes the same moves in less time: from a fifth to nearly half
+less on the examples of the repository, the schedules the same.
+
+### Changed
+
+- **Faster search, the same schedules**: with the same seed and the same
+  moves, the schedule found is the same, byte for byte, in less time — on
+  the examples of the repository, `tour` 46 % less, `jobfair` 31 %,
+  `mentoring` 22 %, `problem` 20 %, the others about 5 %. In the same
+  time, the search makes that many more moves. Found with the profiles of
+  0.56:
+  - the check of a candidate's plan (`fits`), which most moves only ask
+    yes or no, no longer writes why not, nor copies the interviews it
+    checks;
+  - the time a recruiter needs free around an interview, for their gap
+    and journeys, is looked up in a table rather than searched, and only
+    their busy slots are visited;
+  - the node of a placement, compared on every objective, is no longer
+    copied at each comparison;
+  - the plans a reassignment tries, and the rows of the Hungarian method,
+    use buffers of their own.
+- The profile the command is built with (`default.pgo`) is written again
+  for the new search.
+
 ## [0.56.0] - 2026-12-19 "Frank Black" 👁️
 
 The command tells where a run spends its time and its memory.

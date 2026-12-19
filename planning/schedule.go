@@ -1025,6 +1025,17 @@ func interviewsOf(s *Schedule, c int) []Interview {
 // planProblem checks the interviews of one candidate, sorted by start, that
 // do not overlap: the gaps, the breaks on a same day, and the ranks.
 func planProblem(p *Problem, o Options, ivs []Interview, breaks []Interval) error {
+	return checkPlan(p, o, ivs, breaks, true)
+}
+
+// errPlan is what checkPlan returns of a plan that breaks a rule, when
+// asked for no reason.
+var errPlan = errors.New("planning: a plan that breaks a rule")
+
+// checkPlan is planProblem, saying which rule the plan breaks when explain
+// is set, and errPlan otherwise: the search asks it again and again, and a
+// reason it does not read costs it as much as the check.
+func checkPlan(p *Problem, o Options, ivs []Interview, breaks []Interval, explain bool) error {
 	if len(ivs) == 0 {
 		return nil
 	}
@@ -1037,22 +1048,35 @@ func planProblem(p *Problem, o Options, ivs []Interview, breaks []Interval) erro
 
 		switch {
 		case o.MinGap.Days > 0 && days < o.MinGap.Days:
-			return fmt.Errorf("%s has %d days between two interviews, fewer than %s", name, days, o.MinGap)
+			return explained(explain, func() error {
+				return fmt.Errorf("%s has %d days between two interviews, fewer than %s", name, days, o.MinGap)
+			})
 		case o.MinGap.Days == 0 && gap < o.MinGap.Duration:
-			return fmt.Errorf("%s has %s between two interviews, less than %s", name, Length(gap), o.MinGap)
+			return explained(explain, func() error {
+				return fmt.Errorf("%s has %s between two interviews, less than %s", name, Length(gap), o.MinGap)
+			})
 		case o.MaxGap.Days > 0 && days > o.MaxGap.Days:
-			return fmt.Errorf("%s has %d days between two interviews, more than %s", name, days, o.MaxGap)
+			return explained(explain, func() error {
+				return fmt.Errorf("%s has %d days between two interviews, more than %s", name, days, o.MaxGap)
+			})
 		case o.MaxGap.IsZero() && gap > 0:
-			return fmt.Errorf("%s waits %s between two interviews, which must follow each other", name, Length(gap))
+			return explained(explain, func() error {
+				return fmt.Errorf("%s waits %s between two interviews, which must follow each other", name, Length(gap))
+			})
 		case o.MaxGap.Days == 0 && o.MaxGap.Duration != NoLimit && gap > o.MaxGap.Duration:
-			return fmt.Errorf("%s waits %s between two interviews, more than %s", name, Length(gap), o.MaxGap)
+			return explained(explain, func() error {
+				return fmt.Errorf("%s waits %s between two interviews, more than %s", name, Length(gap), o.MaxGap)
+			})
 		case days == 0 && overlaps(breaks, a.End, b.Start):
-			return fmt.Errorf("two interviews of %s lie on both sides of a break (%s, %s)", name, a, b)
+			return explained(explain, func() error {
+				return fmt.Errorf("two interviews of %s lie on both sides of a break (%s, %s)", name, a, b)
+			})
 		}
 	}
 
-	last := 0               // the rank of the previous ranked interview
-	chosen := map[int]int{} // [recruiter]: the choice outside meetings that brings them
+	last := 0 // the rank of the previous ranked interview
+	var few [8][2]int
+	chosen := few[:0] // [recruiter, choice]: the choice outside meetings that brings them, a few of them
 
 	for _, iv := range ivs {
 		for _, r := range iv.Requests {
@@ -1062,11 +1086,11 @@ func planProblem(p *Problem, o Options, ivs []Interview, breaks []Interval) erro
 			}
 
 			h := p.company(req.Recruiter) // the desks of a recruiter are one (see desks)
-			if ch, ok := chosen[h]; ok && ch != req.Choice {
-				return fmt.Errorf("%s meets %s for two choices", name, p.Recruiters[h].Name)
+			if ch := choiceOf(chosen, h); ch != 0 && ch != req.Choice {
+				return explained(explain, func() error { return fmt.Errorf("%s meets %s for two choices", name, p.Recruiters[h].Name) })
 			}
 
-			chosen[h] = req.Choice
+			chosen = append(chosen, [2]int{h, req.Choice})
 		}
 	}
 
@@ -1077,20 +1101,43 @@ func planProblem(p *Problem, o Options, ivs []Interview, breaks []Interval) erro
 			switch k := p.Requests[r].Rank; {
 			case k == 0:
 			case rank > 0 && k != rank:
-				return fmt.Errorf("an interview of %s holds meetings of ranks %d and %d", name, rank, k)
+				return explained(explain, func() error { return fmt.Errorf("an interview of %s holds meetings of ranks %d and %d", name, rank, k) })
 			default:
 				rank = k
 			}
 		}
 
 		if rank > 0 && rank < last {
-			return fmt.Errorf("%s meets %s, of rank %d, after a meeting of rank %d", name, recruiterNames(p, iv.Recruiters), rank, last)
+			return explained(explain, func() error {
+				return fmt.Errorf("%s meets %s, of rank %d, after a meeting of rank %d", name, recruiterNames(p, iv.Recruiters), rank, last)
+			})
 		}
 
 		last = max(last, rank)
 	}
 
 	return nil
+}
+
+// choiceOf returns the choice of recruiter h among chosen, 0 for none.
+func choiceOf(chosen [][2]int, h int) int {
+	for _, hc := range chosen {
+		if hc[0] == h {
+			return hc[1]
+		}
+	}
+
+	return 0
+}
+
+// explained returns the error reason makes, when explain is set, and
+// errPlan otherwise (see checkPlan).
+func explained(explain bool, reason func() error) error {
+	if explain {
+		return reason()
+	}
+
+	return errPlan
 }
 
 func recruiterNames(p *Problem, recruiters []int) string {

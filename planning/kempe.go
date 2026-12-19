@@ -203,7 +203,7 @@ func (s *searcher) kempeAt(c int, pl placed, b int) bool {
 	}
 
 	for _, c := range candidates {
-		if s.fits(c, moved[c]) != "" {
+		if !s.fit(c, moved[c]) {
 			s.undo()
 
 			return false
