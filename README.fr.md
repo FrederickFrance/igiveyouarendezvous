@@ -241,6 +241,8 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-exact S` | pour les mesures, expérimental : la part des mouvements qui re-horodatent la journée d'un recruteur au moins de trous possible, de `0` (par défaut : jamais) à `1` |
 | `-kempe S` | pour les mesures : la part des mouvements qui échangent deux heures du planning le long d'une chaîne d'entretiens de même durée, de `0` à `1` (par défaut `0.1` ; `0` : jamais) |
 | `-cut-from N` | pour les mesures : le nombre d'entretiens qu'il faut à un candidat pour les mouvements qui coupent un morceau de son planning (son début, sa fin, ou autour du premier ou du dernier entretien de la journée d'un recruteur) et le reconstruisent (par défaut `8` ; `0` : jamais) |
+| `-cpuprofile cpu.prof` | écrit un profil processeur de l'exécution, pour `go tool pprof` (voir [Développement](#développement)) ; pas dans la démo |
+| `-memprofile mem.prof` | écrit un profil de la mémoire allouée pendant l'exécution, pour `go tool pprof` ; pas dans la démo |
 | `-list-objectives` | liste les objectifs |
 
 Les fichiers nommés `.json` sont écrits en JSON, les autres en YAML ; les deux
@@ -1581,6 +1583,17 @@ un changement de la recherche, réécrire le profil et comparer avec `go build
 
 ```sh
 go run scripts/pgo.go . cmd/igiveyouarendezvous/default.pgo
+```
+
+Pour voir où une exécution passe son temps ou sa mémoire, sur un problème à
+soi : `-cpuprofile` et `-memprofile` écrivent les profils de l'exécution, de
+la lecture du problème à l'écriture du planning, et `go tool pprof` les
+montre, dans le navigateur avec un graphe en flammes :
+
+```sh
+igiveyouarendezvous -timeout 30s -cpuprofile cpu.prof -memprofile mem.prof problem.yaml
+go tool pprof -http=:8080 cpu.prof
+go tool pprof -http=:8080 -sample_index=alloc_space mem.prof
 ```
 
 Pour contribuer, signaler un problème ou une vulnérabilité : le

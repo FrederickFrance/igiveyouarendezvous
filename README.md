@@ -227,6 +227,8 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-exact S` | for measurements, experimental: the share of the moves that re-time one recruiter's day to the fewest breaks there can be, from `0` (default: never) to `1` |
 | `-kempe S` | for measurements: the share of the moves that exchange two times of the schedule along a chain of interviews of the same length, from `0` to `1` (default `0.1`; `0`: never) |
 | `-cut-from N` | for measurements: the interviews a candidate needs for the moves that cut a piece of their plan (its beginning, its end, or around the first or last interview of a recruiter's day) and rebuild it (default `8`; `0`: never) |
+| `-cpuprofile cpu.prof` | write a CPU profile of the run, for `go tool pprof` (see [Development](#development)); not in the demo |
+| `-memprofile mem.prof` | write a profile of the memory allocated during the run, for `go tool pprof`; not in the demo |
 | `-list-objectives` | list the objectives |
 
 Files named `.json` are written in JSON, the others in YAML; both formats are
@@ -1509,6 +1511,17 @@ search, write the profile again and compare with `go build -pgo=off`:
 
 ```sh
 go run scripts/pgo.go . cmd/igiveyouarendezvous/default.pgo
+```
+
+To see where a run spends its time or its memory, on a problem of your
+own: `-cpuprofile` and `-memprofile` write the profiles of the run, from
+the reading of the problem to the writing of the schedule, and `go tool
+pprof` shows them, in the browser with a flame graph:
+
+```sh
+igiveyouarendezvous -timeout 30s -cpuprofile cpu.prof -memprofile mem.prof problem.yaml
+go tool pprof -http=:8080 cpu.prof
+go tool pprof -http=:8080 -sample_index=alloc_space mem.prof
 ```
 
 To contribute, report a problem or a vulnerability: the
