@@ -185,7 +185,7 @@ func (s *searcher) shift(pl placed, delta, floor, ceiling int) (int, bool) {
 // candidate's plan must be out of the schedule, and it is on return.
 func (s *searcher) putBack(c int, rest []placed, out placed) []placed {
 	opt := &s.in.options[out.option]
-	noisy := s.rnd.IntN(noiseRate) == 0
+	noisy := s.noise()
 
 	var best []placed
 

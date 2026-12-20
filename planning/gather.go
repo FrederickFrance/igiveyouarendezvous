@@ -652,7 +652,7 @@ func (s *searcher) freeze() {
 		}
 	}
 
-	s.thawAfter = min(stallMoves, thawPatience*kept)
+	s.thawAfter = min(s.prof.Stall, thawPatience*kept)
 }
 
 func (s *searcher) thaw() {
@@ -666,7 +666,7 @@ func (s *searcher) thaw() {
 //
 // They are once the search has stopped improving with them: for as many
 // moves as it takes to say so, which grows with the candidates kept at a
-// seat (thawPatience each) up to a stall, stallMoves. Three candidates are
+// seat (thawPatience each) up to a stall (see Profile.Stall). Three candidates are
 // put in order in a few hundred moves, and keeping them longer where
 // gather sent them only keeps the search from a better schedule elsewhere;
 // two hundred take a long time, and are best left gathered meanwhile.

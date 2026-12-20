@@ -32,9 +32,10 @@ const (
 	maxNodes = 20000
 	// maxRuin bounds the number of candidates removed by one move.
 	maxRuin = 20
-	// stallMoves is the number of moves without a new best schedule after which
-	// the search shakes the current schedule with kickMoves moves accepted
-	// whatever they cost; the best schedule is kept aside.
+	// stallMoves is the number of moves without a new best schedule after
+	// which the search shakes the current schedule with kickMoves moves
+	// accepted whatever they cost, in the default profile (see
+	// Profile.Stall); the best schedule is kept aside.
 	stallMoves = 20000
 	// kickMoves is the number of moves of a shake (see stallMoves).
 	kickMoves = 3
@@ -113,6 +114,10 @@ type SearchOptions struct {
 	// even when Search then refuses its schedule, for a required candidate
 	// left out; not when Search refuses the problem or the options.
 	Moves func([]MoveCount)
+	// Profile is how the search searches (see Profile); nil is
+	// DefaultProfile. Retime, Exact, Kempe and CutFrom, when they are set,
+	// go over its settings of the same names.
+	Profile *Profile
 	// Start, when set, is the schedule the search starts from, usually one
 	// returned by an earlier Search: the search resumes where it was, and
 	// never returns anything worse on an unchanged problem.
@@ -130,9 +135,10 @@ type SearchOptions struct {
 	Start *Schedule
 	// Retime is the share of the moves that try to re-time a whole day, the
 	// others being waves and ruins: nought never re-times, one tries it on
-	// every move. Nil leaves the choice to the search, which then follows
-	// what each kind of move lately brought for the work it took; that is
-	// right unless the problem has been measured.
+	// every move. Nil leaves it to the profile (see Profile.Retime), whose
+	// default leaves the choice to the search, which then follows what each
+	// kind of move lately brought for the work it took; that is right
+	// unless the problem has been measured.
 	//
 	// The moves do different work — a retiming packs a day tighter than
 	// any insertion can, and only a ruin lets in a candidate who had no
@@ -153,8 +159,9 @@ type SearchOptions struct {
 	// everything else held. It applies to days of one-slot interviews whose
 	// candidates have nothing else planned, as at a business forum, under
 	// an objective on breaks and without journeys; elsewhere the move falls
-	// back to the others. Nought, the default, never tries it and leaves
-	// the search as it was: the same seed gives the same schedule.
+	// back to the others. Nought leaves it to the profile (see
+	// Profile.Exact), whose default never tries it and leaves the search as
+	// it was: the same seed gives the same schedule.
 	//
 	// The placement is a dynamic programme over the slots of the day and
 	// the subsets of its interviews (Held & Karp, 1962).
@@ -177,8 +184,9 @@ type SearchOptions struct {
 	// no move of one interview can do, when each one moved opens a wait for
 	// the wait it closes. It applies to interviews of one length, two times
 	// of one day apart; one that cannot come back, by any rule, undoes it.
-	// Nil is DefaultKempe; nought never tries it, and leaves the moves of
-	// each seed what they were before it existed.
+	// Nil leaves it to the profile (see Profile.Kempe), whose default is
+	// DefaultKempe; nought never tries it, and leaves the moves of each seed
+	// what they were before it existed.
 	//
 	// The chain is an alternating path of an edge colouring (Gabow & Kariv,
 	// 1982), as in the scheduling of a job fair (Bartholdi & McCroan, 1990).
@@ -200,7 +208,9 @@ type SearchOptions struct {
 	// interviews around one that opens or closes the day of a recruiter. Each
 	// is a rebuild of a few interviews where a ruin rebuilds them all, which,
 	// for a candidate with dozens of interviews back to back, is most of the
-	// time of the search. Nil is DefaultCutFrom; nought never cuts. A problem
+	// time of the search. Nil leaves it to the profile (see
+	// Profile.CutFrom), whose default is DefaultCutFrom; nought never cuts.
+	// A problem
 	// where no candidate has that many interviews to hold never tries them,
 	// and costs nothing more.
 	//
@@ -352,33 +362,6 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 	return sched, nil
 }
 
-// cutFrom checks the settings of the moves and returns the interviews a
-// candidate needs for the cuts.
-func (so SearchOptions) cutFrom() (int, error) {
-	// Written so that NaN, which compares false with everything, is refused
-	// too.
-	if so.Retime != nil && !(*so.Retime >= 0 && *so.Retime <= 1) {
-		return 0, errRetime
-	}
-
-	if !(so.Exact >= 0 && so.Exact <= 1) {
-		return 0, errExact
-	}
-
-	if so.Kempe != nil && !(*so.Kempe >= 0 && *so.Kempe <= 1) {
-		return 0, errKempe
-	}
-
-	cutFrom := DefaultCutFrom
-	if so.CutFrom != nil {
-		if cutFrom = *so.CutFrom; cutFrom < 0 || cutFrom == 1 {
-			return 0, errCutFrom
-		}
-	}
-
-	return cutFrom, nil
-}
-
 // phase is what a search on the coarse grid hands to the search on the fine
 // one that follows it (see Problem.coarse): its time and the moves of each
 // worker, which the progress of the second adds to its own, and the last
@@ -395,7 +378,7 @@ type phase struct {
 // progress is then written on the fine grid, without the proofs and bounds
 // of the coarse one, which do not hold on the fine.
 func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before phase, fine time.Duration) (*Schedule, phase, error) {
-	cutFrom, err := so.cutFrom()
+	pr, err := so.profile()
 	if err != nil {
 		return nil, phase{}, err
 	}
@@ -413,18 +396,12 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 
 		searchers[i].worker = i
 
-		if so.Retime != nil {
-			searchers[i].retime = *so.Retime
-		}
+		searchers[i].prof = pr
+		searchers[i].retime = pr.Retime
+		searchers[i].exact = pr.Exact
+		searchers[i].kempe = pr.Kempe
 
-		searchers[i].exact = so.Exact
-		searchers[i].kempe = DefaultKempe
-
-		if so.Kempe != nil {
-			searchers[i].kempe = *so.Kempe
-		}
-
-		searchers[i].cutAt(cutFrom)
+		searchers[i].cutAt(pr.CutFrom)
 
 		searchers[i].apply(prep)
 	}
@@ -767,6 +744,8 @@ type searcher struct {
 	// retime is the share of the moves that try a retiming, or negative to
 	// leave the choice to the yields (see yieldDecay).
 	retime float64
+	// prof is the profile the search goes by (see Profile).
+	prof Profile
 	// tried, made, held, better and bests count the moves of each kind of
 	// the registry (see registry and MoveCount), what a measurement reads;
 	// moved is the kind of the move just made, noMove for none.
@@ -921,6 +900,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		rnd:           rand.New(rand.NewPCG(seed, 0x6a09e667f3bcc908)), //nolint:gosec // reproducible search, not cryptography
 		crit:          in.crit,
 		retime:        -1,
+		prof:          DefaultProfile(),
 		spanAt:        indexOf(in.crit, MinRecruiterSpan),
 		gapAt:         indexOf(in.crit, MinRecruiterBreaks),
 		idleAt:        indexOf(in.crit, MinRecruiterIdle),
@@ -1837,7 +1817,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 	s.log = s.log[:0]
 	s.current = s.snapshot()
 	s.best = s.current
-	s.history = make([][]int, lahcHistory)
+	s.history = make([][]int, s.prof.History)
 
 	for i := range s.history {
 		s.history[i] = s.current.score
@@ -1863,8 +1843,12 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 			s.thaw() // the seats gather chose have given what they could
 		}
 
-		if it-settled > stallMoves { // stuck: shake the schedule, whatever it costs
-			for range kickMoves {
+		if it-settled > s.prof.Stall { // stuck: shake the schedule, whatever it costs
+			for range s.prof.Shake {
+				if ctx.Err() != nil {
+					return
+				}
+
 				s.log = s.log[:0]
 				s.move()
 				s.credit(false)
@@ -1884,7 +1868,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 		s.move()
 
 		score := s.score()
-		slot := it % lahcHistory
+		slot := it % s.prof.History
 		better := compare(score, s.current.score) < 0
 
 		kept := s.accepts(score, slot)
@@ -1907,7 +1891,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 		}
 
 		if compare(s.current.score, s.best.score) < 0 {
-			if kept && s.moved != noMove { // not a shake's, kept before it (see stallMoves)
+			if kept && s.moved != noMove { // not a shake's, kept before it (see Profile.Stall)
 				s.bests[s.moved]++
 			}
 
@@ -2805,7 +2789,7 @@ func (s *searcher) move() {
 		}
 	}
 
-	if s.draw(moveWave, moveRuin) == moveWave {
+	if s.waving() {
 		s.tried[waveMove]++
 
 		if s.wave() {
@@ -2815,7 +2799,9 @@ func (s *searcher) move() {
 			return
 		}
 
-		s.giveUp(moveRuin)
+		if s.prof.Wave < 0 { // drawn by the yields, so it answers for itself
+			s.giveUp(moveRuin)
+		}
 	}
 
 	// Nothing is drawn unless some candidate has enough interviews for a
@@ -2987,7 +2973,7 @@ func (s *searcher) recreate(pool []int, noise bool) {
 
 	if s.completeFirst || s.completeAt >= 0 && s.rnd.IntN(2) == 0 {
 		for _, c := range pool {
-			s.noisy = noise && s.rnd.IntN(noiseRate) == 0
+			s.noisy = noise && s.noise()
 			if plan := s.bestPlacement(c); plan != nil {
 				s.set(c, plan)
 				s.inserted = append(s.inserted, c)
@@ -3000,7 +2986,7 @@ func (s *searcher) recreate(pool []int, noise bool) {
 			continue
 		}
 
-		s.noisy = noise && s.rnd.IntN(noiseRate) == 0
+		s.noisy = noise && s.noise()
 		if plan := s.bestPlacement(c); plan != nil {
 			s.set(c, plan)
 			s.inserted = append(s.inserted, c)
@@ -3044,7 +3030,7 @@ func (s *searcher) mend() {
 // accepts tells whether the search keeps the move it has just made, whose
 // schedule scores score, at the step whose late acceptance slot is slot:
 // when it is no worse than the current schedule, or than the one of
-// lahcHistory moves ago (late acceptance). A mended move (see mend) is kept
+// Profile.History moves ago (late acceptance). A mended move (see mend) is kept
 // on the first ground only: the history lets the search through worse
 // schedules on purpose, and the schedules a mend leaves, short of the
 // candidates it took back, are worse ones it would take step after step and
@@ -3094,7 +3080,7 @@ func (s *searcher) ruin() []int {
 		}
 	}
 
-	k := 1 + s.rnd.IntN(min(len(served), max(3, min(maxRuin, len(served)/3)))) // up to 3 even when few are served
+	k := 1 + s.rnd.IntN(s.ruinBound(len(served)))
 
 	var victims []int
 
@@ -3179,6 +3165,13 @@ func (s *searcher) ruin() []int {
 	}
 
 	return s.strike(victims)
+}
+
+// ruinBound returns the most candidates a ruin drawn at random takes out of
+// served ones: a third of them, up to the profile's Ruin, and up to 3 even
+// when few are served, unless the profile says fewer.
+func (s *searcher) ruinBound(served int) int {
+	return min(served, max(min(3, s.prof.Ruin), min(s.prof.Ruin, served/3)))
 }
 
 // strike removes the plans of the victims of a ruin and returns them, for

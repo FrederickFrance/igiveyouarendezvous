@@ -3,7 +3,7 @@ package planning
 import "slices"
 
 // DefaultKempe is the share of the moves that exchange two times along a
-// chain when SearchOptions.Kempe is nil: one move in ten.
+// chain in the default profile (see Profile.Kempe): one move in ten.
 const DefaultKempe = 0.1
 
 // kempeExchange exchanges two times of the schedule along a chain, when the

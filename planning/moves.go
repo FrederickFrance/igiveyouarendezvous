@@ -59,30 +59,30 @@ var registry = [moveIDs]aMove{
 	},
 	recomposeMove: {
 		name:  "recompose",
-		suits: func(s *searcher) bool { return s.recomposing }, // a team interview may change its members
-		drawn: func(s *searcher) bool { return s.rnd.IntN(recomposeEvery) == 0 },
+		suits: func(s *searcher) bool { return s.recomposing && s.prof.Recompose > 0 }, // a team interview may change its members
+		drawn: func(s *searcher) bool { return s.rnd.IntN(s.prof.Recompose) == 0 },
 		try:   (*searcher).recompose,
 	},
 	swapMove: {
 		name:  "swap",
-		suits: func(s *searcher) bool { return s.swapping }, // scores, or a least or most of meetings (see indexSwaps)
-		drawn: func(s *searcher) bool { return s.rnd.Float64() < swapShare },
+		suits: func(s *searcher) bool { return s.swapping && s.prof.Swap > 0 }, // scores, or a least or most of meetings (see indexSwaps)
+		drawn: func(s *searcher) bool { return s.rnd.Float64() < s.prof.Swap },
 		try:   (*searcher).swapChoices,
 	},
 	reassignMove: {
 		name:  "reassign",
-		suits: func(s *searcher) bool { return s.reassigning }, // scores to weigh by (see indexSwaps)
-		drawn: func(s *searcher) bool { return s.rnd.Float64() < reassignShare },
+		suits: func(s *searcher) bool { return s.reassigning && s.prof.Reassign > 0 }, // scores to weigh by (see indexSwaps)
+		drawn: func(s *searcher) bool { return s.rnd.Float64() < s.prof.Reassign },
 		try:   (*searcher).reassign,
 	},
 	robinMove: {
 		name:  "chain",
-		suits: func(s *searcher) bool { return s.robbing }, // scores and a maximum (see indexRobin)
-		drawn: func(s *searcher) bool { return s.rnd.Float64() < robinShare },
+		suits: func(s *searcher) bool { return s.robbing && s.prof.Chain > 0 }, // scores and a maximum (see indexRobin)
+		drawn: func(s *searcher) bool { return s.rnd.Float64() < s.prof.Chain },
 		try:   (*searcher).robin,
 	},
 	retimeMove: {name: "retime", suits: func(*searcher) bool { return true }},
-	waveMove:   {name: "wave", suits: func(*searcher) bool { return true }},
+	waveMove:   {name: "wave", suits: func(s *searcher) bool { return s.prof.Wave != 0 }},
 	cutMove:    {name: "cut", suits: (*searcher).cuttable}, // some candidate has enough interviews
 	ruinMove:   {name: "ruin", suits: func(*searcher) bool { return true }},
 }

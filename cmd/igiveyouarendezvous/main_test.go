@@ -13,8 +13,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
 
 // file writes a file of the test.
@@ -871,8 +869,9 @@ func TestIterationLimit(t *testing.T) {
 	require.ErrorContains(t, err, "-iterations")
 }
 
-// TestCutFrom passes the flag to the search, the default when it is left
-// out, and lets the search refuse a value that is no threshold.
+// TestCutFrom passes the flag to the search, nothing when it is left out
+// (the profile's then), and lets the search refuse a value that is no
+// threshold.
 func TestCutFrom(t *testing.T) {
 	t.Parallel()
 
@@ -880,7 +879,7 @@ func TestCutFrom(t *testing.T) {
 
 	opts, err := parseFlags(nil, &errs)
 	require.NoError(t, err)
-	require.Equal(t, planning.DefaultCutFrom, *searchOptions(opts, nil, &errs).CutFrom)
+	require.Nil(t, searchOptions(opts, nil, &errs).CutFrom)
 
 	opts, err = parseFlags([]string{"-cut-from", "0"}, &errs)
 	require.NoError(t, err)
@@ -893,9 +892,9 @@ func TestCutFrom(t *testing.T) {
 	require.ErrorContains(t, err, "for a cut")
 }
 
-// TestKempe passes the share of Kempe exchanges to the search, the default
-// when it is left out, nought when asked, and lets the search refuse one
-// that is no share.
+// TestKempe passes the share of Kempe exchanges to the search, nothing
+// when it is left out (the profile's then), nought when asked, and lets the
+// search refuse one that is no share.
 func TestKempe(t *testing.T) {
 	t.Parallel()
 
@@ -903,7 +902,7 @@ func TestKempe(t *testing.T) {
 
 	opts, err := parseFlags(nil, &errs)
 	require.NoError(t, err)
-	require.InDelta(t, planning.DefaultKempe, *searchOptions(opts, nil, &errs).Kempe, 1e-12)
+	require.Nil(t, searchOptions(opts, nil, &errs).Kempe)
 
 	opts, err = parseFlags([]string{"-kempe", "0"}, &errs)
 	require.NoError(t, err)

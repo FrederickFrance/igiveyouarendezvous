@@ -1,0 +1,111 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+
+	"go.yaml.in/yaml/v4"
+
+	"github.com/FrederickFrance/igiveyouarendezvous/planning"
+)
+
+// profileKeys are the keys of a profile file (see ReadProfile).
+var profileKeys = shape{
+	"name": nil, "base": nil,
+	"retime": nil, "wave": nil, "exact": nil, "kempe": nil, "swap": nil, "reassign": nil, "chain": nil,
+	"recompose": nil, "cut-from": nil,
+	"history": nil, "stall": nil, "shake": nil, "noise": nil, "ruin": nil,
+}
+
+// profileFile is a profile file: the settings it changes on its base.
+type profileFile struct {
+	Name      *string  `yaml:"name"`
+	Base      *string  `yaml:"base"`
+	Retime    *float64 `yaml:"retime"`
+	Wave      *float64 `yaml:"wave"`
+	Exact     *float64 `yaml:"exact"`
+	Kempe     *float64 `yaml:"kempe"`
+	Swap      *float64 `yaml:"swap"`
+	Reassign  *float64 `yaml:"reassign"`
+	Chain     *float64 `yaml:"chain"`
+	Recompose *int     `yaml:"recompose"`
+	CutFrom   *int     `yaml:"cut-from"`
+	History   *int     `yaml:"history"`
+	Stall     *int     `yaml:"stall"`
+	Shake     *int     `yaml:"shake"`
+	Noise     *int     `yaml:"noise"`
+	Ruin      *int     `yaml:"ruin"`
+}
+
+// ReadProfile reads a profile of the search (see planning.Profile), in
+// YAML or JSON: the settings it changes on its base, a profile built in
+// (base, "default" when it is left out), under the name it gives, or name
+// otherwise. For instance:
+//
+//	base: default
+//	exact: 0.05     # a share, from 0 to 1
+//	kempe: 0
+//	history: 2000   # moves
+func ReadProfile(data []byte, name string) (planning.Profile, error) {
+	doc, err := parse(data)
+	if err != nil {
+		return planning.Profile{}, err
+	}
+
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode {
+		return planning.Profile{}, fmt.Errorf("line %d: keys are expected, such as base and history", root.Line)
+	}
+
+	if len(root.Content) == 0 {
+		return planning.Profile{}, errors.New("the file is empty: write at least its base, such as base: default")
+	}
+
+	if err := checkKeys(root, profileKeys, ""); err != nil {
+		return planning.Profile{}, err
+	}
+
+	var f profileFile
+	if err := root.Decode(&f); err != nil {
+		return planning.Profile{}, err
+	}
+
+	base := "default"
+	if f.Base != nil {
+		base = *f.Base
+	}
+
+	pr, err := planning.ProfileNamed(base)
+	if err != nil {
+		return planning.Profile{}, err
+	}
+
+	pr.Name = name
+	if f.Name != nil {
+		pr.Name = *f.Name
+	}
+
+	for _, s := range []struct {
+		to   *float64
+		from *float64
+	}{{&pr.Retime, f.Retime}, {&pr.Wave, f.Wave}, {&pr.Exact, f.Exact}, {&pr.Kempe, f.Kempe}, {&pr.Swap, f.Swap}, {&pr.Reassign, f.Reassign}, {&pr.Chain, f.Chain}} {
+		if s.from != nil {
+			*s.to = *s.from
+		}
+	}
+
+	for _, s := range []struct {
+		to   *int
+		from *int
+	}{{&pr.Recompose, f.Recompose}, {&pr.CutFrom, f.CutFrom}, {&pr.History, f.History}, {&pr.Stall, f.Stall}, {&pr.Shake, f.Shake}, {&pr.Noise, f.Noise}, {&pr.Ruin, f.Ruin}} {
+		if s.from != nil {
+			*s.to = *s.from
+		}
+	}
+
+	if err := pr.Validate(); err != nil {
+		return planning.Profile{}, err
+	}
+
+	return pr, nil
+}

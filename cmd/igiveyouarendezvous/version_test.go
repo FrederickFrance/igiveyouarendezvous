@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -31,6 +33,57 @@ func TestVersionMatchesTheChangelog(t *testing.T) {
 	require.Equal(t, version, string(found[1]), "version: the code and the first section of CHANGELOG.md disagree")
 	require.Equal(t, releaseName, string(found[2]), "code name: the code and the first section of CHANGELOG.md disagree")
 	require.Equal(t, releaseMark, string(found[3]), "mark: the code and the first section of CHANGELOG.md disagree")
+}
+
+// Each release has a name of its own: a name already used by an earlier
+// release is not given again, but for a patch of that release (v0.4.1 is
+// still "Cinderella").
+func TestEveryReleaseHasItsOwnName(t *testing.T) {
+	t.Parallel()
+
+	text, err := os.ReadFile("../../CHANGELOG.md")
+	require.NoError(t, err)
+
+	require.NotEmpty(t, heading.FindAllString(string(text), -1))
+	require.Empty(t, namesGivenAgain(string(text)))
+}
+
+// namesGivenAgain returns, for the headings of a changelog, the releases
+// given a name another one had, but a patch and the release it patches,
+// x.y.z and x.y.0.
+func namesGivenAgain(changelog string) []string {
+	var again []string
+
+	minorOf := map[string]string{} // name: the x.y of the release that took it
+
+	for _, h := range heading.FindAllStringSubmatch(changelog, -1) {
+		minor := h[1][:strings.LastIndex(h[1], ".")]
+		if first, used := minorOf[h[2]]; used && first != minor {
+			again = append(again, fmt.Sprintf("v%s %q, the name of v%s.x", h[1], h[2], first))
+
+			continue
+		}
+
+		minorOf[h[2]] = minor
+	}
+
+	return again
+}
+
+// A name given again to another release is found, wherever it is; a
+// patch keeps the name of its release.
+func TestANameGivenAgainIsFound(t *testing.T) {
+	t.Parallel()
+
+	ok := "## [0.5.0] - 2026-11-09 \"Phileas Fogg\" 🎈\n\n" +
+		"## [0.4.1] - 2026-11-08 \"Cinderella\" 👠\n\n" +
+		"## [0.4.0] - 2026-11-06 \"Cinderella\" 👠\n"
+	require.Empty(t, namesGivenAgain(ok))
+
+	require.Equal(t, []string{`v0.4.1 "Cinderella", the name of v0.6.x`, `v0.4.0 "Cinderella", the name of v0.6.x`},
+		namesGivenAgain("## [0.6.0] - 2026-11-10 \"Cinderella\" 👠\n\n"+ok))
+	require.Equal(t, []string{`v0.4.0 "Phileas Fogg", the name of v0.5.x`},
+		namesGivenAgain(strings.Replace(ok, "[0.4.0] - 2026-11-06 \"Cinderella\"", "[0.4.0] - 2026-11-06 \"Phileas Fogg\"", 1)))
 }
 
 // TestVersionFlagPrintsTheRelease checks what the demo shows in its footer
