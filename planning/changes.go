@@ -458,8 +458,10 @@ const turnMoves = 500
 // meeting that needed a few interviews moved, though any number of changes
 // are worth less than a meeting. Without it, the search moves freely. It
 // goes by turns of turnMoves moves, each from the best schedule of the one
-// before, and stops at the first turn that finds nothing better on those
-// objectives, when they reach their bounds, or at half of the budget: the
+// before, and stops at the first turn that finds nothing better on all the
+// objectives (as good on those before the changes, a schedule with fewer
+// changes is better), when they reach their bounds, or at half of the
+// budget: the
 // further it wanders from where it started, the more the search on all the
 // objectives has to take back, with what is left of the budget.
 func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions, before phase) (SearchOptions, phase) {
@@ -485,20 +487,24 @@ func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions,
 		return so, before
 	}
 
-	// Of the schedules it finds, each better than the one before on the
-	// objectives before the changes, the one to go on from is the best on
-	// all of them: as good on those, one may have fewer changes than the
-	// last. Its progress is told on all the objectives too, as the search on
-	// all of them goes on to tell it, and only when it is better on them.
+	// Of the schedules the workers find, each better than the one before
+	// on the objectives before the changes, the one to go on from is the
+	// best on all of them: as good on those, one may have fewer changes
+	// than the last. Its progress is told on all the objectives too, as
+	// the search on all of them goes on to tell it, and only when it is
+	// better on them.
 	var (
-		last []Score
-		from *Schedule
+		last   = before.last // the scores told last, on all the objectives, by the coarse grid at first,
+		told   = before.told // and the interviews of their schedule
+		pick   chosen        // the schedule to go on from
+		better bool          // whether the turn that runs found a better one
 	)
 
 	turn := so
-	turn.Progress = func(pr Progress) {
+	turn.Progress = nil
+	turn.bests = func(pr Progress) {
 		scores, err := Evaluate(p, o, pr.Schedule)
-		if err != nil || last != nil && compareScores(scores, last) >= 0 {
+		if err != nil {
 			return
 		}
 
@@ -506,10 +512,21 @@ func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions,
 			scores[i].Proven, scores[i].Bound = false, 0
 		}
 
-		last, from = slices.Clone(scores), pr.Schedule
+		if pick.offer(pr.Schedule, scores, pr.worker) {
+			better = true
+		}
 
+		if last != nil && compareScores(scores, last) >= 0 {
+			return
+		}
+
+		last, told = slices.Clone(scores), kept(pr.Schedule)
+
+		// The schedule told is the listener's, to keep or to change: a copy,
+		// since the turns may go on from this one.
 		if so.Progress != nil {
-			pr.Scores, pr.Schedule.Scores = scores, slices.Clone(scores)
+			pr.Scores, pr.Schedule = scores, pr.Schedule.clone()
+			pr.Schedule.Scores = slices.Clone(scores)
 			so.Progress(pr)
 		}
 	}
@@ -524,10 +541,11 @@ func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions,
 			turn.Iterations = min(turnMoves, budget-used)
 		}
 
-		was := from
-		if from != nil {
-			turn.Start = from
+		if pick.sched != nil {
+			turn.Start = pick.sched
 		}
+
+		better = false
 
 		_, d, err := search(ctx1, p, ahead, turn, done, 0)
 		if err != nil {
@@ -542,28 +560,67 @@ func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions,
 			}
 		}
 
-		used += slices.Max(append(d.moves, 0)) - slices.Max(append(done.moves, 0))
+		moved := slices.Max(append(d.moves, 0)) - slices.Max(append(done.moves, 0))
+		used += moved
 		done = d
 
-		if ctx1.Err() != nil || from == was {
+		// A turn that finds nothing better is the last, and so is one that
+		// made no move, its objectives at their bounds: the next one would
+		// make none either.
+		if ctx1.Err() != nil || !better || moved == 0 {
 			break
 		}
 	}
 
-	if from == nil {
-		before.counts = done.counts // the turns made their moves all the same
-
-		return so, before
-	}
-
+	// The moves of the turns are the search's, whether one of them gave a
+	// schedule to go on from or not.
 	if so.Iterations > 0 {
 		so.Iterations = max(1, so.Iterations-used)
 	}
 
-	so.Start = from
-	done.last = last
+	// The schedule to go on from is usually the one told last, or another
+	// one with its scores, when a worker found one as good first; after a
+	// coarse grid that told better than the turns find, it is their best
+	// all the same. The search on all the objectives tells its own at the
+	// end.
+	done.last, done.told = last, told
+
+	if pick.sched != nil {
+		so.Start = pick.sched
+	}
 
 	return so, done
+}
+
+// chosen is the schedule the search on all the objectives goes on from, of
+// those the turns before the changes find: the best on all the objectives
+// and, of two as good, the one of the first worker, then the first that
+// worker found. So the choice does not depend on the race of the workers,
+// which only decides the order they are offered in: the same seeds and
+// moves give the same schedule.
+type chosen struct {
+	sched  *Schedule
+	scores []Score
+	worker int
+}
+
+// offer takes the schedule when it is the one to go on from, of those
+// offered so far, and tells whether it is better than all of them: the
+// first one, or one with better scores. A worker offers its schedules in
+// the order it finds them.
+func (a *chosen) offer(sched *Schedule, scores []Score, worker int) bool {
+	c := -1
+	if a.sched != nil {
+		c = compareScores(scores, a.scores)
+	}
+
+	if c > 0 || c == 0 && worker >= a.worker {
+		return false
+	}
+
+	a.sched, a.scores, a.worker = sched, slices.Clone(scores), worker
+
+	return c < 0
 }
 
 // compareScores compares two lists of scores on the same objectives: below

@@ -272,21 +272,34 @@ func TestChangedAgendasAgainstBruteForce(t *testing.T) {
 // The progress of a replanning, the changes second, is told on all the
 // objectives, the search on those before the changes included, and only
 // when it is better on all of them, or as good and newly proven: whoever
-// draws it sees one curve per objective, going the right way.
+// draws it sees one curve per objective, going the right way. The last
+// report alone may come with the scores told before it: it tells the
+// schedule the search returns, when it is another one (see
+// TestTheProgressOfAReplanningTellsTheResultLast).
 func TestTheProgressOfAReplanningTellsEveryObjective(t *testing.T) {
 	t.Parallel()
 
+	// Stream 83, seed 28: the search on all the objectives told a schedule
+	// twice in a row with the same scores, the second one better for its
+	// own criteria alone.
+	cases := []struct{ seed, stream uint64 }{{28, 83}}
 	for seed := range uint64(20) {
-		p, o, first := replanned(t, rand.New(rand.NewPCG(seed, 79)), seed, planning.MinChanges)
+		cases = append(cases, struct{ seed, stream uint64 }{seed, 79})
+	}
+
+	for _, c := range cases {
+		seed := c.seed
+		p, o, first := replanned(t, rand.New(rand.NewPCG(seed, c.stream)), seed, planning.MinChanges)
 		o.Objectives = []planning.Objective{planning.MaxMeetings, planning.MinChanges, planning.MinRecruiterSpan}
 
 		var reports []planning.Progress
 
-		_, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 600, Workers: 1, Start: first, Progress: func(pr planning.Progress) {
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 600, Workers: 1, Start: first, Progress: func(pr planning.Progress) {
 			reports = append(reports, pr)
 		}})
 		require.NoError(t, err, "seed %d", seed)
 		require.NotEmpty(t, reports, "seed %d", seed)
+		require.Equal(t, s.Interviews, reports[len(reports)-1].Schedule.Interviews, "seed %d: the last told is the result", seed)
 
 		for i, pr := range reports {
 			objectives := make([]planning.Objective, len(pr.Scores))
@@ -300,7 +313,10 @@ func TestTheProgressOfAReplanningTellsEveryObjective(t *testing.T) {
 			if i > 0 { // better, or as good and newly proven
 				was := reports[i-1].Scores
 				require.GreaterOrEqual(t, worse(t, was, pr.Scores), 0, "seed %d, report %d: worse than the one before", seed, i)
-				require.NotEqual(t, proofs(was), proofs(pr.Scores), "seed %d, report %d: told twice", seed, i)
+
+				if i < len(reports)-1 {
+					require.NotEqual(t, proofs(was), proofs(pr.Scores), "seed %d, report %d: told twice", seed, i)
+				}
 
 				require.GreaterOrEqual(t, pr.Iterations, reports[i-1].Iterations, "seed %d, report %d", seed, i)
 			}

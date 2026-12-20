@@ -234,6 +234,10 @@ func randomProblem(rnd *rand.Rand) (*planning.Problem, planning.Options) {
 	return p, o
 }
 
+// bruteStep is the step of the exhaustive search, half an hour (see
+// bestSchedule).
+const bruteStep = 30 * time.Minute
+
 // bestSchedule enumerates every schedule, starting on the half-hours of
 // o.Day on the days that are not closed, and returns the best valid one and
 // its scores, in the lexicographic order of the objectives. In a deep run,
@@ -276,7 +280,7 @@ func bestScheduleKeeping(
 		}
 
 		for _, w := range o.Day {
-			for start := w.Start; start < w.End; start += 30 * time.Minute {
+			for start := w.Start; start < w.End; start += bruteStep {
 				starts = append(starts, time.Duration(d)*planning.DayLength+start)
 			}
 		}
@@ -470,6 +474,10 @@ type optimum struct {
 // problem to search again. The search keeps a schedule to start from
 // unless it finds better: one that gives the best up is a defect of the
 // search, whatever a heuristic may miss on its own.
+//
+// The best schedule is searched again on a grid that holds it (see
+// gridOfTheBest): the search drops what is off its grid, as it says it does
+// (see planning.Clean), and that is no schedule given up.
 func keptFrom(t testing.TB, oracle optimum) []int {
 	t.Helper()
 
@@ -477,7 +485,9 @@ func keptFrom(t testing.TB, oracle optimum) []int {
 		return nil
 	}
 
-	s, err := planning.Search(context.Background(), oracle.problem, oracle.options,
+	o, _ := gridOfTheBest(t, oracle)
+
+	s, err := planning.Search(context.Background(), oracle.problem, o,
 		planning.SearchOptions{Seed: 1, Iterations: 1, Workers: 1, Start: oracle.sched})
 	require.NoError(t, err, "searching again from the best schedule")
 
@@ -487,6 +497,36 @@ func keptFrom(t testing.TB, oracle optimum) []int {
 	}
 
 	return kept
+}
+
+// gridOfTheBest returns the options under which the search can hold the
+// best schedule of oracle, and whether they are not its own: the exhaustive
+// search starts the interviews on the half-hours (see bestSchedule), and the
+// search on the coarsest grid that divides the lengths and the windows of
+// the problem, every hour when all of them are whole hours. The best
+// schedule may then start on a half-hour, which a maximum gap of 30 minutes
+// makes worth it and does not put in the grid (see Problem.Doubts): out of
+// the reach of the search, by its grid and not by its moves. The options
+// returned then write the step that holds both grids. A step the problem
+// writes itself is left alone: the best schedule is to be on it.
+func gridOfTheBest(t testing.TB, oracle optimum) (planning.Options, bool) {
+	t.Helper()
+
+	o := oracle.options
+
+	step, off, err := planning.GridOf(oracle.problem, o, oracle.sched)
+	require.NoError(t, err, "the grid of the search")
+
+	if !off || o.Step > 0 {
+		return o, false
+	}
+
+	o.Step = bruteStep
+	for step%o.Step != 0 { // the largest step that divides both
+		step, o.Step = o.Step, step%o.Step
+	}
+
+	return o, true
 }
 
 // requiredServed tells whether every required candidate holds all they
@@ -571,6 +611,17 @@ func requireBest(t testing.TB, oracle optimum, scores []planning.Score, format s
 	// number of moves would have found it.
 	if kept := keptFrom(t, oracle); kept != nil && !slices.Equal(kept, best) {
 		t.Fatalf("the search gives the best schedule up: %v from it, against %v; "+format, append([]any{kept, best}, args...)...)
+	}
+
+	// The best schedule may be off the grid of the search: the miss is then
+	// noted so, the grid alone being perhaps what the search missed it by.
+	// The note does not tell whether it found the best its grid holds.
+	if oracle.problem != nil && oracle.sched != nil {
+		if _, off := gridOfTheBest(t, oracle); off {
+			planning.DeepMissed(t, "%v instead of %v, which is off the grid of the search; "+format, append([]any{got, best}, args...)...)
+
+			return
+		}
 	}
 
 	planning.DeepMissed(t, "%v instead of %v; "+format, append([]any{got, best}, args...)...)

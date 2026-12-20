@@ -7,6 +7,55 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.61.0] - 2026-12-20 "Winston Wolfe" 🧹
+
+Four defects of the progress, of the replannings and of their budget,
+fixed.
+
+### Fixed
+
+- **The same scores told twice**: a schedule the search keeps for its own
+  criteria, finer than the objectives, was told with the scores of the one
+  before it, and so was the last schedule of the coarse grid, with several
+  workers. Each report along the way now has scores of its own, or new
+  proofs. The last schedule told is still the one the search returns: when
+  it ends on another one, another worker's or one with the scores told
+  last, it tells it then, the only report that may repeat the scores of
+  the one before.
+- **A replanning with several workers was not the same run after run**:
+  after the turns on the objectives before the changes, the schedule the
+  search on all the objectives goes on from was chosen among the schedules
+  told, in the order the workers happened to tell them. It is now the
+  best on all the objectives of every schedule every worker finds and, of
+  two as good, the first worker's: the same seed and moves give the same
+  schedule, as everywhere else. With one worker, the schedules are what
+  they were, but in rare replannings where a turn after the first finds a
+  schedule as good on the objectives before the changes and better on the
+  others: the turns left it aside, and now go on from it.
+- **A schedule told was not the listener's alone**: in a replanning, the
+  schedule told during the turns was the one they went on from, and a
+  `Progress` that changed it changed the search. It is now a copy, as the
+  others are.
+- **The budget of a replanning overrun**: when no turn on the objectives
+  before the changes gave a schedule to go on from (a required candidate
+  who can no longer be held), their moves were not taken off the budget,
+  and `-iterations 600` made 900. They are now, as when a turn gives one.
+
+### Changed
+
+- **In a deep run, a best schedule off the grid of the search is a miss, no
+  longer a failure**: the exhaustive search of the tests starts the
+  interviews on the half-hours, and the search on the coarsest grid that
+  divides the lengths and the windows of the problem, every hour when all
+  of them are whole hours. A maximum gap of 30 minutes, which is not part of
+  the grid (`-check` says so), can then make the best schedule start on a
+  half-hour: the search, started again from it, dropped the interviews off
+  its grid, as it says it does, and the deep run took it for a schedule
+  given up (issue #97). The best schedule is now searched again on a grid
+  that holds it, where a search that gives it up still fails, and the miss
+  is counted with the others, noted as one whose best schedule is off the
+  grid. Nothing changes in the search.
+
 ## [0.60.0] - 2026-12-20 "Major Boothroyd" 🔧
 
 The search can search another way: a profile of its moves, for a kind of

@@ -102,9 +102,15 @@ type SearchOptions struct {
 	// Workers is the number of searches run in parallel, with seeds Seed,
 	// Seed+1, and so on; the best schedule wins. Zero means one.
 	Workers int
-	// Progress, when set, is called each time a better schedule is found.
-	// Calls are serialised, even with several workers, and block the worker
-	// that found the schedule: keep them short.
+	// Progress, when set, is called each time a better schedule is found,
+	// with scores other than the ones told last (or as good and newly
+	// proven): the search's own criteria are finer than the objectives,
+	// and a schedule better on them alone is not told along the way. The
+	// last schedule told is the one Search returns: when the search ends
+	// on another one, another worker's or one with the scores told last,
+	// it tells it then, the only call that may repeat the scores of the
+	// one before. Calls are serialised, even with several workers, and
+	// block the worker that found the schedule: keep them short.
 	Progress func(Progress)
 	// Moves, when not nil, is called once the search is over with what it
 	// did with each kind of move (see MoveCount), in the same order every
@@ -225,6 +231,15 @@ type SearchOptions struct {
 
 	// now, when set, is the clock of the elapsed times reported (tests).
 	now func() time.Time
+	// bests, when set, is told each new best of each worker, whichever came
+	// first, with its worker: the turns before the changes of a replanning
+	// weigh them on other objectives (see beforeChanges). Progress is then
+	// told nothing.
+	bests func(Progress)
+	// order, when it names every worker, runs them one after another in
+	// that order, rather than together: for the tests of what must not
+	// depend on their race.
+	order []int
 }
 
 // Progress describes the best schedule found so far by Search.
@@ -235,6 +250,9 @@ type Progress struct {
 	// Schedule is the best schedule found so far, with its Scores. It is
 	// not shared with the search, and can be kept.
 	Schedule *Schedule
+
+	// worker is the worker that found the schedule (see beforeChanges).
+	worker int
 }
 
 // Search plans the period with a local search in pure Go: a greedy
@@ -365,11 +383,13 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 // phase is what a search on the coarse grid hands to the search on the fine
 // one that follows it (see Problem.coarse): its time and the moves of each
 // worker, which the progress of the second adds to its own, and the last
-// scores it reported, which the second does not report again.
+// scores it reported, which the second does not report again, with their
+// schedule, which the second compares its own with at the end.
 type phase struct {
 	elapsed time.Duration
 	moves   []int
 	last    []Score
+	told    *Schedule          // the interviews of the schedule told last (see kept), nil for none
 	counts  [moveIDs]MoveCount // what the moves did, since the first phase
 }
 
@@ -415,11 +435,48 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 
 	var (
 		mu       sync.Mutex
-		reported []int
-		reporter *searcher // the one whose best was reported last
-		last     []Score   // the scores reported last
+		reported []int         // the best score told, or kept back, last
+		last     = before.last // the scores told last, by the phase before at first,
+		told     = before.told // and the interviews of their schedule (see kept)
 		wg       sync.WaitGroup
 	)
+
+	// answer returns the best schedule of s with its scores, and whether
+	// it is one to tell. A schedule without a required candidate is no
+	// answer: told along the way, it would be the one kept by whoever stops
+	// the search there, the demo or -best.
+	answer := func(s *searcher) (*Schedule, bool) {
+		sched := s.schedule()
+		s.evaluate(sched, s.best.score)
+
+		if requiredHeld(p, sched) != nil {
+			return nil, false
+		}
+
+		if fine > 0 {
+			sched.Step = fine
+
+			for i := range sched.Scores {
+				sched.Scores[i].Proven, sched.Scores[i].Bound = false, 0
+			}
+		}
+
+		return sched, true
+	}
+
+	report := func(s *searcher, sched *Schedule, iterations int) Progress {
+		if s.worker < len(before.moves) {
+			iterations += before.moves[s.worker]
+		}
+
+		return Progress{
+			Elapsed:    before.elapsed + clock().Sub(start),
+			Iterations: iterations,
+			Scores:     slices.Clone(sched.Scores),
+			Schedule:   sched,
+			worker:     s.worker,
+		}
+	}
 
 	// tell reports the best of s, when it is better than the one reported
 	// last, or when final says so: the end of the search telling its result.
@@ -435,68 +492,80 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 			return
 		}
 
-		reported, reporter = s.best.score, s
+		reported = s.best.score
 
-		sched := s.schedule()
-		s.evaluate(sched, reported)
-
-		// A schedule without a required candidate is no answer: told
-		// along the way, it would be the one kept by whoever stops the
-		// search there, the demo or -best.
-		if requiredHeld(p, sched) != nil {
+		sched, ok := answer(s)
+		if !ok {
 			return
 		}
 
-		if fine > 0 {
-			sched.Step = fine
-
-			for i := range sched.Scores {
-				sched.Scores[i].Proven, sched.Scores[i].Bound = false, 0
-			}
-		}
-
-		// The search on the fine grid starts from where the coarse one
-		// stopped, and says it once.
-		if before.last != nil && slices.EqualFunc(sched.Scores, before.last, func(a, b Score) bool {
-			return a.Value == b.Value && a.Proven == b.Proven
-		}) {
+		// Told once. The scores told last are not told again along the
+		// way, though a schedule the search keeps for its own criteria,
+		// finer than the objectives, may have them; nor are the first ones
+		// of a phase that starts from where the one before stopped (the
+		// fine grid after the coarse one, the search on all the objectives
+		// after the turns before the changes). At the end, the schedule the
+		// search returns is told all the same, when it is not the one told
+		// last (final).
+		if !final && toldAs(sched.Scores, last) {
 			return
 		}
 
-		if s.worker < len(before.moves) {
-			iterations += before.moves[s.worker]
-		}
+		last, told = slices.Clone(sched.Scores), kept(sched)
 
-		last = slices.Clone(sched.Scores)
-
-		so.Progress(Progress{
-			Elapsed:    before.elapsed + clock().Sub(start),
-			Iterations: iterations,
-			Scores:     slices.Clone(sched.Scores),
-			Schedule:   sched,
-		})
+		so.Progress(report(s, sched, iterations))
 	}
 
 	onBest := func(s *searcher, iterations int) { tell(s, iterations, false) }
 
+	// The turns before the changes are told each new best of each worker,
+	// whichever came first: what they make of them must not depend on the
+	// race of the workers.
+	if so.bests != nil {
+		onBest = func(s *searcher, iterations int) {
+			mu.Lock()
+			defer mu.Unlock()
+
+			if sched, ok := answer(s); ok {
+				so.bests(report(s, sched, iterations))
+			}
+		}
+	}
+
 	for _, s := range searchers {
-		wg.Go(func() { s.run(ctx, so, onBest) })
+		if len(so.order) != len(searchers) {
+			wg.Go(func() { s.run(ctx, so, onBest) })
+		}
 	}
 
 	wg.Wait()
 
-	done := phase{elapsed: before.elapsed + clock().Sub(start), last: last, counts: before.counts}
+	if len(so.order) == len(searchers) {
+		for _, i := range so.order {
+			searchers[i].run(ctx, so, onBest)
+		}
+	}
+
+	done := phase{elapsed: before.elapsed + clock().Sub(start), counts: before.counts}
 	for _, s := range searchers {
 		done.moves = append(done.moves, s.moves)
 		s.counted(&done.counts)
 	}
 
-	s, again := winner(searchers, reporter)
-	if again {
+	s := winner(searchers)
+	sched := s.schedule()
+
+	// The schedule the search returns is told at the end when it is not the
+	// one told last: another worker's, as good, or one the search kept for
+	// its own criteria, with the same scores. Not by the search on the
+	// coarse grid: the one on the fine grid starts from its schedule, and
+	// tells its own at the end.
+	if fine == 0 && told != nil && !sameInterviews(told.Interviews, sched.Interviews) {
 		tell(s, s.moves, true)
 	}
 
-	sched := s.schedule()
+	done.last, done.told = last, told
+
 	if err := checkRules(p, o, sched); err != nil { // the required are Search's to name
 		return nil, phase{}, fmt.Errorf("planning: the search built an invalid schedule: %w", err)
 	}
@@ -504,6 +573,46 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 	s.evaluate(sched, s.best.score)
 
 	return sched, done, nil
+}
+
+// toldAs tells whether the scores are the ones told last, values and
+// proofs: nothing new to tell.
+func toldAs(scores, last []Score) bool {
+	return last != nil && slices.EqualFunc(scores, last, func(a, b Score) bool {
+		return a.Value == b.Value && a.Proven == b.Proven
+	})
+}
+
+// kept returns the interviews of a schedule told, on their own: the
+// schedule itself is handed to whoever follows the progress, to keep or to
+// change.
+func kept(sched *Schedule) *Schedule {
+	own := &Schedule{Interviews: slices.Clone(sched.Interviews)}
+	for i := range own.Interviews {
+		iv := &own.Interviews[i]
+		iv.Recruiters, iv.Requests = slices.Clone(iv.Recruiters), slices.Clone(iv.Requests)
+	}
+
+	return own
+}
+
+// clone returns a copy of the schedule that shares nothing with it.
+func (s *Schedule) clone() *Schedule {
+	c := *s
+	c.Interviews = kept(s).Interviews
+	c.Unscheduled, c.Impossible, c.Scores = slices.Clone(s.Unscheduled), slices.Clone(s.Impossible), slices.Clone(s.Scores)
+	c.Absent.Recruiters, c.Absent.Candidates = slices.Clone(s.Absent.Recruiters), slices.Clone(s.Absent.Candidates)
+
+	return &c
+}
+
+// sameInterviews tells whether two schedules hold the same interviews, in
+// the order of sortInterviews.
+func sameInterviews(a, b []Interview) bool {
+	return slices.EqualFunc(a, b, func(x, y Interview) bool {
+		return x.Candidate == y.Candidate && x.Start == y.Start && x.End == y.End && x.Fixed == y.Fixed && x.Desk == y.Desk &&
+			slices.Equal(x.Recruiters, y.Recruiters) && slices.Equal(x.Requests, y.Requests)
+	})
 }
 
 // requiredHeld reports an error naming the candidates marked Required that
@@ -5367,11 +5476,10 @@ type guestVisit struct {
 // winner returns the worker whose best schedule is the result of the
 // workers, the best: several workers often end on the same score with
 // different schedules, and the first of them wins, whichever finished
-// first, so that the same seeds and moves give the same schedule. It also
-// tells whether the result must be told again (see SearchOptions.Progress):
-// when the worker reporter, told last, holds another schedule of that score,
-// the end of the progress is the result all the same.
-func winner(searchers []*searcher, reporter *searcher) (*searcher, bool) {
+// first, so that the same seeds and moves give the same schedule. When the
+// schedule told last is another one, the result is told at the end (see
+// SearchOptions.Progress).
+func winner(searchers []*searcher) *searcher {
 	s := searchers[0]
 	for _, other := range searchers[1:] {
 		if compare(other.best.score, s.best.score) < 0 {
@@ -5379,7 +5487,7 @@ func winner(searchers []*searcher, reporter *searcher) (*searcher, bool) {
 		}
 	}
 
-	return s, reporter != nil && reporter != s && compare(reporter.best.score, s.best.score) == 0
+	return s
 }
 
 func (s *searcher) snapshot() solution {
