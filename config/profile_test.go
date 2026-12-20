@@ -1,0 +1,86 @@
+package config_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/FrederickFrance/igiveyouarendezvous/config"
+	"github.com/FrederickFrance/igiveyouarendezvous/planning"
+)
+
+// A profile file changes the settings it gives on its base, the default
+// profile when it names none, and keeps the others; it is named by the
+// file unless it names itself.
+func TestAProfileFileChangesItsBase(t *testing.T) {
+	t.Parallel()
+
+	pr, err := config.ReadProfile([]byte(`
+# the forums of a bench
+retime: 0.4
+wave: 0
+exact: 0.05
+kempe: 0
+swap: 0.1
+reassign: 0.25
+chain: 0.6
+recompose: 3
+cut-from: 0
+history: 2500
+stall: 500
+shake: 7
+noise: 0
+ruin: 4
+`), "forums")
+	require.NoError(t, err)
+	require.Equal(t, planning.Profile{
+		Name: "forums", Retime: 0.4, Wave: 0, Exact: 0.05, Kempe: 0, Swap: 0.1, Reassign: 0.25, Chain: 0.6,
+		Recompose: 3, CutFrom: 0, History: 2500, Stall: 500, Shake: 7, Noise: 0, Ruin: 4,
+	}, pr)
+
+	pr, err = config.ReadProfile([]byte("name: patient\nbase: default\nstall: 90000\n"), "file")
+	require.NoError(t, err)
+
+	want := planning.DefaultProfile()
+	want.Name, want.Stall = "patient", 90000
+	require.Equal(t, want, pr)
+
+	pr, err = config.ReadProfile([]byte(`{"history": 10, "retime": -1}`), "json")
+	require.NoError(t, err)
+
+	want = planning.DefaultProfile()
+	want.Name, want.History = "json", 10
+	require.Equal(t, want, pr, "JSON too, and a negative retime for the search to choose")
+}
+
+// A profile file with a key the search does not know, a setting out of its
+// bounds, a base that is no profile, or no keys at all, is refused with
+// what is wrong.
+func TestAWrongProfileFileIsRefused(t *testing.T) {
+	t.Parallel()
+
+	for _, c := range []struct{ file, err string }{
+		{"history: 10\nhistroy: 20\n", `line 2: unknown key "histroy" in the top level`},
+		{"kempe: 1.5\n", "kempe is a share, between 0 and 1, not 1.5"},
+		{"exact: .nan\n", "exact is a share, between 0 and 1, not NaN"},
+		{"retime: 2\n", "retime is a share, between 0 and 1, or negative"},
+		{"wave: 1.5\n", "wave is a share, between 0 and 1, or negative"},
+		{"cut-from: 1\n", "cut-from is 0, for no cuts, or at least 2, not 1"},
+		{"history: 0\n", "history is from 1 to 1000000 moves, not 0"},
+		{"history: 1000001\n", "history is from 1 to 1000000 moves, not 1000001"},
+		{"shake: 1001\n", "shake is from 0 to 1000 moves, not 1001"},
+		{"", "the file is empty"},
+		{"# nothing\n", "the file is empty"},
+		{"stall: 0\n", "stall is at least 1 move, not 0"},
+		{"shake: -1\n", "shake is from 0 to 1000 moves, not -1"},
+		{"noise: -2\n", "noise is one in how many candidates, 0 for never, not -2"},
+		{"ruin: 0\n", "ruin is at least 1 candidate, not 0"},
+		{"recompose: -1\n", "recompose is one in how many moves, 0 for never, not -1"},
+		{"base: nimble\n", `no such profile: "nimble"; the profiles are default`},
+		{"history: many\n", "line 1: cannot construct !!str `many` into int"},
+		{"- history\n", "line 1: keys are expected, such as base and history"},
+	} {
+		_, err := config.ReadProfile([]byte(c.file), "wrong")
+		require.ErrorContains(t, err, c.err, c.file)
+	}
+}

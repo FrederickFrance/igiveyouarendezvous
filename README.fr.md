@@ -242,6 +242,8 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-kempe S` | pour les mesures : la part des mouvements qui échangent deux heures du planning le long d'une chaîne d'entretiens de même durée, de `0` à `1` (par défaut `0.1` ; `0` : jamais) |
 | `-cut-from N` | pour les mesures : le nombre d'entretiens qu'il faut à un candidat pour les mouvements qui coupent un morceau de son planning (son début, sa fin, ou autour du premier ou du dernier entretien de la journée d'un recruteur) et le reconstruisent (par défaut `8` ; `0` : jamais) |
 | `-moves` | pour les mesures : une fois la recherche finie, affiche ce qu'a fait chaque sorte de mouvement (voir plus bas) |
+| `-move-profile default` | pour les mesures : le profil des mouvements intégré (voir plus bas) |
+| `-move-profile-file f.yaml` | pour les mesures : un profil des mouvements dans un fichier, YAML ou JSON (voir plus bas) |
 | `-cpuprofile cpu.prof` | écrit un profil processeur de l'exécution, pour `go tool pprof` (voir [Développement](#développement)) ; pas dans la démo |
 | `-memprofile mem.prof` | écrit un profil de la mémoire allouée pendant l'exécution, pour `go tool pprof` ; pas dans la démo |
 | `-list-objectives` | liste les objectifs |
@@ -1326,6 +1328,38 @@ average (morning 10:32, afternoon 15:32)`.
   ruin             5010       5010       3327          8          1
   ```
   Cela va aussi sur la sortie d'erreur, et ne change rien à la recherche.
+- **Profils des mouvements** : un profil, c'est la façon dont la recherche
+  cherche — quels mouvements elle tire, à quelle fréquence, comment elle
+  accepte, secoue et reconstruit —, jamais ce que le planning doit
+  respecter. Sans profil, la recherche suit le profil `default`.
+  `-move-profile` choisit un profil intégré (seulement `default` pour le moment), et
+  `-move-profile-file` en lit un dans un fichier, qui ne change que les
+  réglages qu'il donne sur sa `base` (`default` si elle n'est pas dite) :
+  ```yaml
+  base: default
+  name: steady      # sinon le nom du fichier
+  retime: 0         # une part, de 0 à 1 ; négatif : la recherche choisit
+  wave: 0           # des reconstructions ; négatif : la recherche choisit
+  exact: 0.05       # des parts, de 0 à 1
+  kempe: 0
+  swap: 0.2
+  reassign: 0.5     # de ce que laissent les échanges
+  chain: 0.3        # de ce que laissent les échanges et réaffectations
+  recompose: 8      # un mouvement sur 8 ; 0 : jamais
+  cut-from: 8       # 0 : pas de coupes
+  history: 1000     # coups de l'historique d'acceptation tardive
+  stall: 20000      # coups sans nouveau meilleur avant une secousse…
+  shake: 3          # …de 3 coups gardés quoi qu'ils coûtent
+  noise: 8          # un candidat sur 8 remis au hasard ; 0 : jamais
+  ruin: 20          # le plus de candidats qu'une ruine au hasard retire
+  ```
+  `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
+  passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
+  chaque sorte de mouvement, c'est le moyen de voir si un type de problème
+  appelle d'autres mouvements. Une sorte qui ne rend jamais le planning
+  meilleur peut rester nécessaire : elle déplace la recherche à score égal,
+  pour que les autres l'améliorent. Seule une mesure sur des graines
+  appariées le dit.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint, et écrit ses fichiers ; le
   code de sortie, 130, dit à un script que la recherche a été écourtée. Un
@@ -1505,6 +1539,9 @@ et `Options.NotBefore` le premier jour des nouveaux entretiens.
   scores, `pr.Schedule` est le planning lui-même, à afficher ou à garder.
   `Moves` est appelé une fois la recherche finie, avec ce qu'a fait chaque
   sorte de mouvement (`MoveCount`), comme l'affiche `-moves`.
+- **Chercher autrement** : `Profile` est la façon dont la recherche cherche
+  (`DefaultProfile`, `Profiles`, `ProfileNamed`) ; `config.ReadProfile`
+  en lit un dans un fichier, comme `-move-profile-file`.
 - **Arrêter** : `Search` s'arrête quand son contexte est terminé, et rend
   alors le meilleur planning trouvé jusque-là, sans erreur. Pour l'arrêter à
   la demande, utilisez `context.WithCancel` et appelez `cancel()`, depuis une

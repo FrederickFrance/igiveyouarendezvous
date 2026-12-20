@@ -20,8 +20,8 @@ import (
 //     string removals for vehicle routing problems. Transportation
 //     Science, 54(2), 417–433. https://doi.org/10.1287/trsc.2019.0914
 
-// DefaultCutFrom is the interviews a candidate needs for a cut when
-// SearchOptions.CutFrom is nil.
+// DefaultCutFrom is the interviews a candidate needs for a cut in the
+// default profile (see Profile.CutFrom).
 const DefaultCutFrom = 8
 
 // cutAt sets the interviews a candidate needs for a cut, and turns the cuts

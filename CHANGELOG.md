@@ -7,6 +7,34 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.60.0] - 2026-12-20 "Major Boothroyd" 🔧
+
+The search can search another way: a profile of its moves, for a kind of
+problem.
+
+### Added
+
+- **Profiles of the moves**: a profile is how the search searches — which
+  moves it draws and how often (re-timings, waves, exact re-timings, Kempe
+  exchanges, swaps, reassignments, chains of places, recompositions, cuts),
+  and how it accepts, shakes and rebuilds (the late acceptance history, the
+  stall and its shake, the noise, the size of a ruin) — never what the
+  schedule must hold. `-move-profile` picks one built in (only `default` for now: the
+  profiles measured for forums, fairs with choices and candidates with many
+  interviews did no better than it);
+  `-move-profile-file` reads one from a file, YAML or JSON, which changes
+  only the settings it gives on its base. In the library, `Profile`,
+  `DefaultProfile`, `Profiles`, `ProfileNamed`, `SearchOptions.Profile` and
+  `config.ReadProfile`. Without one, the search goes by the default
+  profile: a seed gives the same schedule as before.
+- `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
+  profile; left out, the profile decides.
+
+### Changed
+
+- Each release has a name of its own, which a test now checks against the
+  changelog: a patch only keeps the name of the release it patches.
+
 ## [0.59.0] - 2026-12-19 "Jocasta Nu" 📜
 
 Every move of the search is declared in one registry, and its work can be

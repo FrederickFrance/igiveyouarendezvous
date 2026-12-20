@@ -228,6 +228,8 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-kempe S` | for measurements: the share of the moves that exchange two times of the schedule along a chain of interviews of the same length, from `0` to `1` (default `0.1`; `0`: never) |
 | `-cut-from N` | for measurements: the interviews a candidate needs for the moves that cut a piece of their plan (its beginning, its end, or around the first or last interview of a recruiter's day) and rebuild it (default `8`; `0`: never) |
 | `-moves` | for measurements: once the search is over, print what each kind of move did (see below) |
+| `-move-profile default` | for measurements: the profile of the moves built in (see below) |
+| `-move-profile-file f.yaml` | for measurements: a profile of the moves in a file, YAML or JSON (see below) |
 | `-cpuprofile cpu.prof` | write a CPU profile of the run, for `go tool pprof` (see [Development](#development)); not in the demo |
 | `-memprofile mem.prof` | write a profile of the memory allocated during the run, for `go tool pprof`; not in the demo |
 | `-list-objectives` | list the objectives |
@@ -1263,6 +1265,37 @@ half-days, the output says when the candidates of each leave: `leave at
   ```
   It goes to the standard error output too, and changes nothing in the
   search.
+- **Profiles of the moves**: a profile is how the search searches — which
+  moves it draws, how often, and how it accepts, shakes and rebuilds —
+  never what the schedule must hold. Without one, the search goes by the
+  `default` profile. `-move-profile` picks a profile built in
+  (only `default` for now), and `-move-profile-file` reads one from a file, which
+  changes only the settings it gives on its `base` (`default` when left
+  out):
+  ```yaml
+  base: default
+  name: steady      # the name of the file otherwise
+  retime: 0         # a share, from 0 to 1; negative: the search chooses
+  wave: 0           # of the rebuilds; negative: the search chooses
+  exact: 0.05       # shares, from 0 to 1
+  kempe: 0
+  swap: 0.2
+  reassign: 0.5     # of what the swaps leave
+  chain: 0.3        # of what the swaps and reassignments leave
+  recompose: 8      # one move in 8; 0: never
+  cut-from: 8       # 0: no cuts
+  history: 1000     # moves of the late acceptance history
+  stall: 20000      # moves without a new best before a shake…
+  shake: 3          # …of 3 moves kept whatever they cost
+  noise: 8          # one candidate in 8 put back at random; 0: never
+  ruin: 20          # the most candidates a ruin drawn at random takes out
+  ```
+  `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
+  profile. With `-moves`, which shows what each kind of move did, it is the
+  way to see whether a kind of problem calls for other moves. A kind that
+  never makes the schedule better may still be needed: it moves the search
+  at the same score, for the others to improve on. Only a measurement on
+  paired seeds tells.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
   found so far, as if the timeout had been reached, and writes its files; the
   exit code, 130, tells a script that the search was cut short. A second
@@ -1439,6 +1472,9 @@ meetings, and `Options.NotBefore` the first day of new interviews.
   scores, `pr.Schedule` is the schedule itself, which can be displayed or
   kept. `Moves` is called once the search is over, with what each kind of
   move did (`MoveCount`), as `-moves` prints it.
+- **Searching another way**: `Profile` is how the search searches
+  (`DefaultProfile`, `Profiles`, `ProfileNamed`); `config.ReadProfile`
+  reads one from a file, as `-move-profile-file` does.
 - **Stopping**: `Search` stops when its context is done, and then returns the
   best schedule found so far, without error. To stop it on demand, use
   `context.WithCancel` and call `cancel()`, from another goroutine or from

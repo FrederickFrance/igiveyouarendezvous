@@ -125,6 +125,11 @@ type options struct {
 	workers, iterations          int
 	progress, progressJSON       bool
 	moves                        bool // print what each kind of move did (see -moves)
+	// profileName and profileFile choose the profile of the search (see
+	// -move-profile), which prof is once read; set holds the flags given.
+	profileName, profileFile     string
+	prof                         *planning.Profile
+	set                          map[string]bool
 	list, fixAll, check, version bool
 	// scores shows what the candidates think of what they get: on the
 	// screen, in the table of -csv, or both (see -show-scores).
@@ -150,12 +155,14 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.DurationVar(&o.patience, "patience", 30*time.Second, "search: stop after this long without improvement (0: run until the timeout)")
 	fs.Uint64Var(&o.seed, "seed", 1, "search: random seed, to reproduce a result")
 	fs.IntVar(&o.iterations, "iterations", 0, "search: maximum moves per worker (0: no limit)")
-	fs.Float64Var(&o.retime, "retime", -1, "search, for measurements: share of the moves that re-time a whole day, from 0 to 1 (default: the search's own choice)")
+	fs.Float64Var(&o.retime, "retime", -1, "search, for measurements: share of the moves that re-time a whole day, from 0 to 1, or negative for the search's own choice (default: the profile's, the search's own choice in the default profile)")
 	fs.Float64Var(&o.exact, "exact", 0, "search, experimental: share of the moves that re-time one recruiter's day to the fewest breaks, from 0 to 1")
 	fs.Float64Var(&o.kempe, "kempe", planning.DefaultKempe, "search, for measurements: share of the moves that exchange two times of the schedule along a chain of interviews, from 0 (never) to 1")
 	fs.IntVar(&o.cutFrom, "cut-from", planning.DefaultCutFrom, "search, for measurements: interviews a candidate needs for the moves that cut a piece of their plan and rebuild it (0: never)")
 	fs.IntVar(&o.workers, "workers", runtime.NumCPU(), "search: number of searches run in parallel")
 	fs.BoolVar(&o.moves, "moves", false, "search, for measurements: once it is over, print what each kind of move did")
+	fs.StringVar(&o.profileName, "move-profile", "default", "search, for measurements: the profile of the moves built in, such as default (see the README)")
+	fs.StringVar(&o.profileFile, "move-profile-file", "", "search, for measurements: a profile of the moves in a file, YAML or JSON (see the README)")
 	fs.BoolVar(&o.progress, "progress", false, "search: print every improvement")
 	fs.BoolVar(&o.progressJSON, "progress-json", false, "search: print every improvement as one JSON object per line, for a program to read")
 	fs.StringVar(&o.restPath, "rest", "", "write the problem file of what is left, without the candidates served, to this file (.yaml or .json)")
@@ -179,6 +186,9 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
+
+	o.set = map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { o.set[f.Name] = true })
 
 	if o.workers < 1 {
 		return nil, errors.New("-workers must be at least 1")
@@ -306,6 +316,15 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 	}
 
 	o.files = fsys
+
+	// The profile of the search first, so that a wrong one is told before
+	// anything is read, with -check too.
+	prof, err := moveProfile(o)
+	if err != nil {
+		return err
+	}
+
+	o.prof = &prof
 
 	stop, err := startProfiles(o)
 	if err != nil {
@@ -615,18 +634,75 @@ func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period
 	return cleaned.Schedule, plan.Schedule, alerts, nil
 }
 
+// moveProfile returns the profile of the search: the one of
+// -move-profile-file, read, or of -move-profile, built in.
+func moveProfile(o *options) (planning.Profile, error) {
+	if o.profileFile == "" {
+		pr, err := planning.ProfileNamed(o.profileName)
+		if err != nil {
+			return planning.Profile{}, fmt.Errorf("-move-profile: %w", err)
+		}
+
+		return pr, nil
+	}
+
+	if o.set["move-profile"] {
+		return planning.Profile{}, errors.New("-move-profile and -move-profile-file: one or the other")
+	}
+
+	data, err := o.files.read(o.profileFile)
+	if err != nil {
+		return planning.Profile{}, err
+	}
+
+	pr, err := config.ReadProfile(data, strings.TrimSuffix(filepath.Base(o.profileFile), filepath.Ext(o.profileFile)))
+	if err != nil {
+		return planning.Profile{}, fmt.Errorf("%s: %w", o.profileFile, err)
+	}
+
+	return pr, nil
+}
+
 // searchOptions returns the options of the local search.
 func searchOptions(o *options, start *planning.Schedule, stderr io.Writer) planning.SearchOptions {
 	so := planning.SearchOptions{Seed: o.seed, Iterations: o.iterations, Patience: o.patience, Workers: o.workers, Start: start}
 
-	// A negative share is the flag left alone: the search then chooses, and
-	// a share out of range is the search's to refuse.
-	so.Exact = o.exact
-	so.Kempe = &o.kempe
-	so.CutFrom = &o.cutFrom
+	// The profile, and over it the settings given: a share out of range is
+	// the search's to refuse. Nought exact re-timings, and a negative share
+	// of re-timings (the search's own choice), which the options cannot
+	// say, are set on a copy of the profile.
+	so.Profile = o.prof
 
-	if o.retime >= 0 {
-		so.Retime = &o.retime
+	if o.set["exact"] {
+		if o.exact == 0 && so.Profile != nil {
+			pr := *so.Profile
+			pr.Exact = 0
+			so.Profile = &pr
+		} else {
+			so.Exact = o.exact
+		}
+	}
+
+	if o.set["retime"] {
+		if o.retime < 0 {
+			pr := planning.DefaultProfile()
+			if so.Profile != nil {
+				pr = *so.Profile
+			}
+
+			pr.Retime = -1
+			so.Profile = &pr
+		} else {
+			so.Retime = &o.retime
+		}
+	}
+
+	if o.set["kempe"] {
+		so.Kempe = &o.kempe
+	}
+
+	if o.set["cut-from"] {
+		so.CutFrom = &o.cutFrom
 	}
 
 	if o.moves {
