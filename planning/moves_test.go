@@ -222,7 +222,8 @@ func TestEveryPhaseCountsEachMoveOnce(t *testing.T) {
 // on the objectives before the changes gives a schedule to go on from,
 // since none holds them, and Search refuses its schedule in the end. The
 // moves of the turns are counted all the same, with the others, and told
-// once.
+// once; and they are moves of the budget, which the search on all the
+// objectives does not take again.
 func TestTheTurnsAreCountedWhenARequiredCandidateIsLeftOut(t *testing.T) {
 	t.Parallel()
 
@@ -252,5 +253,5 @@ func TestTheTurnsAreCountedWhenARequiredCandidateIsLeftOut(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "required, and left out")
 	require.Len(t, told, 1, "told although Search refuses the schedule")
-	require.Greater(t, madeOf(told[0]), 600, "the moves of the turns too")
+	require.Equal(t, 600, madeOf(told[0]), "the moves of the turns counted, and within the budget")
 }
