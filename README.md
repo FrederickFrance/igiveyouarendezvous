@@ -1246,7 +1246,8 @@ half-days, the output says when the candidates of each leave: `leave at
   Where the count reaches it, the answer is proven with nothing to
   enumerate.
 - **Following**: `-progress` prints the objectives at every improvement, with
-  the time elapsed. `-progress-json` prints the same thing as one JSON object
+  the time elapsed, and at the end those of the schedule returned, when it
+  is not the last one printed. `-progress-json` prints the same thing as one JSON object
   per line, for a program: `{"seconds":4.7,"iterations":812345,"scores":
   [{"objective":"day-end","label":"day-end","value":1283,"unit":"minutes",
   "direction":"min","proven":false}]}`. The demo draws its curves from it.
@@ -1384,8 +1385,8 @@ longer has is read as a recruiter who is no longer in it (see below).
   The command then exits with code 2, so that the convocation is sent again.
 - **A candidate who is not fixed** may be moved, or left out. Their
   interviews that no longer fit are dropped, each with the reason, and the
-  candidate is planned again. On an unchanged problem, the result is never
-  worse than the start.
+  candidate is planned again. On an unchanged problem, the result is no
+  worse than the start, given more than a handful of moves.
 - **`fixed` is mandatory**: a candidate without it is an error, because
   forgetting to fix a convened candidate would move their appointments
   without notice. `-out` writes `false` for the candidates it plans, and
@@ -1408,7 +1409,8 @@ Monday, and N are planned from Wednesday on. X comes as an alert (exit code
 2): a reminder to cancel their appointments left.
 
 **Moving as little as possible.** A candidate who is not fixed may move: on
-an unchanged problem the search never does worse, but once anything has
+an unchanged problem the search does no worse, given more than a handful of
+moves, but once anything has
 changed, nothing keeps it from moving everybody for a slightly better
 schedule. The objective `changes` counts the interviews of the `-start`
 schedule that the new one moves or cancels: unless the same candidate meets

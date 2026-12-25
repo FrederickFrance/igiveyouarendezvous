@@ -101,7 +101,14 @@ func TestTheTwoGridsMakeOneSearch(t *testing.T) {
 				before := reports[i-1]
 				require.Greater(t, pr.Iterations, before.Iterations, "report %d", i)
 				require.GreaterOrEqual(t, pr.Elapsed, before.Elapsed, "report %d", i)
-				require.NotEqual(t, proofs(before.Scores), proofs(pr.Scores), "report %d says the same again", i)
+				// The last report alone may tell the schedule of the one
+				// before again: with the bounds of the fine grid, which
+				// those of the coarse one are not.
+				if i < len(reports)-1 {
+					require.NotEqual(t, proofs(before.Scores), proofs(pr.Scores), "report %d says the same again", i)
+				}
+
+				require.NotEqual(t, before.Scores, pr.Scores, "report %d says the same again", i)
 				require.LessOrEqual(t, worse(t, pr.Scores, before.Scores), 0, "report %d goes back: the fine grid starts afresh", i)
 			}
 		})

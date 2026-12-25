@@ -106,11 +106,15 @@ type SearchOptions struct {
 	// with scores other than the ones told last (or as good and newly
 	// proven): the search's own criteria are finer than the objectives,
 	// and a schedule better on them alone is not told along the way. The
-	// last schedule told is the one Search returns: when the search ends
-	// on another one, another worker's or one with the scores told last,
-	// it tells it then, the only call that may repeat the scores of the
-	// one before. Calls are serialised, even with several workers, and
-	// block the worker that found the schedule: keep them short.
+	// last schedule told is the one Search returns, with its scores, their
+	// proofs and their bounds: when the search ends on another one, another
+	// worker's or one with the scores told last, it tells it then, and so
+	// it does the same one when it was told without the bounds the search
+	// has for it at the end; that last call is the only one that may
+	// repeat the scores of the one before. A schedule is never told after
+	// a better one, and Search never returns worse than a schedule it
+	// told. Calls are serialised, even with several workers, and block
+	// the worker that found the schedule: keep them short.
 	Progress func(Progress)
 	// Moves, when not nil, is called once the search is over with what it
 	// did with each kind of move (see MoveCount), in the same order every
@@ -126,7 +130,8 @@ type SearchOptions struct {
 	Profile *Profile
 	// Start, when set, is the schedule the search starts from, usually one
 	// returned by an earlier Search: the search resumes where it was, and
-	// never returns anything worse on an unchanged problem.
+	// returns nothing worse on an unchanged problem, given more than a
+	// handful of moves: with one or two, it may still end below it.
 	//
 	// Its fixed plans (a candidate with an interview marked Fixed, with all
 	// their interviews) are added first, one by one in the order of Start,
@@ -390,6 +395,7 @@ type phase struct {
 	moves   []int
 	last    []Score
 	told    *Schedule          // the interviews of the schedule told last (see kept), nil for none
+	best    *Schedule          // the best schedule of the phases so far, whole and with its scores, told or not
 	counts  [moveIDs]MoveCount // what the moves did, since the first phase
 }
 
@@ -513,7 +519,14 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		// after the turns before the changes). At the end, the schedule the
 		// search returns is told all the same, when it is not the one told
 		// last (final).
-		if !final && toldAs(sched.Scores, last) {
+		//
+		// Nor is a schedule worse than the one told last, which the phase
+		// before told: the search on all the objectives starts from the
+		// best of the turns before the changes with the candidates left
+		// out placed again, and that start is often worse on the
+		// objectives than what the turns told. The curve of each objective
+		// goes one way.
+		if !final && nothingNew(sched.Scores, last) {
 			return
 		}
 
@@ -561,24 +574,83 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 	s := winner(searchers)
 	sched := s.schedule()
 
-	// The schedule the search returns is told at the end when it is not the
-	// one told last: another worker's, as good, or one the search kept for
-	// its own criteria, with the same scores. Not by the search on the
-	// coarse grid: the one on the fine grid starts from its schedule, and
-	// tells its own at the end.
-	if fine == 0 && told != nil && !sameInterviews(told.Interviews, sched.Interviews) {
-		tell(s, s.moves, true)
-	}
-
-	done.last, done.told = last, told
-
 	if err := checkRules(p, o, sched); err != nil { // the required are Search's to name
 		return nil, phase{}, fmt.Errorf("planning: the search built an invalid schedule: %w", err)
 	}
 
 	s.evaluate(sched, s.best.score)
 
+	// The best schedule of the phases, for the one that follows: the
+	// schedule of the coarse grid, as it would be told on the fine one,
+	// which nothing comes before. The turns before the changes search on
+	// some of the objectives only, and beforeChanges keeps theirs.
+	own, ok := answer(s)
+	done.best = handedOn(before.best, own, ok, fine)
+
+	// A search never returns worse than what the phases before found: with
+	// a few moves, the search on all the objectives may end below the
+	// schedule it started from, which was told, and the fine grid below
+	// the coarse one. It then returns that schedule, with its scores as
+	// that phase had them: without the proofs and the bounds, which this
+	// search has for its own schedules. Not the turns, nor the coarse
+	// grid, whose schedules are only where the next search starts from.
+	sched = noWorse(p, o, sched, before.best, fine == 0, so.bests == nil)
+
+	// The schedule the search returns is told at the end when it is not the
+	// one told last: another worker's, as good, or one the search kept for
+	// its own criteria, with the same scores; or the same one, told by the
+	// phase before without the proofs and the bounds this search has for
+	// it. Not by the search on the coarse grid: the one on the fine grid
+	// starts from its schedule, and tells its own at the end.
+	if fine == 0 && so.Progress != nil && another(told, last, sched) {
+		last, told = slices.Clone(sched.Scores), kept(sched)
+
+		so.Progress(report(s, sched.clone(), s.moves))
+	}
+
+	done.last, done.told = last, told
+
 	return sched, done, nil
+}
+
+// nothingNew tells whether the scores are no progress to tell along the
+// way: the ones told last (see toldAs), or worse ones.
+func nothingNew(scores, last []Score) bool {
+	return toldAs(scores, last) || last != nil && compareScores(scores, last) > 0
+}
+
+// handedOn is the best schedule a phase hands to the next one: its own, as
+// it would be told, when it is the coarse grid, which nothing comes before
+// (fine is then the step of the fine one); the one it was handed otherwise.
+func handedOn(before, own *Schedule, ok bool, fine time.Duration) *Schedule {
+	if ok && fine > 0 {
+		return own
+	}
+
+	return before
+}
+
+// noWorse returns sched, the schedule a search ends on, or a copy of best,
+// the best schedule of the phases before it, when sched is worse and best
+// keeps the rules of the problem. Only the last search of all returns it,
+// on the grid of the problem and on all the objectives.
+func noWorse(p *Problem, o Options, sched, best *Schedule, grid, objectives bool) *Schedule {
+	if !grid || !objectives || best == nil {
+		return sched
+	}
+
+	if compareScores(sched.Scores, best.Scores) > 0 && checkRules(p, o, best) == nil {
+		return best.clone()
+	}
+
+	return sched
+}
+
+// another tells whether sched, the schedule a search returns, is to be
+// told at the end: something was told, and it was another schedule, or
+// this one with other scores, proofs and bounds included.
+func another(told *Schedule, last []Score, sched *Schedule) bool {
+	return told != nil && (!sameInterviews(told.Interviews, sched.Interviews) || !slices.Equal(last, sched.Scores))
 }
 
 // toldAs tells whether the scores are the ones told last, values and

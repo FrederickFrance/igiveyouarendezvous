@@ -65,11 +65,14 @@ func requireToldOnce(t *testing.T, reports []planning.Progress, s *planning.Sche
 	last := reports[len(reports)-1]
 	require.Equal(t, s.Interviews, last.Schedule.Interviews, "%s: the last told is the result", where)
 
-	if n := len(reports); n > 1 && sameScores(reports[n-2], last) {
+	// The last report repeats the scores of the one before for another
+	// schedule, or for the same one with the bounds the search has for it,
+	// which the phase before told it without; never for nothing.
+	if n := len(reports); n > 1 && slices.Equal(reports[n-2].Scores, last.Scores) {
 		require.NotEqual(t, reports[n-2].Schedule.Interviews, last.Schedule.Interviews, "%s: the same schedule told twice", where)
 	}
-	require.True(t, slices.EqualFunc(s.Scores, last.Scores, func(x, y planning.Score) bool { return x.Value == y.Value }),
-		"%s: with its scores", where)
+
+	require.Equal(t, s.Scores, last.Scores, "%s: with its scores, their proofs and their bounds", where)
 }
 
 // No scores are told twice in a row along the way: a schedule the search

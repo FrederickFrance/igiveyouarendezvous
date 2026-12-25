@@ -7,6 +7,42 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.64.0] - 2026-12-25 "Arthur Herbert Fonzarelli" 👍
+
+The progress of a search goes one way, and so does what it returns. No
+file changes, and no schedule does where the search did not return worse
+than it had found.
+
+### Fixed
+
+- **A report is never worse than the one before.** A replanning searches
+  by turns on the objectives that come before the changes, then on all of
+  them, from the best schedule of the turns with the candidates left out
+  placed again. When leaving a candidate out pays — the meetings are not
+  the first objective —, that start is worse than what the turns told, in
+  the order of the objectives: the first one on which the two differ had
+  gone back. It was told all the same, as progress. It is no longer told.
+  A report where a later objective goes back for an earlier one to improve
+  is a better one, and is told as it always was.
+- **A search never returns worse than a schedule it found.** With a few
+  moves, the search on all the objectives ended on that start, below the
+  schedule the turns had handed it. And the search on the fine grid, which
+  follows a coarse one when a pause is shorter than the interviews, ended
+  below the schedule of the coarse grid, replanning or not. The search now
+  returns the best schedule of its phases, the same whether anybody
+  listens to its progress or not; one taken back from an earlier phase
+  comes as that phase had it, without proofs or bounds. A schedule given
+  with `-start` is not a phase: with one or two moves the search may still
+  end below it, which the documentation now says.
+- **The last schedule told has the scores of the result.** A schedule told
+  by the coarse grid or by the turns comes without proofs or bounds, which
+  only hold for the search that follows; when that search ended on the
+  very same schedule, it returned it with its bounds and did not tell it
+  again. It now tells it once more, last, with them:
+  `SearchOptions.Progress` and the demo end on what the search returns,
+  bounds included. `-progress` and `-progress-json` print no bounds, and
+  their last line may then repeat the scores of the one before.
+
 ## [0.63.0] - 2026-12-25 "Dr. Emmett Brown" 🚂
 
 The program and its guides say what to write, where a file went wrong
