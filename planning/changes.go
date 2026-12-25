@@ -585,8 +585,18 @@ func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions,
 	// end.
 	done.last, done.told = last, told
 
+	// The best schedule so far, which the search on all the objectives
+	// never returns worse than: the one to go on from, with its scores on
+	// all of them, unless the coarse grid had a better one.
+	done.best = before.best
+
 	if pick.sched != nil {
 		so.Start = pick.sched
+
+		if before.best == nil || compareScores(pick.scores, before.best.Scores) < 0 {
+			done.best = pick.sched.clone()
+			done.best.Scores = slices.Clone(pick.scores)
+		}
 	}
 
 	return so, done

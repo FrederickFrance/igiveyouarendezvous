@@ -1309,7 +1309,8 @@ average (morning 10:32, afternoon 15:32)`.
   c'est tout ce que la journée peut tenir, si libres que soient les autres.
   Là où le compte l'atteint, la réponse est prouvée sans rien énumérer.
 - **Suivre** : `-progress` affiche les objectifs à chaque amélioration, avec
-  le temps écoulé. `-progress-json` affiche la même chose en un objet JSON
+  le temps écoulé, et à la fin ceux du planning rendu, quand ce n'est pas le
+  dernier affiché. `-progress-json` affiche la même chose en un objet JSON
   par ligne, pour un programme : `{"seconds":4.7,"iterations":812345,
   "scores":[{"objective":"day-end","label":"day-end","value":1283,
   "unit":"minutes","direction":"min","proven":false}]}`. C'est ce que lit la
@@ -1453,7 +1454,7 @@ se lit comme un recruteur qui n'y est plus (voir plus bas).
 - **Un candidat non figé** peut être déplacé, ou laissé de côté. Ses
   entretiens qui ne tiennent plus sont abandonnés, chacun avec la raison, et
   le candidat est replanifié. Sur un problème inchangé, le résultat n'est
-  jamais pire que le départ.
+  pas pire que le départ, dès qu'il y a plus d'une poignée de coups.
 - **`fixed` est obligatoire** : un candidat sans est une erreur, car oublier
   de figer un candidat convoqué déplacerait ses rendez-vous sans prévenir.
   `-out` écrit `false` pour les candidats qu'il planifie, et garde `true` pour
@@ -1476,7 +1477,8 @@ lundi, et N sont planifiés à partir de mercredi. X apparaît en alerte (code
 de sortie 2) : un rappel pour annuler ses rendez-vous restants.
 
 **Bouger le moins possible.** Un candidat non fixé peut bouger : sur un
-problème inchangé, la recherche ne fait jamais pire, mais dès que quelque
+problème inchangé, la recherche ne fait pas pire, passé une poignée de
+coups, mais dès que quelque
 chose a changé, rien ne l'empêche de déplacer tout le monde pour un planning
 à peine meilleur. L'objectif `changes` compte les entretiens du planning de
 `-start` que le nouveau déplace ou annule : à moins que le même candidat
