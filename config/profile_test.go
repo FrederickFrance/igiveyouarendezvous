@@ -31,11 +31,12 @@ stall: 500
 shake: 7
 noise: 0
 ruin: 4
+long-start: true
 `), "forums")
 	require.NoError(t, err)
 	require.Equal(t, planning.Profile{
 		Name: "forums", Retime: 0.4, Wave: 0, Exact: 0.05, Kempe: 0, Swap: 0.1, Reassign: 0.25, Chain: 0.6,
-		Recompose: 3, CutFrom: 0, History: 2500, Stall: 500, Shake: 7, Noise: 0, Ruin: 4,
+		Recompose: 3, CutFrom: 0, History: 2500, Stall: 500, Shake: 7, Noise: 0, Ruin: 4, LongStart: true,
 	}, pr)
 
 	pr, err = config.ReadProfile([]byte("name: patient\nbase: default\nstall: 90000\n"), "file")
@@ -51,6 +52,17 @@ ruin: 4
 	want = planning.DefaultProfile()
 	want.Name, want.History = "json", 10
 	require.Equal(t, want, pr, "JSON too, and a negative retime for the search to choose")
+
+	pr, err = config.ReadProfile([]byte(`{"long-start": true}`), "long")
+	require.NoError(t, err)
+
+	want = planning.DefaultProfile()
+	want.Name, want.LongStart = "long", true
+	require.Equal(t, want, pr)
+
+	pr, err = config.ReadProfile([]byte("long-start: false\n"), "usual")
+	require.NoError(t, err)
+	require.False(t, pr.LongStart)
 }
 
 // A profile file with a key the search does not know, a setting out of its
@@ -78,6 +90,7 @@ func TestAWrongProfileFileIsRefused(t *testing.T) {
 		{"recompose: -1\n", "recompose is one in how many moves, 0 for never, not -1"},
 		{"base: nimble\n", `no such profile: "nimble"; the profiles are default`},
 		{"history: many\n", "line 1: cannot construct !!str `many` into int"},
+		{"long-start: 2\n", "line 1: cannot construct !!int `2` into bool"},
 		{"- history\n", "line 1: keys are expected, such as base and history"},
 	} {
 		_, err := config.ReadProfile([]byte(c.file), "wrong")

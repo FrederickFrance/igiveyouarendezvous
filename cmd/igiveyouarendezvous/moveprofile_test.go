@@ -84,6 +84,42 @@ func TestTheMoveProfileFileIsRead(t *testing.T) {
 	require.Error(t, err)
 }
 
+// A profile file may ask for the long start: it is read into the profile
+// the search is given, and the schedule written with it, on a problem whose
+// meetings have several lengths, is one the search takes whole to resume
+// from. What the long start does is checked where it is made, in planning.
+func TestTheMoveProfileFileAsksForTheLongStart(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "long.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("long-start: true\n"), 0o600))
+
+	var errs bytes.Buffer
+
+	opts, err := parseFlags([]string{"-move-profile-file", path}, &errs)
+	require.NoError(t, err)
+	opts.files = disk
+
+	pr, err := moveProfile(opts)
+	require.NoError(t, err)
+
+	want := planning.DefaultProfile()
+	want.Name, want.LongStart = "long", true
+	require.Equal(t, want, pr)
+
+	session := filepath.Join("..", "..", "example", "session.yaml") // interviews of 30 and 45 minutes
+	out := filepath.Join(dir, "schedule.yaml")
+
+	require.NoError(t, run(t.Context(), []string{"-iterations", "200", "-workers", "1", "-seed", "3", "-move-profile-file", path, "-out", out, session}, nil, &bytes.Buffer{}, &bytes.Buffer{}))
+
+	// The plan it wrote is one the search takes whole, to resume from.
+	var kept bytes.Buffer
+
+	require.NoError(t, run(t.Context(), []string{"-iterations", "1", "-workers", "1", "-start", out, session}, nil, &bytes.Buffer{}, &kept))
+	require.Contains(t, kept.String(), "interviews kept (0 fixed); fixed plans that no longer hold: 0; interviews dropped: 0,")
+}
+
 // -exact 0 goes over a profile that re-times days exactly, as the other
 // settings do; left out, the profile's share stays.
 func TestExactNoughtGoesOverTheProfile(t *testing.T) {

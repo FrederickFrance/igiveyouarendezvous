@@ -1352,6 +1352,7 @@ average (morning 10:32, afternoon 15:32)`.
   shake: 3          # …de 3 coups gardés quoi qu'ils coûtent
   noise: 8          # un candidat sur 8 remis au hasard ; 0 : jamais
   ruin: 20          # le plus de candidats qu'une ruine au hasard retire
+  long-start: false # true : partir comme si toute rencontre durait la plus longue
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
   passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
@@ -1360,6 +1361,24 @@ average (morning 10:32, afternoon 15:32)`.
   meilleur peut rester nécessaire : elle déplace la recherche à score égal,
   pour que les autres l'améliorent. Seule une mesure sur des graines
   appariées le dit.
+
+  `long-start` est fait pour les problèmes dont les rencontres ne durent pas
+  toutes pareil. Partant d'un planning vide, la recherche place d'abord
+  chaque candidat comme si chaque rencontre durait autant que la plus
+  longue, puis rend aux rencontres leur vraie durée : dans l'ordre habituel
+  de sa construction, un candidat garde les débuts ainsi trouvés ou, quand
+  ses entretiens sont alors trop espacés pour `max-gap`, voit chacun avancé
+  au plus tard que cette attente permet, le même jour ; celui dont le plan
+  ne tient d'aucune des deux façons est placé comme d'habitude, à son tour,
+  et les candidats `required` aussi, en premier. Cela ne
+  change rien quand toutes les rencontres durent pareil, ni quand la
+  recherche garde un entretien d'un planning dont elle repart (`-start`),
+  fixé ou non.
+  Sur les problèmes où il a été mesuré, il n'a pas donné de meilleurs
+  plannings que le départ habituel dans le même temps, et de moins bons là
+  où tout tient et où les attentes sont libres : c'est un réglage à essayer
+  sur vos propres problèmes, sur des graines appariées, pas un profil
+  intégré.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint, et écrit ses fichiers ; le
   code de sortie, 130, dit à un script que la recherche a été écourtée. Un

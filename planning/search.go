@@ -410,11 +410,17 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 
 	prep := prepare(in, so.Start)
 
+	var long *instance
+	if pr.LongStart && len(prep.fixed) == 0 && len(prep.plans) == 0 {
+		long = in.long()
+	}
+
 	searchers := make([]*searcher, max(1, so.Workers))
 	for i := range searchers {
 		searchers[i] = newSearcher(in, so.Seed+uint64(i))
 
 		searchers[i].worker = i
+		searchers[i].long = long
 
 		searchers[i].prof = pr
 		searchers[i].retime = pr.Retime
@@ -855,6 +861,9 @@ type searcher struct {
 	retime float64
 	// prof is the profile the search goes by (see Profile).
 	prof Profile
+	// long is the problem where every meeting lasts the longest length, on
+	// the grid of in, for the start of Profile.LongStart; nil without it.
+	long *instance
 	// tried, made, held, better and bests count the moves of each kind of
 	// the registry (see registry and MoveCount), what a measurement reads;
 	// moved is the kind of the move just made, noMove for none.
@@ -1921,7 +1930,7 @@ func countsSlots(obj Objective) bool {
 // run searches until a stopping criterion; onBest is called with each new
 // best solution of this searcher.
 func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searcher, int)) {
-	s.refine(ctx, s.greedy())
+	s.refine(ctx, s.construct())
 
 	s.log = s.log[:0]
 	s.current = s.snapshot()
@@ -2012,12 +2021,37 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 	}
 }
 
+// construct makes the schedule the search starts from, with additions
+// only: the greedy, or the long start when the profile asks for it. It
+// returns the candidates the refinement is to go over: all those it was to
+// place, in its order, placed or not.
+func (s *searcher) construct() []int {
+	if s.long != nil {
+		return s.longStart()
+	}
+
+	return s.greedy()
+}
+
 // greedy completes the schedule with additions only: the highest
 // priorities first and, within a priority, the candidates with the fewest
 // requests, the cheapest to complete, each at the first place found (which
 // leaves the rest of the day in one piece). Ties are broken at random. It
 // returns the candidates it was to place, in its order, placed or not.
 func (s *searcher) greedy() []int {
+	order := s.toPlace()
+
+	for _, c := range order {
+		s.placeFirst(c)
+	}
+
+	return order
+}
+
+// toPlace returns the candidates the construction is to place, in its
+// order (see greedy), after sending those who have a choice of places to
+// their seats (see gather).
+func (s *searcher) toPlace() []int {
 	if !s.gathered {
 		s.gathered = true
 		s.gather()
@@ -2040,17 +2074,153 @@ func (s *searcher) greedy() []int {
 		)
 	})
 
-	for _, c := range order {
-		if plan := s.firstPlacement(c); plan != nil {
-			s.set(c, plan)
+	return order
+}
 
-			if !s.fair() {
-				s.set(c, nil) // the one placement that broke the rule
-			}
+// placeFirst places candidate c at the first place found, unless it breaks
+// a rule over several candidates.
+func (s *searcher) placeFirst(c int) {
+	if plan := s.firstPlacement(c); plan != nil {
+		s.set(c, plan)
+
+		if !s.fair() {
+			s.set(c, nil) // the one placement that broke the rule
+		}
+	}
+}
+
+// long returns the instance of the problem of in where every meeting lasts
+// the longest length (see Problem.long), on the grid of in, which holds it
+// since it holds that length; nil when they all last the same, or should
+// that problem be one that cannot be built. A meeting that has no start
+// there, its people being never together that long, is only one the long
+// problem plans for nobody.
+func (in *instance) long() *instance {
+	p, ok := in.p.long(in.o)
+	if !ok {
+		return nil
+	}
+
+	o := in.o
+	o.Step = in.g.step
+
+	long, err := newInstance(p, o)
+	if err != nil {
+		return nil
+	}
+
+	return long
+}
+
+// longStart is the greedy of Profile.LongStart: the candidates in the
+// order of the greedy, each at the plan a greedy of the long problem gave
+// them when it holds here (see placeLong), and at the first place found
+// otherwise, at once, so that nobody loses their turn. The needed are
+// placed first, and at the first place found only, as the greedy places
+// them: the plan of the long problem of one could take the only place of
+// another, whom the search must hold. It returns the candidates it was to
+// place, in its order, placed or not.
+//
+// The candidates who have a choice of places keep the seats the gathering
+// sent them to, as in the greedy: the long problem gathers nobody, and a
+// plan it gives at another seat is not one they may have.
+func (s *searcher) longStart() []int {
+	order := s.toPlace()
+	long := s.longGreedy()
+
+	for _, c := range order {
+		if s.needed[c] || !s.placeLong(c, long) {
+			s.placeFirst(c)
 		}
 	}
 
 	return order
+}
+
+// longGreedy returns a searcher of the long problem after its greedy: the
+// plans the candidates would have if every meeting lasted the longest
+// length. Its ties are broken by draws of its own, which each worker seeds.
+func (s *searcher) longGreedy() *searcher {
+	t := newSearcher(s.long, s.rnd.Uint64())
+	t.gathered = true // the seats are those of the real problem (see longStart)
+	t.apply(prepare(s.long, nil))
+	t.greedy()
+
+	return t
+}
+
+// placeLong gives candidate c, who has no interview, the plan they have in
+// long, the long problem after its greedy: the same starts, with the real
+// lengths, when the plan fits here, as it is or tightened to the gaps of
+// the candidates (see tighten), and the rules over several candidates hold.
+// It tells whether it placed them.
+func (s *searcher) placeLong(c int, long *searcher) bool {
+	plan := make([]placed, 0, len(long.plans[c]))
+
+	for _, pl := range long.plans[c] {
+		here, reason := s.locate(long.interview(pl), true)
+		if reason != "" {
+			return false
+		}
+
+		plan = append(plan, here)
+	}
+
+	if len(plan) == 0 {
+		return false
+	}
+
+	// Shorter, the interviews are further apart than the long ones were:
+	// when the gaps of the candidates refuse it, each interview is brought
+	// forward to the latest start the maximum gap allows.
+	if !s.fit(c, plan) && (!s.tighten(plan) || !s.fit(c, plan)) {
+		return false
+	}
+
+	s.set(c, plan)
+
+	if !s.fair() {
+		s.set(c, nil)
+
+		return false
+	}
+
+	return true
+}
+
+// tighten brings each interview of plan (sorted by start, and changed in
+// place) that starts later after the one before than the maximum gap of
+// the candidates allows forward to the latest start it allows, on the same
+// day, and tells whether it moved one to starts they may all have. A
+// maximum gap in days, or none, tightens nothing.
+func (s *searcher) tighten(plan []placed) bool {
+	in := s.in
+
+	g := in.o.MaxGap
+	if g.Days > 0 || g.Duration == NoLimit {
+		return false
+	}
+
+	gap, moved := int(g.Duration/in.g.step), false
+
+	for i := 1; i < len(plan); i++ {
+		latest := plan[i-1].start + in.options[plan[i-1].option].length + gap
+		if plan[i].start <= latest {
+			continue
+		}
+
+		if latest/in.g.perDay != plan[i].start/in.g.perDay {
+			return false
+		}
+
+		if _, ok := slices.BinarySearch(in.options[plan[i].option].starts, latest); !ok {
+			return false
+		}
+
+		plan[i].start, moved = latest, true
+	}
+
+	return moved
 }
 
 // refine goes over the schedule the greedy has just made, before the search
@@ -2438,7 +2608,7 @@ func (s *searcher) keep(c int, interviews []Interview, dropped *[]Dropped) ([]pl
 	)
 
 	for _, iv := range interviews {
-		if pl, reason := s.locate(iv); reason != "" {
+		if pl, reason := s.locate(iv, false); reason != "" {
 			failed = append(failed, Dropped{iv, reason})
 		} else {
 			plan = append(plan, pl)
@@ -2622,8 +2792,10 @@ func (s *searcher) apply(pr *prepared) {
 }
 
 // locate finds the option and start slot of an interview of the problem,
-// or tells why it no longer fits.
-func (s *searcher) locate(iv Interview) (placed, string) {
+// or tells why it no longer fits. With anyLength, the interview may last
+// something else than the option does, which then takes its start alone
+// (see longStart).
+func (s *searcher) locate(iv Interview, anyLength bool) (placed, string) {
 	in := s.in
 	c := iv.Candidate
 	name := in.p.Candidates[c].Name
@@ -2687,7 +2859,7 @@ func (s *searcher) locate(iv Interview) (placed, string) {
 	o := s.optionsOf[c][idx]
 	opt := &in.options[o]
 
-	if length := time.Duration(opt.length) * in.g.step; iv.End-iv.Start != length {
+	if length := time.Duration(opt.length) * in.g.step; !anyLength && iv.End-iv.Start != length {
 		return placed{}, fmt.Sprintf("lasts %s, the interview now lasts %s", Length(iv.End-iv.Start), Length(length))
 	}
 
