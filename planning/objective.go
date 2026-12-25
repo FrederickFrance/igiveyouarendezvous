@@ -130,10 +130,13 @@ const (
 	// teacher who comes once for three defences in a row rather than three
 	// times.
 	MinRecruiterVisits
-	// MinRecruiterIdleMax minimises the longest free time inside a
+	// MinRecruiterIdleMax minimises the most free time there is inside a
 	// recruiter's day: the time between the start of their first interview
 	// of a day and the end of their last, less the interviews themselves,
-	// for whoever waits the most. Nobody is left hanging for long.
+	// for whoever waits the most. Nobody is left hanging for long. It is
+	// all the waits of that day together, and not the longest of them: two
+	// waits of half an hour count as one of an hour, and a break of the
+	// day between two interviews is waited through like any other time.
 	//
 	// It is the fair share of the waiting that cannot be had by making
 	// others wait: a longer wait for anybody never makes it better, where
@@ -350,7 +353,7 @@ var objectiveNames = map[Objective][2]string{
 	MinRecruiterBreaks:     {"recruiter-breaks", "minimise the breaks in the recruiters' days, however long each one is"},
 	MinRecruiterIdle:       {"recruiter-idle", "minimise the free time inside the recruiters' days, day by day"},
 	MinRecruiterIdleSpread: {"recruiter-idle-spread", "minimise the difference between the recruiter with the most free time inside their day and the one with the least"},
-	MinRecruiterIdleMax:    {"recruiter-idle-max", "minimise the longest free time inside a recruiter's day"},
+	MinRecruiterIdleMax:    {"recruiter-idle-max", "minimise the free time inside the day of the recruiter who has the most of it, all their waits of that day together"},
 	MinCandidateDayEnds:    {"candidate-day-end", "minimise the end of each candidate's last interview of the day: they leave as early as possible"},
 	MinCandidateStays:      {"candidate-stay", "minimise the time each candidate stays, from their arrival at the opening of their half-day (or later, when they are free later) to the end of their last interview"},
 	MinEndTimes:            {"earliest", "hold the interviews as early as possible"},

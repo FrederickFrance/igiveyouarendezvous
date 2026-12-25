@@ -23,8 +23,8 @@ func TestNumberedNamesAreASeriesNotAMisspelling(t *testing.T) {
 	}
 
 	misspellings := [][2]string{
-		{"Gengenbach", "Gegenbach"},
-		{"Strasbourg", "Strasburg"},
+		{"Hauteville", "Hautevile"},
+		{"Kirchberg", "Kirchbrg"},
 		{"Cathedral", "Cathedra"},
 	}
 	for _, pair := range misspellings {
@@ -42,7 +42,7 @@ func TestNearNamesSkipsNumberedSeries(t *testing.T) {
 
 	require.Empty(t, nearNames("place", []string{"Sight 1", "Sight 2", "Sight 3", "Sight 4"}))
 
-	doubts := nearNames("place", []string{"Gengenbach", "Gegenbach"})
+	doubts := nearNames("place", []string{"Hauteville", "Hautevile"})
 	require.Len(t, doubts, 1)
-	require.Contains(t, doubts[0].About, "Gengenbach")
+	require.Contains(t, doubts[0].About, "Hauteville")
 }

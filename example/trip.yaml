@@ -7,20 +7,27 @@
 #     time, and its availability is its days;
 #   - every place is a "recruiter" too, whose availability is its opening
 #     hours, day by day;
-#   - every visit is a "candidate": a meeting between Us and a place.
+#   - every visit is a "candidate": a meeting between Us and a place;
+#   - each town is a "recruiter" as well, "In town" and "In the next town",
+#     whose availability is when we are there: every visit is held with the
+#     town it is in, so nothing is visited in a town before the train gets
+#     there, or after it has left.
 #
 # Three things carry the day, and each is a key of its own:
 #
 #   - required: the hotel and the trains. They are no achievement and the
 #     day falls apart without them, so the program refuses a schedule that
 #     drops them instead of quietly sending you to the market with the
-#     suitcases.
+#     suitcases. A train is three of them: the platform, at the station and
+#     at its hour; the ride, which has no place; and getting off, at the
+#     station it arrives at. The train home is the first two only: the
+#     trip ends with its ride, and nothing is to be reached after it.
 #   - optional: a friend who comes along if she can. No visit is given up
 #     for her: it is held without her when she is not free.
 #   - priority: what one would rather see, and what is a bonus.
 
-from: 2026-12-21
-to: 2026-12-22
+from: 2027-12-13
+to: 2027-12-14
 day: 08:00-21:00
 max-gap: unlimited
 
@@ -34,15 +41,18 @@ objectives: [priorities, guest-time, meetings, recruiter-span, day-end]
 
 # Four journeys, and no default. A default would be the trap here: it links
 # every pair of places, so two places are never more than twice the default
-# apart, and a default of 12m would quietly make the hotel 24 min from the
-# next town. A default is only safe when every journey written below is
-# shorter than it.
+# apart, and a default of 12m would quietly put the next town 12 min from
+# the hotel, and 24 min from the station whatever the train takes. A
+# default is only safe when every journey written below is shorter than it.
 #
 # Nothing says the hotel to the next town, and nothing has to: the journeys
 # hold together, so it costs the tram to the station and the train, 1h15.
-# The station is nobody's destination — no candidate is there — and it
-# carries the two journeys to the next town all the same. Run -check to see
-# the times worked out this way before trusting them.
+# Run -check to see the times worked out this way before trusting them.
+#
+# A journey is a length, and no timetable: by itself, it lets us "be" in
+# the next town 1h15 after the hotel at any hour of any day, on a train
+# nobody took. What ties the journey to the train of 09:20 is the platform
+# before it, getting off after it, and the hours of "In the next town".
 travel:
   journeys:
     - [Hotel, Station, 20m]
@@ -52,50 +62,57 @@ travel:
 
 recruiters:
   Us:
-    min-gap: 20m # from one place to the next, at a child's pace
+    # A child's pace: nothing follows anything at once. The steps of a
+    # train are no exception: they are written five minutes apart below,
+    # or they could not follow one another, and the search would end on an
+    # error: required, and left out of the schedule.
+    min-gap: 5m
     availability:
-      2026-12-21: 12:40-21:00 # the train gets in at 12:37
-      2026-12-22: 08:00-18:30
+      2027-12-13: 11:50-21:00 # the train gets in at 11:50
+      2027-12-14: 08:00-18:10 # the train home gets in at 18:10
+
+  # Where we are, and when. Every visit is held with its town: change a
+  # train, and these hours are all there is to change for the visits.
+  In town:
+    availability:
+      2027-12-13: 11:50-21:00
+      2027-12-14: 08:00-09:05 # until the platform
+  In the next town:
+    availability:
+      2027-12-14: 10:20-16:55 # between the two trains
 
   Friend: # to be replaced by her real hours
     availability:
-      2026-12-21: 15:00-21:00
+      2027-12-13: 15:00-21:00
 
   Front desk:
     availability:
-      2026-12-21: 13:00-21:00
-      2026-12-22: 08:00-10:00
+      2027-12-13: 13:00-21:00
+      2027-12-14: 08:00-10:00
 
   Christmas market:
     availability:
-      2026-12-21: 11:00-20:00
-      2026-12-22: 11:00-18:00
+      2027-12-13: 11:00-20:00
+      2027-12-14: 11:00-18:00
   Cathedral:
     availability:
-      2026-12-21: 09:30-17:45
-      2026-12-22: 09:30-17:45
+      2027-12-13: 09:30-17:45
+      2027-12-14: 09:30-17:45
   Lit streets:
     availability: # illuminations: in the evening
-      2026-12-21: 16:30-20:30
-  Toy museum:
+      2027-12-13: 16:30-20:30
+  Clock museum:
     availability:
-      2026-12-22: 10:00-18:00
-
-  # The train, as its timetable: a window the length of the journey, and
-  # nothing else fits in it.
-  Train out:
-    availability: {2026-12-22: 09:10-10:15}
-  Train back:
-    availability: {2026-12-22: 17:00-18:10}
+      2027-12-14: 10:00-18:00
 
   Next town market:
-    availability: {2026-12-22: 11:00-18:00}
+    availability: {2027-12-14: 11:00-18:00}
 
   # Two places to have lunch on the first day: one of them will do.
   Hotel restaurant:
-    availability: {2026-12-21: 12:00-14:30}
+    availability: {2027-12-13: 12:00-14:30}
   Bistro:
-    availability: {2026-12-21: 12:00-15:00}
+    availability: {2027-12-13: 12:00-15:00}
 
 candidates:
   # ---- what the day is built around: no interest, and no day without it
@@ -105,78 +122,107 @@ candidates:
     duration: 30m
     required: true
     place: Hotel
-    availability: {2026-12-21: 13:00-15:00}
+    availability: {2027-12-13: 13:00-15:00}
   Back to the hotel for the night:
     meet: [Us, Front desk]
     together: true
     duration: 15m
     required: true
     place: Hotel
-    availability: {2026-12-21: 19:30-21:00}
+    availability: {2027-12-13: 19:30-21:00}
   Room given back:
     meet: [Us, Front desk]
     together: true
     duration: 20m
     required: true
     place: Hotel
-    availability: {2026-12-22: 08:00-09:00}
-  # The two trains have no place, and that is deliberate: a candidate
-  # without one happens on the way. The journey between the places on
-  # either side of it is still counted — the hotel is 1h15 from the next
-  # town whatever sits between them — so the train costs its own time and
-  # not the ride twice. Giving it the station instead would charge the ride
-  # once in the duration and once again in the journey out of the station.
+    availability: {2027-12-14: 08:00-09:00}
+  # A train is its timetable: each of its three steps has a window just as
+  # long as itself, which pins it. The platform is at the station, a few
+  # minutes before the train: without it, nothing says we are there before
+  # the train leaves, only that the way to the station fits before the
+  # ride, to the minute. The ride, 09:20 to 10:15, has no place, and that
+  # is deliberate: a candidate without one happens on the way, and the
+  # journey between the places on either side of it is still counted, so
+  # the train costs its own time and not the ride twice. Getting off is at
+  # the place the train arrives at, when it arrives.
+  Off the train:
+    meet: [Us]
+    duration: 5m
+    required: true
+    place: Station
+    availability: {2027-12-13: 11:50-11:55}
+  On the platform:
+    meet: [Us]
+    duration: 10m
+    required: true
+    place: Station
+    availability: {2027-12-14: 09:05-09:15}
   Train to the next town:
-    meet: [Us, Train out]
-    together: true
-    duration: 1h05 # ten minutes early, then the journey
+    meet: [Us]
+    duration: 55m
     required: true
+    availability: {2027-12-14: 09:20-10:15}
+  Off the train in the next town:
+    meet: [Us]
+    duration: 5m
+    required: true
+    place: Next town
+    availability: {2027-12-14: 10:20-10:25}
+  On the platform, to go home:
+    meet: [Us]
+    duration: 10m
+    required: true
+    place: Next town
+    availability: {2027-12-14: 16:55-17:05}
   Train home:
-    meet: [Us, Train back]
-    together: true
-    duration: 1h10
+    meet: [Us]
+    duration: 1h
     required: true
+    availability: {2027-12-14: 17:10-18:10}
 
   # Lunch on the first day, at the hotel restaurant or at the bistro in the
   # old town: one choice, and each of its two has its place, so the
   # journeys before and after are those of the one chosen. Lunch at the
   # hotel goes with dropping the bags; lunch at the bistro with the market.
+  # A meal needs a place like a visit: without one it would happen on the
+  # way, and be eaten on the tram.
   Lunch:
     meet: {Us: {}, Hotel restaurant: {choice: lunch, place: Hotel}, Bistro: {choice: lunch, place: Old town}}
     together: true
     duration: 45m
     required: true
-    availability: {2026-12-21: 12:40-14:30}
+    availability: {2027-12-13: 11:55-14:30}
 
   # ---- the visits. The friend comes along to two of them if she can.
   The Christmas market:
-    meet: {Us: {}, Christmas market: {}, Friend: {optional: true}}
+    meet: {Us: {}, In town: {}, Christmas market: {}, Friend: {optional: true}}
     together: true
     duration: 1h30
     priority: 2
     place: Old town
   The cathedral:
-    meet: {Us: {}, Cathedral: {}, Friend: {optional: true}}
+    meet: {Us: {}, In town: {}, Cathedral: {}, Friend: {optional: true}}
     together: true
     duration: 1h
     priority: 2
     place: Old town
   The lit streets:
-    meet: [Us, Lit streets]
+    meet: [Us, In town, Lit streets]
     together: true
     duration: 1h
     priority: 2
     place: Old town
   The market of the next town:
-    meet: [Us, Next town market]
+    meet: [Us, In the next town, Next town market]
     together: true
     duration: 2h
     priority: 2
     place: Next town
 
   # ---- bonuses for the child, taken if there is room
-  The toy museum:
-    meet: [Us, Toy museum]
+  The clock museum:
+    meet: [Us, In the next town, Clock museum]
     together: true
     duration: 1h15
     place: Next town

@@ -3,8 +3,10 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -86,9 +88,244 @@ func TestTheTripKeepsItsVisitsWithoutTheFriend(t *testing.T) {
 			{planning.MaxPriorities, planning.MinRecruiterSpan, planning.MinDayEnds},
 		} {
 			visits = trip(t, example.file, example.friend, "none", objectives...)
-			require.Len(t, visits[example.market], 2, "%s, %v: the market, without her", example.file, objectives)
-			require.Len(t, visits[example.cathedral], 2, "%s, %v: the cathedral, without her", example.file, objectives)
+			// The family, the town it is in, and the place.
+			require.Len(t, visits[example.market], 3, "%s, %v: the market, without her", example.file, objectives)
+			require.Len(t, visits[example.cathedral], 3, "%s, %v: the cathedral, without her", example.file, objectives)
 			require.NotContains(t, visits[example.market], example.friend)
 		}
 	}
+}
+
+// The trip of the examples takes its trains at their hour. A journey is a
+// length and no timetable, so each train is pinned by the platform before
+// it and by getting off after it, and each town is a recruiter that every
+// visit of that town meets: nothing is visited in the next town before the
+// train gets there or after it has left, the first day starts at the
+// station the train gets in at, and nothing follows it sooner than the
+// journey from the station.
+func TestTheTripTakesItsTrainsAtTheirHour(t *testing.T) {
+	t.Parallel()
+
+	for _, ex := range []struct{ file, us, town, next, nextPlace, station, arrival, platform, off string }{
+		{"trip.yaml", "Us", "In town", "In the next town", "Next town", "Station",
+			"Off the train", "On the platform", "Off the train in the next town"},
+		{filepath.Join("fr", "trip.yaml"), "Nous", "En ville", "Dans la ville voisine", "Ville voisine", "Gare",
+			"Descente du train", "Sur le quai", "Descente du train dans la ville voisine"},
+	} {
+		text, err := os.ReadFile(filepath.Join("..", "example", ex.file))
+		require.NoError(t, err)
+
+		f, err := Parse(text)
+		require.NoError(t, err)
+
+		p, o, err := f.Problem(string(f.From), string(f.To))
+		require.NoError(t, err)
+
+		index := func(name string) int {
+			for h := range p.Recruiters {
+				if p.Recruiters[h].Name == name {
+					return h
+				}
+			}
+
+			t.Fatalf("%s: no recruiter %s", ex.file, name)
+
+			return -1
+		}
+
+		us, town, next := index(ex.us), index(ex.town), index(ex.next)
+
+		// In the file: every visit, which is what is not required, meets the
+		// town it is in, and the required steps meet the family alone or
+		// the people of the hotel.
+		meets := func(c, h int) bool {
+			for _, r := range p.Requests {
+				if r.Candidate == c && r.Recruiter == h {
+					return true
+				}
+			}
+
+			return false
+		}
+
+		visits := 0
+
+		for c, cand := range p.Candidates {
+			require.True(t, meets(c, us), "%s: %s is ours", ex.file, cand.Name)
+
+			if cand.Required {
+				require.False(t, meets(c, town) || meets(c, next), "%s: %s is no visit", ex.file, cand.Name)
+
+				continue
+			}
+
+			visits++
+
+			require.Equal(t, cand.Place == ex.nextPlace, meets(c, next), "%s: %s, in the next town or not", ex.file, cand.Name)
+			require.NotEqual(t, meets(c, town), meets(c, next), "%s: %s is in one town", ex.file, cand.Name)
+		}
+
+		require.Equal(t, 5, visits, ex.file)
+
+		// In the schedule, for several seeds.
+		for seed := range uint64(4) {
+			s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Workers: 1, Iterations: 5000})
+			require.NoError(t, err, "%s, seed %d", ex.file, seed)
+			require.NoError(t, planning.Check(p, o, s))
+
+			at := map[string]planning.Interview{}
+			first := s.Interviews[0]
+
+			for _, iv := range s.Interviews {
+				at[p.Candidates[iv.Candidate].Name] = iv
+
+				if iv.Start < first.Start {
+					first = iv
+				}
+			}
+
+			require.Equal(t, ex.arrival, p.Candidates[first.Candidate].Name, "%s, seed %d: the stay starts off the train", ex.file, seed)
+			require.Equal(t, ex.station, p.Candidates[first.Candidate].Place)
+
+			platform, off := at[ex.platform], at[ex.off]
+			require.Equal(t, planning.DayLength+9*time.Hour+5*time.Minute, platform.Start, "%s, seed %d", ex.file, seed)
+			require.Equal(t, planning.DayLength+10*time.Hour+20*time.Minute, off.Start)
+
+			for _, iv := range s.Interviews {
+				cand := p.Candidates[iv.Candidate]
+
+				// Nothing sooner after the arrival than the tram from the
+				// station: 12 minutes to the old town, 20 to the hotel.
+				if iv.Candidate != first.Candidate && iv.Start < planning.DayLength {
+					require.GreaterOrEqual(t, iv.Start, first.End+12*time.Minute, "%s, seed %d: %s", ex.file, seed, cand.Name)
+				}
+
+				if cand.Place == ex.nextPlace && !cand.Required {
+					require.GreaterOrEqual(t, iv.Start, off.End, "%s, seed %d: %s, after the train got in", ex.file, seed, cand.Name)
+					require.Less(t, iv.End, planning.DayLength+17*time.Hour, "%s, seed %d: %s, before the train home", ex.file, seed, cand.Name)
+				}
+			}
+		}
+	}
+}
+
+// The two trips, English and French, are one problem: the same lengths,
+// the same windows, the same meetings, name for name in the order of the
+// files. And what pins the trains is written, step by step: the place and
+// the window of each, just as long as itself; the hours each town is
+// there, from a train to the next; the pause of the group, which sets the
+// steps five minutes apart; and the return to the hotel at night. A train
+// moved in one file only, a platform without its station or a town there
+// all day made a file that still planned, and said something else.
+func TestTheTripPinsEveryStepInBothLanguages(t *testing.T) {
+	t.Parallel()
+
+	read := func(file string) (*planning.Problem, planning.Options) {
+		text, err := os.ReadFile(filepath.Join("..", "example", file))
+		require.NoError(t, err)
+
+		f, err := Parse(text)
+		require.NoError(t, err)
+
+		p, o, err := f.Problem(string(f.From), string(f.To))
+		require.NoError(t, err)
+
+		return p, o
+	}
+
+	en, eo := read("trip.yaml")
+	fr, fo := read(filepath.Join("fr", "trip.yaml"))
+
+	// One problem in two languages.
+	require.Equal(t, eo.Day, fo.Day)
+	require.Equal(t, eo.MinGap, fo.MinGap)
+	require.Equal(t, eo.MaxGap, fo.MaxGap)
+	require.Equal(t, eo.Objectives, fo.Objectives)
+	require.Len(t, fr.Recruiters, len(en.Recruiters))
+	require.Len(t, fr.Candidates, len(en.Candidates))
+	require.Len(t, fr.Requests, len(en.Requests))
+
+	for h, r := range en.Recruiters {
+		other := fr.Recruiters[h]
+		require.Equal(t, r.Duration, other.Duration, "%s, %s", r.Name, other.Name)
+		require.Equal(t, r.MinGap, other.MinGap, "%s, %s", r.Name, other.Name)
+		require.Equal(t, r.Availability, other.Availability, "%s, %s", r.Name, other.Name)
+	}
+
+	for c, cand := range en.Candidates {
+		other := fr.Candidates[c]
+		require.Equal(t, cand.Duration, other.Duration, "%s, %s", cand.Name, other.Name)
+		require.Equal(t, cand.Required, other.Required, "%s, %s", cand.Name, other.Name)
+		require.Equal(t, cand.Priority, other.Priority, "%s, %s", cand.Name, other.Name)
+		require.Equal(t, cand.Availability, other.Availability, "%s, %s", cand.Name, other.Name)
+		require.Equal(t, cand.Place == "", other.Place == "", "%s, %s", cand.Name, other.Name)
+	}
+
+	for i, r := range en.Requests {
+		other := fr.Requests[i]
+		require.Equal(t, [2]int{r.Candidate, r.Recruiter}, [2]int{other.Candidate, other.Recruiter}, "request %d", i)
+		require.Equal(t, r.Optional, other.Optional, "request %d", i)
+	}
+
+	// The steps, in the English file; the French one has the same.
+	day := func(d, fromH, fromM, toH, toM int) []planning.Interval {
+		at := time.Duration(d) * planning.DayLength
+
+		return []planning.Interval{{
+			Start: at + time.Duration(fromH)*time.Hour + time.Duration(fromM)*time.Minute,
+			End:   at + time.Duration(toH)*time.Hour + time.Duration(toM)*time.Minute,
+		}}
+	}
+
+	steps := map[string]struct {
+		place  string
+		window []planning.Interval
+	}{
+		"Off the train":                  {"Station", day(0, 11, 50, 11, 55)},
+		"On the platform":                {"Station", day(1, 9, 5, 9, 15)},
+		"Train to the next town":         {"", day(1, 9, 20, 10, 15)},
+		"Off the train in the next town": {"Next town", day(1, 10, 20, 10, 25)},
+		"On the platform, to go home":    {"Next town", day(1, 16, 55, 17, 5)},
+		"Train home":                     {"", day(1, 17, 10, 18, 10)},
+	}
+
+	seen := 0
+
+	for _, cand := range en.Candidates {
+		step, ok := steps[cand.Name]
+		if !ok {
+			continue
+		}
+
+		seen++
+
+		require.True(t, cand.Required, cand.Name)
+		require.Equal(t, step.place, cand.Place, cand.Name)
+		require.Equal(t, step.window, cand.Availability, cand.Name)
+		require.Equal(t, step.window[0].End-step.window[0].Start, cand.Duration, "%s: a window just as long as itself", cand.Name)
+	}
+
+	require.Equal(t, len(steps), seen)
+
+	recruiter := func(name string) planning.Recruiter {
+		for _, r := range en.Recruiters {
+			if r.Name == name {
+				return r
+			}
+		}
+
+		t.Fatalf("no recruiter %s", name)
+
+		return planning.Recruiter{}
+	}
+
+	require.Equal(t, 5*time.Minute, recruiter("Us").MinGap)
+	require.Equal(t, append(day(0, 11, 50, 21, 0), day(1, 8, 0, 9, 5)...), recruiter("In town").Availability)
+	require.Equal(t, day(1, 10, 20, 16, 55), recruiter("In the next town").Availability)
+
+	night := slices.IndexFunc(en.Candidates, func(c planning.Candidate) bool { return c.Name == "Back to the hotel for the night" })
+	require.GreaterOrEqual(t, night, 0)
+	require.True(t, en.Candidates[night].Required)
+	require.Equal(t, "Hotel", en.Candidates[night].Place)
+	require.Equal(t, day(0, 19, 30, 21, 0), en.Candidates[night].Availability)
 }

@@ -902,6 +902,15 @@ hours; every visit is a candidate, a meeting between the two. The hotel and
 the trains are `required`, a friend joins some of the visits as a guest, and
 the lunch is at one of two places.
 
+A journey is a length and no timetable, so a train that leaves at an hour
+is written as three candidates, each pinned by a window of its own length:
+the platform, at the station it leaves from; the ride, which has no place;
+getting off, at the station it arrives at. And each town is a recruiter
+too, "In the next town", there between the two trains and met by every
+visit of that town: nothing is visited there before the train gets in. The
+example shows both, and the evening's return to the hotel, a candidate as
+well.
+
 **`required: true`** makes a candidate a constraint instead of an
 objective: the program refuses to return a schedule without them and
 names them instead. It is for what the day is built around and carries no
@@ -974,7 +983,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `recruiter-breaks` | minimise the times a recruiter is left waiting between two interviews of a day, counting each wait once however long it lasts |
 | `recruiter-idle` | minimise the free time inside the recruiters' days: from their first interview to the end of their last, less the interviews themselves |
 | `recruiter-idle-spread` | minimise the difference between the recruiter with the most free time inside their day and the one with the least, among those with at least two interviews that day |
-| `recruiter-idle-max` | minimise the longest free time inside a recruiter's day: the day where somebody waits the most |
+| `recruiter-idle-max` | minimise the free time inside the day of the recruiter who has the most of it, all their waits of that day together: the day where somebody waits the most |
 | `recruiter-load` | share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on (see below) |
 | `regret` | share the preferences out fairly: lower the regret of the worst-served candidate, what they get above the best they could have, then of the next, and so on (see [Recruiting](#recruiting)) |
 | `preferences` | minimise the scores the candidates give what they get (`choose`), summed: 1 is the best, and a choice not held counts its worst score |
@@ -1122,11 +1131,13 @@ objectives: [meetings, recruiter-idle-spread, recruiter-idle]
 
 `recruiter-idle-max` is the other way of being fair, and the one to reach
 for when nobody should be left hanging for long: it looks at the day where
-a recruiter waits the most, and shortens that wait. A longer wait for
+a recruiter waits the most, and shortens that wait — all the waits of that
+day together, not the longest of them, so that two waits of half an hour
+count as one of an hour. A longer wait for
 anybody never makes it better, where the spread is as pleased when the one
 who waited least waits more: on a day where one recruiter cannot help
 waiting two hours, the smallest spread makes the others wait two hours as
-well, and the shortest longest wait leaves them alone. It sees only the
+well, and the smallest worst day of waiting leaves them alone. It sees only the
 worst day, so `recruiter-idle` goes after it here too.
 
 ```yaml
@@ -1181,8 +1192,8 @@ counts the candidates that nothing asks for: they are met only where it
 costs nothing.
 
 When the waiting is to be shared fairly, there are two ways of meaning it:
-`recruiter-idle-max` shortens the longest wait and never makes anybody
-wait more, `recruiter-idle-spread` evens the waits out and makes those who
+`recruiter-idle-max` shortens the worst day of waiting and never makes
+anybody wait more, `recruiter-idle-spread` evens the waits out and makes those who
 wait little wait more when that is what evens them. Unless equal waits are
 the point, take the first.
 

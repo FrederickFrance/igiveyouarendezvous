@@ -17,7 +17,7 @@ import (
 const outOfScale = 20
 
 // shortNames are the names too short for a single letter apart to mean a
-// misspelling: Ann and Anna are two people, Gengenbach and Gegenbach are
+// misspelling: Ann and Anna are two people, Hauteville and Hautevile are
 // one place written twice.
 const shortNames = 5
 
@@ -90,7 +90,10 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 // is not a multiple of the step pushes the next interview to the next start
 // of the grid, and a pause of two minutes after an interview of ten costs
 // ten. A maximum gap that is not a multiple is cut down to the one below:
-// said when the step is written, or when nothing is left of it.
+// said when the step is written, or when nothing is left of it. Each doubt
+// names a step that holds the gap, to write in place of the grid's (see
+// stepToWrite): the grid does not take a maximum gap in on its own, a finer
+// one having more starts to try for a gap that most schedules do not need.
 func (p *Problem) gridDoubts(o Options) []Doubt {
 	in, err := newInstance(p, o)
 	if err != nil {
@@ -99,37 +102,105 @@ func (p *Problem) gridDoubts(o Options) []Doubt {
 
 	step := in.g.step
 
+	// The maximum gap cut by a minute or two on a fine grid is no news; one
+	// cut by a step written in the file, or cut to nothing, is.
+	lowGap, highGap := o.MinGap, o.MaxGap
+	low := lowGap.Days == 0 && lowGap.Duration > 0 && lowGap.Duration%step != 0
+	high := highGap.Days == 0 && highGap.Duration > 0 && highGap.Duration%step != 0 &&
+		(o.Step > 0 || highGap.Duration < step)
+
+	var gaps []time.Duration
+
+	if low {
+		gaps = append(gaps, lowGap.Duration)
+	}
+
+	if high {
+		gaps = append(gaps, highGap.Duration)
+	}
+
 	var out []Doubt
 
-	if g := o.MinGap; g.Days == 0 && g.Duration > 0 && g.Duration%step != 0 {
-		taken := (g.Duration + step - 1) / step * step
+	if low {
+		g := lowGap.Duration
+		taken := (g + step - 1) / step * step
+
+		advice := "leave the step out, or write one that divides both, such as %s"
+		if len(gaps) > 1 {
+			advice = "leave the step out, or write one that divides it and the maximum gap, such as %s"
+		}
+
 		out = append(out, Doubt{
 			About: "min-gap",
 			Text: fmt.Sprintf("%s is not a multiple of the step, %s: two interviews of a candidate are then %s apart "+
-				"at least, not %s — leave the step out, or write one that divides both, such as %s",
-				Length(g.Duration), Length(step), Length(taken), Length(g.Duration),
-				Length(time.Duration(gcd(int(g.Duration/time.Minute), int(step/time.Minute)))*time.Minute)),
+				"at least, not %s — %s",
+				gapLength(g), Length(step), Length(taken), gapLength(g), stepToWrite(in.g, g, gaps, advice)),
 		})
 	}
 
-	// A maximum gap cut by a minute or two on a fine grid is no news; one
-	// cut by a step written in the file, or cut to nothing, is.
-	if g := o.MaxGap; g.Days == 0 && g.Duration > 0 && g.Duration%step != 0 {
-		if cut := g.Duration / step * step; o.Step > 0 || cut == 0 {
-			wait := "waits " + Length(cut) + " at most between two interviews"
-			if cut == 0 {
-				wait = "has their interviews one after the other, with no wait at all"
-			}
+	if high {
+		g := highGap.Duration
+		cut := g / step * step
 
-			out = append(out, Doubt{
-				About: "max-gap",
-				Text: fmt.Sprintf("%s is not a multiple of the step, %s: a candidate %s, not up to %s",
-					Length(g.Duration), Length(step), wait, Length(g.Duration)),
-			})
+		wait := "waits " + Length(cut) + " at most between two interviews"
+		if cut == 0 {
+			wait = "has their interviews one after the other, with no wait at all"
 		}
+
+		advice := "write a step that divides both, such as %s"
+		if len(gaps) > 1 {
+			advice = "write a step that divides it and the minimum gap, such as %s"
+		}
+
+		out = append(out, Doubt{
+			About: "max-gap",
+			Text: fmt.Sprintf("%s is not a multiple of the step, %s: a candidate %s, not up to %s — %s",
+				gapLength(g), Length(step), wait, gapLength(g), stepToWrite(in.g, g, gaps, advice)),
+		})
 	}
 
 	return out
+}
+
+// gapLength writes a gap as Length does, and to the second when it is no
+// whole number of minutes, which Length would cut: 30m30s is not 30 min.
+func gapLength(d time.Duration) string {
+	if d%time.Minute != 0 {
+		return d.String()
+	}
+
+	return Length(d)
+}
+
+// stepToWrite is the end of a doubt of the grid about gap: the step to
+// write so that the grid holds it, in advice, which has one %s for it. The
+// step divides the grid's and every gap of gaps, the gaps the grid does not
+// hold, so that the two doubts of a file name the same one and writing it
+// answers both. Two cases have no step to name, and say so: a gap that is
+// no whole number of minutes, when every step is one; and a step the
+// search would refuse, for the starts it makes over the period: a grid n
+// times finer has n times the starts, and newInstance takes maxSlots.
+func stepToWrite(g grid, gap time.Duration, gaps []time.Duration, advice string) string {
+	if gap%time.Minute != 0 {
+		return "write the gap in whole minutes: a step is a whole number of minutes, and none holds " + gapLength(gap)
+	}
+
+	minutes := int(g.step / time.Minute)
+
+	for _, other := range gaps {
+		if other%time.Minute == 0 {
+			minutes = gcd(minutes, int(other/time.Minute))
+		}
+	}
+
+	finer := time.Duration(minutes) * time.Minute
+
+	if g.slots*int(g.step/finer) > maxSlots {
+		return fmt.Sprintf("no step holds it over this period: the one that would, %s, makes more starts than "+
+			"the search takes — change the gap, or plan a shorter period", Length(finer))
+	}
+
+	return fmt.Sprintf(advice, Length(finer))
 }
 
 // guestDoubts reports the optional meetings nothing pays for. A guest costs

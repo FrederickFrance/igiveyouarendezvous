@@ -948,6 +948,15 @@ chaque visite est un candidat, une rencontre entre les deux. L'hôtel et les
 trains sont `required`, une amie se joint à certaines visites en invitée,
 et le déjeuner se prend à l'un de deux endroits.
 
+Un trajet est une durée, pas un horaire : un train qui part à une heure
+s'écrit donc en trois candidats, chacun épinglé par une fenêtre de sa
+longueur : le quai, à la gare de départ ; le voyage, qui n'a pas de lieu ;
+la descente, à la gare d'arrivée. Et chaque ville est un recruteur elle
+aussi, « Dans la ville voisine », présente entre les deux trains et
+rencontrée par chaque visite de cette ville : rien ne s'y visite avant que
+le train arrive. L'exemple montre les deux, ainsi que le retour à l'hôtel
+le soir, un candidat lui aussi.
+
 **`required: true`** fait d'un candidat une contrainte et non plus un
 objectif : le programme refuse de rendre un planning sans lui et le nomme
 à la place. C'est pour ce autour de quoi la journée se construit et qui
@@ -1022,7 +1031,7 @@ choix d'un candidat ont des lieux.
 | `recruiter-breaks` | minimise le nombre de fois où un recruteur attend entre deux entretiens d'une même journée, chaque attente comptée une fois quelle qu'en soit la durée |
 | `recruiter-idle` | minimise le temps libre à l'intérieur des journées des recruteurs : du premier entretien à la fin du dernier, moins les entretiens eux-mêmes |
 | `recruiter-idle-spread` | minimise l'écart entre le recruteur qui a le plus de temps libre à l'intérieur de sa journée et celui qui en a le moins, parmi ceux qui ont au moins deux entretiens ce jour-là |
-| `recruiter-idle-max` | minimise le plus long temps libre à l'intérieur de la journée d'un recruteur : la journée où quelqu'un attend le plus |
+| `recruiter-idle-max` | minimise le temps libre à l'intérieur de la journée du recruteur qui en a le plus, toutes ses attentes de ce jour-là ensemble : la journée où quelqu'un attend le plus |
 | `recruiter-load` | répartit le travail entre les recruteurs : minimise le temps que le recruteur le plus chargé passe en entretien, puis celui du suivant, et ainsi de suite (voir plus bas) |
 | `regret` | répartit équitablement les préférences : abaisse le regret du candidat le moins bien servi, ce qu'il obtient au-dessus du mieux qu'il pouvait avoir, puis celui du suivant, et ainsi de suite (voir [Recrutement](#recrutement)) |
 | `preferences` | minimise les notes que les candidats donnent à ce qu'ils obtiennent (`choose`), additionnées : 1 est la meilleure, et un choix non tenu compte sa plus mauvaise note |
@@ -1180,12 +1189,14 @@ objectives: [meetings, recruiter-idle-spread, recruiter-idle]
 
 `recruiter-idle-max` est l'autre façon d'être équitable, et celle qu'il
 faut quand personne ne doit rester en plan longtemps : il regarde la
-journée où un recruteur attend le plus, et raccourcit cette attente. Faire
+journée où un recruteur attend le plus, et raccourcit cette attente —
+toutes les attentes de ce jour-là ensemble, pas la plus longue d'entre
+elles : deux attentes d'une demi-heure comptent comme une d'une heure. Faire
 attendre quelqu'un davantage ne l'améliore jamais, alors que l'écart est
 aussi content quand celui qui attendait le moins attend plus : un jour où
 un recruteur ne peut pas éviter deux heures d'attente, le plus petit écart
-fait attendre les autres deux heures aussi, et la plus courte des plus
-longues attentes les laisse tranquilles. Il ne voit que la pire journée :
+fait attendre les autres deux heures aussi, et la plus petite des pires
+journées d'attente les laisse tranquilles. Il ne voit que la pire journée :
 `recruiter-idle` va donc après lui, ici aussi.
 
 ```yaml
@@ -1242,7 +1253,7 @@ recruteur demandé par son nom, et `-check` compte les candidats que rien ne
 demande : ils ne sont rencontrés que là où cela ne coûte rien.
 
 Quand l'attente doit être partagée équitablement, il y a deux façons de
-l'entendre : `recruiter-idle-max` raccourcit la plus longue attente et ne
+l'entendre : `recruiter-idle-max` raccourcit la pire journée d'attente et ne
 fait jamais attendre personne davantage, `recruiter-idle-spread` égalise
 les attentes et fait attendre plus ceux qui attendent peu quand c'est ce
 qui les égalise. Sauf si l'égalité des attentes est le but, prenez le

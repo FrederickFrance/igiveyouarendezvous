@@ -7,6 +7,55 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.63.0] - 2026-12-25 "Dr. Emmett Brown" 🚂
+
+The program and its guides say what to write, where a file went wrong
+without a word.
+
+### Changed
+
+- **The doubt of a maximum gap names the step to write.** When `max-gap`
+  is no multiple of the step written, the candidates wait less than it
+  says; when it is shorter than the grid, they do not wait at all: with
+  interviews of an hour and `max-gap: 30m`, every hour is a start and
+  nobody waits. `-check` said so; it now ends on the step that holds the
+  gap, `write a step that divides both, such as 30 min`. When `min-gap` is
+  off the step as well, the two doubts name the same step, which answers
+  both. Where there is none to name, the doubt says so: a gap that is no
+  whole number of minutes, which no step holds, and a step so fine over
+  the period that the search would refuse it. The grid still does not take
+  a maximum gap in on its own: a finer one has more starts to try, for a
+  gap most schedules do not need.
+- **`-check` tells an availability that lists only days off.** By date, a
+  person is away on the dates that are not listed: `2027-03-08: none` alone
+  makes them away for the whole period, where one meant that day only. The
+  doubt says to list the days they are there, for a recruiter, a candidate
+  or a jury met by its name; an availability by date that lists no day at
+  all, `{}`, is told too.
+- **The trip of the examples takes its trains at their hour**
+  (`example/trip.yaml`, `example/fr/trip.yaml`). A journey is a length and
+  no timetable: by itself it let a visit of the first town be planned
+  between the two trains of the second day, as if a train nobody took had
+  brought the group back. The train out is now three candidates, each
+  pinned by a window of its own length — the platform, at the station it
+  leaves from; the ride, with no place; getting off, at the station it
+  arrives at —, the train home the first two, the arrival of the first day
+  is one too, and each town is a recruiter, there between the two trains
+  and met by every visit of that town. The steps of a train are written
+  five minutes apart, the pause of the group: at once, they could not
+  follow one another, which `-check` does not see and the search ends on,
+  `required, and left out of the schedule`.
+- **The prompts for an AI say it too** (`prompt/en.md`, `prompt/fr.md`):
+  the train in three candidates, the recruiter of each town, a place for
+  every meal (without one it is had on the way), the return to the hotel as
+  a candidate at the end of the evening, and one file for each train when
+  there is a choice of trains, which does not tie a departure to its
+  arrival.
+- **`recruiter-idle-max` says what it counts**: the free time inside the
+  day of the recruiter who has the most of it, all their waits of that day
+  together and not the longest of them. The objective is what it was; its
+  descriptions read as if it were the longest single wait.
+
 ## [0.62.0] - 2026-12-25 "Mrs. Penelope Puff" 🐡
 
 The search can start as if every meeting lasted the longest one.
