@@ -70,6 +70,19 @@ type Profile struct {
 	// of a recruiter, or of the day of a recruiter with a break, takes
 	// everybody in it, whatever it is.
 	Ruin int
+	// LongStart makes the search start, from an empty schedule, as if
+	// every meeting lasted as long as the longest one of the problem: a
+	// greedy plans the candidates so, on the grid of the problem, and the
+	// construction, in its usual order, gives each of them the starts it
+	// found, with the lengths the meetings really have, when their plan
+	// holds; when the interviews, now further apart, break the maximum gap
+	// of the candidates, each is brought forward to the latest start that
+	// gap allows, the same day. A candidate whose plan holds neither way
+	// is placed as usual, at their turn, and so are the required ones,
+	// first and whatever plan they had; the usual refinement follows. It
+	// does nothing when every meeting lasts the same, or when the search
+	// keeps an interview of a schedule to start from, fixed or not.
+	LongStart bool
 }
 
 // DefaultProfile returns the profile of the search when none is given.

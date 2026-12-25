@@ -7,6 +7,35 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.62.0] - 2026-12-25 "Mrs. Penelope Puff" 🐡
+
+The search can start as if every meeting lasted the longest one.
+
+### Added
+
+- **A long start, among the settings of a profile of the moves**
+  (`long-start: true` in a profile file, off by default), for the problems
+  whose meetings do not all last the same. From an empty schedule, a first
+  greedy plans every candidate as if each meeting lasted as long as the
+  longest one, on the grid of the problem; the meetings then get the
+  lengths they have. In the usual order of the construction, a candidate
+  keeps the starts found so or, when their interviews are now too far
+  apart for `max-gap`, has each brought forward as late as that gap allows,
+  the same day; one whose plan holds neither way is placed as usual, at
+  their turn, and so are the required candidates, first and whatever plan
+  they had. The usual refinement follows. Nothing changes when
+  every meeting lasts the same, nor when the search keeps an interview of
+  a schedule it starts from, fixed or not; the default profile does not
+  have it, and its schedules are those of 0.61.0. In the library,
+  `Profile.LongStart`.
+  Measured before it was given a name among the profiles built in, on
+  generated problems of two and three lengths, with paired seeds and a
+  protocol written first, it gave no better schedules than the usual start
+  in the same time, and worse ones on some problems where everything fits
+  and the gaps are free: the interviews it spreads take more recruiter-days
+  than the search brings back. It is then no profile built in, only a
+  setting to try on one's own problems.
+
 ## [0.61.0] - 2026-12-20 "Winston Wolfe" 🧹
 
 Four defects of the progress, of the replannings and of their budget,

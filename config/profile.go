@@ -15,6 +15,7 @@ var profileKeys = shape{
 	"retime": nil, "wave": nil, "exact": nil, "kempe": nil, "swap": nil, "reassign": nil, "chain": nil,
 	"recompose": nil, "cut-from": nil,
 	"history": nil, "stall": nil, "shake": nil, "noise": nil, "ruin": nil,
+	"long-start": nil,
 }
 
 // profileFile is a profile file: the settings it changes on its base.
@@ -35,6 +36,7 @@ type profileFile struct {
 	Shake     *int     `yaml:"shake"`
 	Noise     *int     `yaml:"noise"`
 	Ruin      *int     `yaml:"ruin"`
+	LongStart *bool    `yaml:"long-start"`
 }
 
 // ReadProfile reads a profile of the search (see planning.Profile), in
@@ -46,6 +48,7 @@ type profileFile struct {
 //	exact: 0.05     # a share, from 0 to 1
 //	kempe: 0
 //	history: 2000   # moves
+//	long-start: true # start as if every meeting lasted the longest one
 func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	doc, err := parse(data)
 	if err != nil {
@@ -101,6 +104,10 @@ func ReadProfile(data []byte, name string) (planning.Profile, error) {
 		if s.from != nil {
 			*s.to = *s.from
 		}
+	}
+
+	if f.LongStart != nil {
+		pr.LongStart = *f.LongStart
 	}
 
 	if err := pr.Validate(); err != nil {

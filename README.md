@@ -1289,6 +1289,7 @@ half-days, the output says when the candidates of each leave: `leave at
   shake: 3          # …of 3 moves kept whatever they cost
   noise: 8          # one candidate in 8 put back at random; 0: never
   ruin: 20          # the most candidates a ruin drawn at random takes out
+  long-start: false # true: start as if every meeting lasted the longest one
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
   profile. With `-moves`, which shows what each kind of move did, it is the
@@ -1296,6 +1297,21 @@ half-days, the output says when the candidates of each leave: `leave at
   never makes the schedule better may still be needed: it moves the search
   at the same score, for the others to improve on. Only a measurement on
   paired seeds tells.
+
+  `long-start` is for the problems whose meetings do not all last the same.
+  From an empty schedule, the search first plans every candidate as if each
+  meeting lasted as long as the longest one, then gives the meetings the
+  lengths they have: in the usual order of its construction, a candidate
+  keeps the starts found so or, when their interviews are now too far apart
+  for `max-gap`, has each brought forward as late as that gap allows, the
+  same day; one whose plan holds neither way is placed as usual, at their
+  turn, and so are the `required` candidates, first. It
+  changes nothing when every meeting lasts the same, nor when the search
+  keeps an interview of a schedule it starts from (`-start`), fixed or not.
+  On the problems it was measured on, it gave no better schedules than the
+  usual start in the same time, and worse ones where everything fits and
+  the gaps are free: it is a setting to try on your own problems, with
+  paired seeds, and no profile built in.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
   found so far, as if the timeout had been reached, and writes its files; the
   exit code, 130, tells a script that the search was cut short. A second

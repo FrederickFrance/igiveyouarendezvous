@@ -1407,6 +1407,56 @@ func (p *Problem) length(requests []int, o Options) time.Duration {
 	return length
 }
 
+// long returns the problem where every meeting lasts as long as the
+// longest one of p, and false when they all last the same already (see
+// Profile.LongStart). The lengths are changed where they are written, a
+// request's or a candidate's staying one of its own, so that the problem
+// is valid wherever p is; every recruiter has one, so that the default
+// length of the options no longer counts.
+func (p *Problem) long(o Options) (*Problem, bool) {
+	if o.Duration == 0 {
+		o.Duration = DefaultDuration
+	}
+
+	longest, shortest := time.Duration(0), time.Duration(0)
+
+	for r := range p.Requests {
+		d := p.requestDuration(r, o)
+		longest = max(longest, d)
+
+		if r == 0 || d < shortest {
+			shortest = d
+		}
+	}
+
+	if longest == shortest {
+		return nil, false
+	}
+
+	q := *p
+	q.Recruiters = slices.Clone(p.Recruiters)
+	q.Candidates = slices.Clone(p.Candidates)
+	q.Requests = slices.Clone(p.Requests)
+
+	for h := range q.Recruiters {
+		q.Recruiters[h].Duration = longest
+	}
+
+	for c := range q.Candidates {
+		if q.Candidates[c].Duration > 0 {
+			q.Candidates[c].Duration = longest
+		}
+	}
+
+	for r := range q.Requests {
+		if q.Requests[r].Duration > 0 {
+			q.Requests[r].Duration = longest
+		}
+	}
+
+	return &q, true
+}
+
 // requestDuration returns the length of request r: its own, the
 // candidate's, or the recruiter's.
 func (p *Problem) requestDuration(r int, o Options) time.Duration {
