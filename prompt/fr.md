@@ -54,7 +54,7 @@ a des valeurs par défaut) :
 - **Une disponibilité est une contrainte, pas une décision.** Donne à une
   personne ou à un lieu ses horaires réels, et laisse la recherche choisir le
   jour et l'heure. Écrire une seule date et une fenêtre juste assez large pour
-  la durée (`duration: 75m` avec `availability: {2026-12-23: 11:00-12:30}`) ne
+  la durée (`duration: 75m` avec `availability: {2027-12-15: 11:00-12:30}`) ne
   laisse rien à choisir : le fichier est alors un planning écrit à la main, que
   le programme se contente de recopier. Ne mets une date que quand la date est
   elle-même la contrainte (« le marché ferme le 23 », « elle n'est là que
@@ -138,8 +138,9 @@ a des valeurs par défaut) :
   recruteurs » est `recruiter-idle-spread`, et il va avec `recruiter-idle`
   juste après lui, puisqu'un partage égal ne dit rien de la quantité
   d'attente : `[meetings, recruiter-idle-spread, recruiter-idle]`.
-  « Personne ne doit attendre longtemps » est `recruiter-idle-max`, la plus
-  longue attente de la journée d'un recruteur, avec `recruiter-idle` après
+  « Personne ne doit attendre longtemps » est `recruiter-idle-max`, le
+  temps d'attente de la journée du recruteur qui attend le plus (toutes ses
+  attentes du jour ensemble, pas la plus longue), avec `recruiter-idle` après
   lui aussi : `[meetings, recruiter-idle-max, recruiter-idle]`. Sauf si les
   attentes doivent être égales, préfère-le à l'écart, qui fait attendre
   plus ceux qui attendent peu. « Les candidats arrivent tous à l'ouverture
@@ -245,8 +246,49 @@ Réunions, enregistrements et tournages :
   part et d'autre est quand même compté à travers. Donner la gare au train
   facture le voyage deux fois, une fois dans sa durée et une fois dans le
   trajet au départ de la gare. Gardez sa fenêtre comme horaire
-  (`availability: {2026-12-22: 09:10-10:15}` pour un trajet de 1h05, ce qui
-  l'épingle) et mettez `required: true`.
+  (`availability: {2027-12-14: 09:20-10:15}` pour un voyage de 55 minutes,
+  ce qui l'épingle) et mettez `required: true`.
+- **Un train qui part à une heure, c'est trois candidats, pas un.** Un
+  trajet est une durée, pas un horaire : à lui seul, il laisse le groupe
+  être dans l'autre ville une heure plus tard à n'importe quelle heure de
+  n'importe quel jour, par un train que personne n'a pris, ou quitter
+  l'hôtel dix minutes avant le train. Écrivez donc, chacun avec
+  `required: true` et une fenêtre exactement de sa longueur : le quai, avec
+  pour `place` la gare de départ, quelques minutes avant ; le voyage, sans
+  `place` ; la descente, avec pour `place` la gare d'arrivée, à l'heure
+  d'arrivée. Quand le groupe a un `min-gap`, laissez cet écart entre les
+  trois, sinon ils ne peuvent pas se suivre et la recherche finit sur une
+  erreur (`required, and left out of the schedule`). Même chose pour
+  l'arrivée du premier jour : un candidat à la gare quand le
+  train arrive, sinon la première visite commence à l'autre bout de la
+  ville à la minute où la journée s'ouvre.
+- **Un recruteur par ville, qui dit quand le groupe y est.** Nommez-le
+  « Dans la ville voisine », donnez-lui les heures entre les deux trains
+  (`availability: {2027-12-14: 10:20-16:55}`), et mettez-le dans le `meet` de
+  chaque visite de cette ville, à côté du groupe et du lieu, dans une
+  visite tenue `together: true`. Rien ne se visite alors dans une ville
+  avant que le train y arrive ni après qu'il en est reparti, et changer de
+  train change ces heures et les fenêtres de ses étapes, et aucun horaire
+  d'ouverture.
+  Sans lui, il faut rogner les horaires d'ouverture de chaque lieu de la
+  ville à la durée du séjour, jour par jour.
+- **Un repas a un lieu, comme une visite.** Sans lieu, il se passe en
+  route, et se prend dans le tram entre deux visites. Quand il peut se
+  prendre dans plusieurs quartiers, faites-en un choix dont chaque
+  alternative a son `place`, en une seule rencontre (`together: true`,
+  sinon le groupe et la table font deux entretiens) : `meet: {Nous: {},
+  Déjeuner près de la gare: {choice: déjeuner, place: Gare}, Déjeuner en
+  vieille ville: {choice: déjeuner, place: Vieille ville}}`.
+- **Le retour à l'hôtel le soir est un candidat lui aussi** : `required:
+  true`, `place` l'hôtel, quelques minutes, avec la fenêtre de la soirée
+  (`availability: {2027-12-13: 19:30-21:00}`). Rien d'autre ne ramène le
+  groupe : la journée finirait là où se trouve la dernière visite. C'est
+  une étape de plus et non la fin de la journée : quand une visite est
+  encore ouverte après, épinglez-le aux dernières minutes de la soirée
+  (`20:45-21:00`). De même le matin quand la journée doit partir de
+  l'hôtel.
+- **Un choix entre plusieurs trains ne relie pas un départ à son
+  arrivée** : écrivez un fichier par train, et comparez les plannings.
 
 Sorties et voyages (le groupe est un recruteur, chaque lieu aussi, chaque
 visite un candidat) :

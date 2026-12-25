@@ -53,7 +53,7 @@ has defaults):
 - **An availability is a constraint, not a decision.** Give a person or a
   place the hours they are really open, and let the search choose the day and
   the time. Writing one date and a window just wide enough for the length
-  (`duration: 75m` with `availability: {2026-12-23: 11:00-12:30}`) leaves the
+  (`duration: 75m` with `availability: {2027-12-15: 11:00-12:30}`) leaves the
   search nothing to choose: the file is then a schedule written by hand, and
   the program only copies it back. Write a date only when the date is itself
   the constraint ("the market closes on the 23rd", "she is only there on
@@ -128,7 +128,8 @@ has defaults):
   with `recruiter-idle` right after it, since an even share says nothing
   of how much waiting there is: `[meetings, recruiter-idle-spread,
   recruiter-idle]`. "Nobody should be left waiting for long" is
-  `recruiter-idle-max`, the longest wait of a recruiter's day, with
+  `recruiter-idle-max`, the waiting of the recruiter who waits most in a
+  day (all their waits of that day together, not the longest one), with
   `recruiter-idle` after it as well: `[meetings, recruiter-idle-max,
   recruiter-idle]`. Unless the waits must be equal, prefer it to the
   spread, which makes those who wait little wait more. "The candidates
@@ -225,8 +226,46 @@ Meetings, recordings and shoots:
   on either side is still counted across it. Giving the train the station
   instead charges the ride twice, once in its own length and once again in
   the journey out of the station. Keep its window as its timetable
-  (`availability: {2026-12-22: 09:10-10:15}` for a 1h05 ride, which pins
-  it) and mark it `required: true`.
+  (`availability: {2027-12-14: 09:20-10:15}` for a ride of 55 minutes,
+  which pins it) and mark it `required: true`.
+- **A train that leaves at an hour is three candidates, not one.** A
+  journey is a length and no timetable: by itself it lets the group be in
+  the other town an hour later at any time of any day, on a train nobody
+  took, or leave the hotel ten minutes before the train. So write, each
+  `required: true` and each with a window just as long as itself: the
+  platform, with `place` the station it leaves from, a few minutes before;
+  the ride, with no `place`; getting off, with `place` the station it
+  arrives at, when it arrives. When the group has a `min-gap`, leave that
+  gap between the three, or they cannot follow one another and the search
+  ends on an error (`required, and left out of the schedule`). The same
+  goes for the arrival on the first day: a candidate at
+  the station when the train gets in, or the first visit starts across
+  town the minute the day opens.
+- **One recruiter for each town, who says when the group is there.** Name
+  it "In the next town", give it the hours between the two trains
+  (`availability: {2027-12-14: 10:20-16:55}`), and put it in the `meet` of
+  every visit of that town, beside the group and the place, in a visit
+  held `together: true`. Nothing is then visited in a town before the train
+  gets there or after it has left, and changing a train changes these hours
+  and the windows of its steps, and no opening hours. Without it,
+  every place of the town needs its opening hours cut down to the stay, day
+  by day.
+- **A meal has a place, like a visit.** Without one it happens on the way,
+  and is eaten on the tram between two visits. When it may be had in
+  several quarters, make it a choice whose alternatives each have their
+  `place`, in one meeting (`together: true`, or the group and the table
+  are two interviews): `meet: {Us: {}, Lunch by the station: {choice:
+  lunch, place: Station}, Lunch in the old town: {choice: lunch, place:
+  Old town}}`.
+- **Coming back to the hotel at night is a candidate too**: `required:
+  true`, `place` the hotel, a few minutes long, with the window of the
+  evening (`availability: {2027-12-13: 19:30-21:00}`). Nothing else brings
+  the group back: the day would end wherever the last visit is. It is one
+  more stop and not the end of the day: when a visit is still open after
+  it, pin it to the last minutes of the evening (`20:45-21:00`). The same
+  in the morning when the day must start from the hotel.
+- **A choice between several trains does not tie a departure to its
+  arrival**: write one file for each train, and compare the schedules.
 
 Outings and trips (the group is a recruiter, every place a recruiter
 too, every visit a candidate):

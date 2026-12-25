@@ -29,16 +29,56 @@ func (f *File) Doubts(dates []string) []planning.Doubt {
 	var out []planning.Doubt
 
 	for _, r := range f.Recruiters {
+		out = append(out, daysOffDoubt(r.Name, r.Value.Availability)...)
 		out = append(out, f.droppedDoubts(r.Name, r.Value.Availability, dates)...)
 	}
 
 	for _, c := range f.Candidates {
+		out = append(out, daysOffDoubt(c.Name, c.Value.Availability)...)
 		out = append(out, f.droppedDoubts(c.Name, c.Value.Availability, dates)...)
+	}
+
+	// A jury met by its name sits at times of its own, written as those of
+	// a person are.
+	for _, panel := range f.Panels.Named {
+		out = append(out, daysOffDoubt(panel.Name, panel.Value.Availability)...)
 	}
 
 	out = append(out, f.closedDoubt(dates)...)
 
 	return append(out, f.deadDefaultDoubt()...)
+}
+
+// daysOffDoubt reports an availability by date that lists days off only,
+// each with none: what one writes for somebody away on those days and there
+// on the others, when a person given by date is away on every date that is
+// not listed, and so never there at all. The correction is to list the
+// days they are there. An availability by date that lists no day at all,
+// {}, is the same slip with nothing left of it, and is told too.
+func daysOffDoubt(name string, a Availability) []planning.Doubt {
+	if a.Dates == nil {
+		return nil
+	}
+
+	if len(a.Dates) == 0 {
+		return []planning.Doubt{{
+			About: name,
+			Text: "the availability is written by date and lists no day, so they are never there — list the days " +
+				"they are there, with their hours, or leave the key out when they are there every day",
+		}}
+	}
+
+	for _, hours := range a.Dates {
+		if len(hours) > 0 {
+			return nil
+		}
+	}
+
+	return []planning.Doubt{{
+		About: name,
+		Text: "the availability lists only days off, with none: by date, the days that are not listed are days off " +
+			"too, so they are never there — list the days they are there, with their hours, and leave the days off out",
+	}}
 }
 
 // closedDoubt reports the dates of the period that closed lists and that

@@ -26,6 +26,72 @@ func doubtsOf(t *testing.T, text string) []string {
 	return out
 }
 
+// An availability by date that lists only days off, with none, makes
+// somebody away the whole period, the days that are not listed being days
+// off too: said, with what to write. A day off beside days with hours is
+// no slip, and neither is none alone, for somebody who is never there.
+func TestDoubtsOnAnAvailabilityOfDaysOffOnly(t *testing.T) {
+	t.Parallel()
+
+	doubts := doubtsOf(t, `
+from: 2026-12-21
+to: 2026-12-23
+recruiters:
+  Us:
+  Closed: {availability: none}
+  Guide: {availability: {2026-12-22: none}}
+candidates:
+  Museum:
+    meet: [Us]
+    availability:
+      2026-12-21: none
+      2026-12-22: 10:00-12:00
+  Walk:
+    meet: [Us]
+    availability:
+      2026-12-21: none
+      2026-12-23: none
+  Shut: {meet: [Closed, Guide]}
+`)
+
+	const only = ": the availability lists only days off, with none: by date, the days that are not " +
+		"listed are days off too, so they are never there — list the days they are there, with their hours, and " +
+		"leave the days off out"
+
+	require.Equal(t, []string{"Guide" + only, "Walk" + only}, doubts)
+}
+
+// A jury met by its name sits at times of its own, and days off alone make
+// it sit never: said as for a person, where -check found nothing and the
+// search answered that its members were never free together. And an
+// availability by date that lists no day, {}, is somebody never there.
+func TestDoubtsOnTheDaysOffOfAJuryAndOnNoDayAtAll(t *testing.T) {
+	t.Parallel()
+
+	doubts := doubtsOf(t, `
+from: 2026-12-21
+to: 2026-12-23
+recruiters:
+  Ada:
+  Bo:
+  Dee: {availability: {}}
+panels:
+  Jury: {members: [Ada, Bo], availability: {2026-12-22: none}}
+  Board: {members: [Ada, Bo], availability: {2026-12-22: none, 2026-12-23: 09:00-12:00}}
+candidates:
+  Cy: {meet: [Jury]}
+  Eve: {meet: [Board]}
+  Flo: {meet: [Dee]}
+`)
+
+	require.Equal(t, []string{
+		"Dee: the availability is written by date and lists no day, so they are never there — list the days " +
+			"they are there, with their hours, or leave the key out when they are there every day",
+		"Jury: the availability lists only days off, with none: by date, the days that are not listed are days " +
+			"off too, so they are never there — list the days they are there, with their hours, and leave the days off out",
+	}, doubts)
+}
+
 // An availability given for a date the file closes is read and dropped, and
 // the three ways a date can be closed need three corrections, so each says
 // which key closed it. A day of the week closed by default says so: a file
