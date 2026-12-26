@@ -3,7 +3,9 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -97,6 +99,110 @@ func (a *Availability) unmarshal(n *yaml.Node) error {
 	}
 
 	return nil
+}
+
+// Places is where somebody is at the start, or at the end, of their days:
+// one place for every day (Every), or a place by date (Dates), the dates
+// that are not listed being days without one.
+type Places struct {
+	Every string
+	Dates map[string]string
+}
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (p *Places) UnmarshalYAML(n *yaml.Node) error { return own(p.unmarshal(n)) }
+
+func (p *Places) unmarshal(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		if p.Every = NormalizeName(n.Value); p.Every == "" {
+			return fmt.Errorf("line %d: a place is expected, or a place for each date", n.Line)
+		}
+
+		return nil
+	}
+
+	if n.Kind != yaml.MappingNode || len(n.Content) == 0 {
+		return fmt.Errorf("line %d: a place is expected, or a place for each date", n.Line)
+	}
+
+	p.Dates = make(map[string]string)
+
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		key, value := n.Content[i], n.Content[i+1]
+
+		date, err := ParseDate(key.Value)
+		if err != nil {
+			return fmt.Errorf("line %d: %w", key.Line, err)
+		}
+
+		if _, dup := p.Dates[date]; dup {
+			return fmt.Errorf("line %d: %s is given twice", key.Line, date)
+		}
+
+		if value.Kind == yaml.AliasNode && value.Alias != nil { // a place written once, &hotel, and named again, *hotel
+			value = value.Alias
+		}
+
+		// Nothing after the colon is no place, and neither is "~": a day
+		// without one is a date left out.
+		place := NormalizeName(value.Value)
+		if value.Kind != yaml.ScalarNode || value.ShortTag() == "!!null" || place == "" {
+			return fmt.Errorf("line %d: a place is expected: leave the date out for a day without one", key.Line)
+		}
+
+		p.Dates[date] = place
+	}
+
+	return nil
+}
+
+// byDay returns the place of each day of the period of dates, empty for a
+// day without one, as planning wants it (see planning.Bases);
+// nil when p is not set. A date outside the period is left out, as it is
+// for an availability: the same file is planned over a part of its dates.
+// Without dates, the file plans one day without date, which a place by
+// date says nothing of: an error, as it is for an availability.
+func (p Places) byDay(dates []string) ([]string, error) {
+	if p.Every == "" && p.Dates == nil {
+		return nil, nil
+	}
+
+	if len(dates) == 0 {
+		if p.Dates != nil {
+			return nil, errors.New("the place is given by date: give the period to plan")
+		}
+
+		return []string{p.Every}, nil
+	}
+
+	out := make([]string, len(dates))
+
+	for d, date := range dates {
+		out[d] = p.Every
+
+		if p.Dates != nil {
+			out[d] = p.Dates[date]
+		}
+	}
+
+	return out, nil
+}
+
+// named lists the places of p, each once.
+func (p Places) named() []string {
+	var out []string
+
+	if p.Every != "" {
+		out = append(out, p.Every)
+	}
+
+	for _, date := range slices.Sorted(maps.Keys(p.Dates)) {
+		if place := p.Dates[date]; !slices.Contains(out, place) {
+			out = append(out, place)
+		}
+	}
+
+	return out
 }
 
 // Duration is a length of time: "45m", "1h30", "1h30m" or a number of

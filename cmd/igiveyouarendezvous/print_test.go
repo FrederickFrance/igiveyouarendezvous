@@ -141,6 +141,93 @@ func TestImpossibleMeetings(t *testing.T) {
 	require.Equal(t, "\nImpossible, available at no time of the period: Guest\n", b.String())
 }
 
+// A meeting may be impossible for a journey alone, from where a recruiter
+// starts the day or to where they end it, the hours meeting well enough:
+// said apart, with the keys to look at, and not as hours that never meet.
+// The schedule tells which (Schedule.OutOfReach), meeting by meeting: the
+// museum is out of reach with the group and its hours never meet those of
+// the guide, so it is on both lines, each with its own.
+func TestImpossibleMeetingsOutOfReachOfWhereTheDayStarts(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{
+			{Name: "Us", Bases: &planning.Bases{StartsAt: []string{"Hotel"}}},
+			{Name: "Guide"},
+		},
+		Candidates: []planning.Candidate{{Name: "Museum", Place: "Museum"}, {Name: "Walk"}, {Name: "Castle", Place: "Castle"}},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0}, {Candidate: 1, Recruiter: 0}, {Candidate: 2, Recruiter: 1}, {Candidate: 0, Recruiter: 1},
+		},
+	}
+
+	var b strings.Builder
+	printImpossible(&b, p, &planning.Schedule{Impossible: []int{0, 1, 2, 3}, OutOfReach: []int{0}})
+	require.Equal(t, "\nImpossible, never free together long enough: Walk (Us), Castle (Guide), Museum (Guide)\n"+
+		"Impossible, never free together long enough once the journey from where the day starts, or to where it "+
+		"ends, is counted (starts-at, ends-at): Museum (Us)\n", b.String())
+
+	b.Reset()
+	printImpossible(&b, p, &planning.Schedule{Impossible: []int{0}, OutOfReach: []int{0}})
+	require.Equal(t, "\nImpossible, never free together long enough once the journey from where the day starts, or "+
+		"to where it ends, is counted (starts-at, ends-at): Museum (Us)\n", b.String())
+
+	// A place and a recruiter who starts somewhere do not make a journey
+	// the reason: the schedule says it, or the hours are.
+	b.Reset()
+	printImpossible(&b, p, &planning.Schedule{Impossible: []int{0}})
+	require.Equal(t, "\nImpossible, never free together long enough: Museum (Us)\n", b.String())
+}
+
+// The program says which, from a file to its output. The defence is held
+// before one of two juries, each in its room, half an hour from the inn
+// where one member of each wakes up, and the candidate is free from nine
+// to ten: the journey of the second member, who is not the one the meeting
+// is named after, is all that forbids it. The breakfast is at the inn
+// itself, in hours that never meet: no journey is to blame.
+//
+// Both were once on the wrong line: the program looked for a place and at
+// the first recruiter of the meeting, and at the place of the candidate
+// when an alternative has its own.
+func TestTheProgramSaysWhichMeetingsAJourneyAloneForbids(t *testing.T) {
+	t.Parallel()
+
+	problem := `from: 2027-12-13
+day: 09:00-18:00
+duration: 1h
+travel:
+  journeys:
+    - [Inn, Museum, 30m]
+    - [Inn, Castle, 30m]
+    - [Museum, Castle, 30m]
+panels:
+  Jury A: {members: [Lead, Second], place: Museum}
+  Jury B: {members: [Lead, Third], place: Castle}
+recruiters:
+  Lead:
+  Second:
+    starts-at: Inn
+  Third:
+    starts-at: Inn
+  Us:
+    starts-at: Inn
+    availability: 14:00-18:00
+candidates:
+  Defence:
+    meet: {Jury A: {choice: jury}, Jury B: {choice: jury}}
+    availability: 09:00-10:00
+  Breakfast:
+    meet: [Us]
+    place: Inn
+    availability: 09:00-10:00
+`
+
+	var out, notes bytes.Buffer
+	require.NoError(t, run(t.Context(), []string{"-seed", "1", "-iterations", "300", "-"}, strings.NewReader(problem), &out, &notes))
+	require.Contains(t, out.String(), "\nImpossible, never free together long enough: Breakfast (Us)\n")
+	require.Contains(t, out.String(), "\n"+impossibleFar+" Defence (Lead + Second, Lead + Third)\n")
+}
+
 // The warning has to show even when every meeting is planned: that is
 // exactly when a journey that does not hold goes unnoticed.
 func TestShortcutsAreReportedEvenWhenAllIsPlanned(t *testing.T) {

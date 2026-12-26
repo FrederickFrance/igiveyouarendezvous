@@ -123,6 +123,7 @@ const texts = {
     membersAway: "Team members who are not there:",
     absent: "Impossible, available at no time of the period:",
     impossible: "Impossible, never free together long enough:",
+    far: "Impossible, never free together long enough once the journey from where the day starts, or to where it ends, is counted (starts-at, ends-at):",
     empty: "No interview could be planned.",
     textSummary: "Text output of the program",
     downloadsLabel: "Download:",
@@ -216,6 +217,7 @@ const texts = {
     membersAway: "Membres d'équipe absents :",
     absent: "Impossible, disponible à aucun moment de la période :",
     impossible: "Impossible, jamais libres ensemble assez longtemps :",
+    far: "Impossible, jamais libres ensemble assez longtemps une fois compté le trajet depuis le lieu où la journée commence, ou vers celui où elle finit (starts-at, ends-at) :",
     empty: "Aucun entretien n'a pu être planifié.",
     textSummary: "Sortie texte du programme",
     downloadsLabel: "Télécharger :",
@@ -950,6 +952,7 @@ function showSchedule(result) {
         ["membersAway", "Team members who are not there:"],
         ["absent", "Impossible, available at no time of the period:"],
         ["impossible", "Impossible, never free together long enough:"],
+        ["far", "Impossible, never free together long enough once the journey from where the day starts, or to where it ends, is counted (starts-at, ends-at):"],
       ]) {
         if (line.startsWith(prefix)) {
           return `${t(key)}${oneOf(line.slice(prefix.length))}`;

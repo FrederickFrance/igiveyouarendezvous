@@ -255,6 +255,7 @@ func (d *desks) outAt(s *Schedule, shown []int) *Schedule {
 
 	o.Unscheduled = d.outRequests(s.Unscheduled, held)
 	o.Impossible = d.outRequests(s.Impossible, held)
+	o.OutOfReach = d.outRequests(s.OutOfReach, held)
 	o.Absent.Recruiters = nil
 
 	for _, h := range s.Absent.Recruiters {
@@ -410,6 +411,7 @@ func (d *desks) in(p *Problem, s *Schedule) *Schedule {
 
 	o.Unscheduled = d.inRequests(s.Unscheduled)
 	o.Impossible = d.inRequests(s.Impossible)
+	o.OutOfReach = d.inRequests(s.OutOfReach)
 
 	for _, iv := range o.Interviews { // a request held at a desk is not at the others
 		for _, r := range iv.Requests {

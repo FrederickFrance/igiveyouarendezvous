@@ -155,6 +155,14 @@ func TestTheSchemaRejectsWhatTheCodeRejects(t *testing.T) {
 		"recruiters: {R: , S: }\ncandidates:\n  A: {meet: [R, [S, [R]]]}",
 		"recruiters: {R: }\ncandidates:\n  A: {meet: {R: {choice: }}}",
 		"recruiters: {R: , S: }\ncandidates:\n  A: {meetings: [{with: [R, [S]]}]}",
+		"recruiters:\n  R: {starts-at: ''}\ncandidates: {}",
+		"recruiters:\n  R: {starts-at: '  '}\ncandidates: {}",
+		"recruiters:\n  R: {ends-at: [Inn]}\ncandidates: {}",
+		"recruiters:\n  R: {ends-at: {}}\ncandidates: {}",
+		"recruiters:\n  R: {starts-at: {soon: Inn}}\ncandidates: {}",
+		"recruiters:\n  R: {starts-at: {2026-11-03: }}\ncandidates: {}",
+		"recruiters:\n  R: {ends-at: {2026-11-03: [Inn]}}\ncandidates: {}",
+		"recruiters:\n  R: {ends-at: {2026-11-03: '  '}}\ncandidates: {}",
 	} {
 		require.Error(t, problem.Validate(asJSON(t, []byte(text))), text)
 

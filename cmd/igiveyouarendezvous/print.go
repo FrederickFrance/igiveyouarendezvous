@@ -468,9 +468,13 @@ func printImpossible(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		fmt.Fprintf(w, "Impossible, available at no time of the period: %s\n", strings.Join(names, ", "))
 	}
 
-	never := map[int][]string{}
-
-	var order []int
+	// A meeting may be out of reach for a journey alone, from where a
+	// recruiter starts the day or to where they end it: said apart, so
+	// that nobody looks for hours that do not meet when they do.
+	lines := [2]struct {
+		never map[int][]string
+		order []int
+	}{{never: map[int][]string{}}, {never: map[int][]string{}}}
 
 	for _, r := range impossible {
 		req := p.Requests[r]
@@ -478,26 +482,39 @@ func printImpossible(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 			continue // explained above
 		}
 
-		if _, ok := never[req.Candidate]; !ok {
-			order = append(order, req.Candidate)
+		line := &lines[0]
+		if slices.Contains(s.OutOfReach, r) {
+			line = &lines[1]
 		}
 
-		if name := requestName(p, req); !slices.Contains(never[req.Candidate], name) { // once, whatever the meetings
-			never[req.Candidate] = append(never[req.Candidate], name)
+		if _, ok := line.never[req.Candidate]; !ok {
+			line.order = append(line.order, req.Candidate)
+		}
+
+		if name := requestName(p, req); !slices.Contains(line.never[req.Candidate], name) { // once, whatever the meetings
+			line.never[req.Candidate] = append(line.never[req.Candidate], name)
 		}
 	}
 
-	if len(order) == 0 {
-		return
-	}
+	for i, opening := range []string{"Impossible, never free together long enough:", impossibleFar} {
+		var parts []string
 
-	parts := make([]string, len(order))
-	for i, c := range order {
-		parts[i] = fmt.Sprintf("%s (%s)", p.Candidates[c].Name, strings.Join(never[c], ", "))
-	}
+		for _, c := range lines[i].order {
+			parts = append(parts, fmt.Sprintf("%s (%s)", p.Candidates[c].Name, strings.Join(lines[i].never[c], ", ")))
+		}
 
-	fmt.Fprintf(w, "Impossible, never free together long enough: %s\n", strings.Join(parts, ", "))
+		if len(parts) > 0 {
+			fmt.Fprintf(w, "%s %s\n", opening, strings.Join(parts, ", "))
+		}
+	}
 }
+
+// impossibleFar opens the line of the meetings out of reach for the
+// journey alone. In one piece: the demo translates it, and a test looks
+// for it here as it is written there.
+//
+//nolint:lll // one line, to be found as it is printed
+const impossibleFar = "Impossible, never free together long enough once the journey from where the day starts, or to where it ends, is counted (starts-at, ends-at):"
 
 // withAbsent tells whether meeting req is impossible because it is held
 // with an absent recruiter: in a meeting of everybody at once (together),

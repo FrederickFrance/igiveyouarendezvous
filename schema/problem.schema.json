@@ -312,6 +312,14 @@
             "description": "The shortest time between two interviews of the recruiter, from the end of one to the start of the next, nights included: to write notes, to pack the gear (30m, 1h); the journeys between places come on top (see travel). 0 means none. In place of recruiter-min-gap.",
             "$ref": "#/$defs/duration"
           },
+          "starts-at": {
+            "description": "Where the recruiter is at the start of their days: a place for every day, or a place by date (the other days have none). An interview at a place (see place, on a candidate) then starts no sooner than the journey from there after the start of their day (see travel), the first time they are available that day (a break of the period is no time off of theirs). A date outside the period, or a day without interviews, is read and dropped, and -check says so. For the group of a trip: the hotel, each morning it wakes up there.",
+            "$ref": "#/$defs/places"
+          },
+          "ends-at": {
+            "description": "Where the recruiter is at the end of their days: a place for every day, or a place by date (the other days have none). An interview at a place is then over by the journey to there before the end of their day, the last time they are available that day. For the group of a trip: the hotel, each evening it sleeps there.",
+            "$ref": "#/$defs/places"
+          },
           "continuous": {
             "description": "For a guest (optional: true somewhere): once away from a visit of the day, away for the rest of it, rather than coming back to a later one. Without it, coming back is only avoided, between schedules as good on every objective.",
             "type": "boolean"
@@ -637,6 +645,24 @@
       "type": "string",
       "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
       "description": "A date: 2026-11-03."
+    },
+    "places": {
+      "description": "A place for every day, or a place by date: a date that is not listed is a day without one.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/date"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/name"
+          }
+        }
+      ]
     },
     "availability": {
       "description": "When the person is available: time spans valid every day, or time spans by date (absent on the other dates).",

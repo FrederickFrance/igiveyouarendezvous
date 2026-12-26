@@ -31,6 +31,8 @@ func (f *File) Doubts(dates []string) []planning.Doubt {
 	for _, r := range f.Recruiters {
 		out = append(out, daysOffDoubt(r.Name, r.Value.Availability)...)
 		out = append(out, f.droppedDoubts(r.Name, r.Value.Availability, dates)...)
+		out = append(out, f.baseDoubts(r.Name, "starts-at", r.Value.StartsAt, dates)...)
+		out = append(out, f.baseDoubts(r.Name, "ends-at", r.Value.EndsAt, dates)...)
 	}
 
 	for _, c := range f.Candidates {
@@ -153,25 +155,19 @@ func (f *File) deadDefaultDoubt() []planning.Doubt {
 	}}
 }
 
-// places lists the places the file knows, the candidates' first and then
-// those only the journeys name, each once. A journey may name a place
-// nobody is at, a way through, and the default answers for its pairs too.
+// places lists the places the file knows, those somebody is at first (see
+// visited) and then those only the journeys name, each once. A journey may
+// name a place nobody is at, a way through, and the default answers for
+// its pairs too.
 func (f *File) places() []string {
-	var out []string
-
-	add := func(place string) {
-		if place != "" && !slices.Contains(out, place) {
-			out = append(out, place)
-		}
-	}
-
-	for _, e := range f.Candidates {
-		add(e.Value.Place)
-	}
+	out := f.visited()
 
 	for _, j := range f.Travel.Journeys {
-		add(j.From)
-		add(j.To)
+		for _, place := range []string{j.From, j.To} {
+			if !slices.Contains(out, place) {
+				out = append(out, place)
+			}
+		}
 	}
 
 	return out
@@ -233,6 +229,62 @@ func (f *File) droppedDoubts(name string, a Availability, dates []string) []plan
 			About: name,
 			Text: fmt.Sprintf("free on %s, outside the period %s to %s: the hours are read and dropped — "+
 				"correct the date, or widen from and to", listDays(outside), dates[0], dates[len(dates)-1]),
+		})
+	}
+
+	return out
+}
+
+// baseDoubts reports what a place a recruiter starts their days from, or
+// ends them at (key starts-at or ends-at), says for nothing. A date the
+// program plans nothing on: the place is read and dropped, as the hours of
+// an availability are (see droppedDoubts). And any place at all when no
+// candidate is met at one: the journey counted is the one to the place of
+// a meeting, and there is none.
+func (f *File) baseDoubts(name, key string, p Places, dates []string) []planning.Doubt {
+	if len(p.named()) == 0 {
+		return nil
+	}
+
+	if len(f.met()) == 0 {
+		return []planning.Doubt{{
+			About: name,
+			Text: fmt.Sprintf("%s names %s, and no candidate is met at a place (key place): there is no journey "+
+				"to count, and the line changes nothing — give the candidates their places, or take it out",
+				key, strings.Join(p.named(), ", ")),
+		}}
+	}
+
+	if len(dates) == 0 {
+		return nil
+	}
+
+	var closed, outside []string
+
+	for _, date := range slices.Sorted(maps.Keys(p.Dates)) {
+		switch {
+		case !slices.Contains(dates, date):
+			outside = append(outside, dayName(date))
+		case !f.working(date):
+			closed = append(closed, dayName(date))
+		}
+	}
+
+	var out []planning.Doubt
+
+	if len(closed) > 0 {
+		out = append(out, planning.Doubt{
+			About: name,
+			Text: fmt.Sprintf("%s gives a place on %s, %s: the place is read and dropped — correct the date, "+
+				"or open the day", key, listDays(closed), noInterviews(len(closed))),
+		})
+	}
+
+	if len(outside) > 0 {
+		out = append(out, planning.Doubt{
+			About: name,
+			Text: fmt.Sprintf("%s gives a place on %s, outside the period %s to %s: the place is read and dropped — "+
+				"correct the date, or widen from and to", key, listDays(outside), dates[0], dates[len(dates)-1]),
 		})
 	}
 

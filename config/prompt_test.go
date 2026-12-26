@@ -31,14 +31,14 @@ func TestThePromptsSayHowToWriteATrip(t *testing.T) {
 			"**A train that leaves at an hour is three candidates, not one.**",
 			"**One recruiter for each town, who says when the group is there.**",
 			"**A meal has a place, like a visit.**",
-			"**Coming back to the hotel at night is a candidate too**",
+			"**Say where the group sleeps: `ends-at` and `starts-at`.**",
 			"**A choice between several trains does not tie a departure to its\n  arrival**",
 		}},
 		{"fr.md", "Nous", "Gare", "Vieille ville", []string{
 			"**Un train qui part à une heure, c'est trois ",
 			"**Un recruteur par ville, qui dit quand le groupe y est.**",
 			"**Un repas a un lieu, comme une visite.**",
-			"**Le retour à l'hôtel le soir est un candidat lui aussi**",
+			"**Dites où le groupe dort : `ends-at` et `starts-at`.**",
 			"**Un choix entre plusieurs trains ne relie pas un départ à son\n  arrivée**",
 		}},
 	} {

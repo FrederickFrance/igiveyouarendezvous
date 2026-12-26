@@ -75,6 +75,18 @@ recruiters:
     availability:
       2027-12-13: 11:50-21:00 # le train arrive à 11:50
       2027-12-14: 08:00-18:10 # le train du retour arrive à 18:10
+    # La nuit est à l'hôtel, et deux lignes le disent. Le premier jour y
+    # finit : aucune visite du soir ne peut finir si tard que l'hôtel, à
+    # 25 min de la vieille ville, soit hors de portée avant 21:00. Sans la
+    # ligne, un trajet ne se compte qu'entre deux visites, et rien ne nous
+    # ramènerait : les rues illuminées pourraient nous garder dehors
+    # jusqu'à 21:00. Le second jour en part : ici la chambre est rendue à
+    # l'hôtel en tout premier, donc la ligne dit seulement où l'on se
+    # réveille, et continue de le dire si cela change. Le premier jour
+    # commence à la descente d'un train et le second finit dans un train :
+    # ils n'ont pas de lieu d'où partir, ni où finir.
+    ends-at: {2027-12-13: Hôtel}
+    starts-at: {2027-12-14: Hôtel}
 
   # Où nous sommes, et quand. Chaque visite se tient avec sa ville : changez
   # un train, et ces horaires sont tout ce qu'il y a à changer pour les
@@ -106,7 +118,7 @@ recruiters:
       2027-12-14: 09:30-17:45
   Rues illuminées:
     availability: # les illuminations : le soir
-      2027-12-13: 16:30-20:30
+      2027-12-13: 16:30-21:00
   Musée de l'horlogerie:
     availability:
       2027-12-14: 10:00-18:00
@@ -129,13 +141,6 @@ candidates:
     required: true
     place: Hôtel
     availability: {2027-12-13: 13:00-15:00}
-  Retour à l'hôtel pour la nuit:
-    meet: [Nous, Réception]
-    together: true
-    duration: 15m
-    required: true
-    place: Hôtel
-    availability: {2027-12-13: 19:30-21:00}
   Chambre rendue:
     meet: [Nous, Réception]
     together: true

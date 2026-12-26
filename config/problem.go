@@ -148,6 +148,11 @@ type Recruiter struct {
 	// and no limit.
 	MinMeetings int `yaml:"min-meetings"`
 	MaxMeetings int `yaml:"max-meetings"`
+	// StartsAt and EndsAt are where they are at the start and at the end
+	// of their days: a place for every day, or a place by date (see
+	// planning.Bases).
+	StartsAt Places `yaml:"starts-at"`
+	EndsAt   Places `yaml:"ends-at"`
 	// Desks is how many interviews they hold at once, each at a desk of
 	// its own (see planning.Recruiter.Desks); nought or one, one at a time.
 	Desks int `yaml:"desks"`
@@ -306,7 +311,7 @@ var problemKeys = shape{
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
 	"rooms":         nil, "break-spread": nil, "precedences": nil,
-	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "continuous": nil, "capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil}},
+	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil}},
 	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
 }
@@ -593,6 +598,10 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 			r.Availability = spans
 		}
 
+		if err := e.Value.setBases(&r, dates); err != nil {
+			return nil, o, fmt.Errorf("line %d: recruiter %s: %w", e.Line, e.Name, err)
+		}
+
 		recruiters[e.Name] = h
 		p.Recruiters = append(p.Recruiters, r)
 	}
@@ -691,9 +700,29 @@ func (f *File) travel() planning.Travel {
 	return t
 }
 
-// PlacesWithoutJourney lists the places of the candidates that no journey
-// of travel names, when it lists some and has a default: the default then
-// applies to them, which may hide a typo.
+// setBases gives out where the recruiter starts and ends their days over
+// the period of dates (see planning.Bases), when the file names a place.
+func (r Recruiter) setBases(out *planning.Recruiter, dates []string) error {
+	starts, err := r.StartsAt.byDay(dates)
+	if err != nil {
+		return fmt.Errorf("starts-at: %w", err)
+	}
+
+	ends, err := r.EndsAt.byDay(dates)
+	if err != nil {
+		return fmt.Errorf("ends-at: %w", err)
+	}
+
+	if starts != nil || ends != nil {
+		out.Bases = &planning.Bases{StartsAt: starts, EndsAt: ends}
+	}
+
+	return nil
+}
+
+// PlacesWithoutJourney lists the places somebody is at (see visited) that
+// no journey of travel names, when it lists some and has a default: the
+// default then applies to them, which may hide a typo.
 func (f *File) PlacesWithoutJourney() []string {
 	if len(f.Travel.Journeys) == 0 || f.Travel.Default == nil {
 		return nil
@@ -701,13 +730,53 @@ func (f *File) PlacesWithoutJourney() []string {
 
 	var out []string
 
-	for _, e := range f.Candidates {
-		place := e.Value.Place
-		named := slices.ContainsFunc(f.Travel.Journeys, func(j Journey) bool { return j.From == place || j.To == place })
-
-		if place != "" && !named && !slices.Contains(out, place) {
+	for _, place := range f.visited() {
+		if !slices.ContainsFunc(f.Travel.Journeys, func(j Journey) bool { return j.From == place || j.To == place }) {
 			out = append(out, place)
 		}
+	}
+
+	return out
+}
+
+// visited lists the places somebody is at, each once: where the
+// candidates are met (see met), then where the recruiters start and end
+// their days.
+func (f *File) visited() []string {
+	out := f.met()
+
+	for _, e := range f.Recruiters {
+		for _, place := range slices.Concat(e.Value.StartsAt.named(), e.Value.EndsAt.named()) {
+			if !slices.Contains(out, place) {
+				out = append(out, place)
+			}
+		}
+	}
+
+	return out
+}
+
+// met lists the places the candidates are met at, each once: their own,
+// those of the alternatives of their choices and those of the panels.
+func (f *File) met() []string {
+	var out []string
+
+	add := func(place string) {
+		if place = NormalizeName(place); place != "" && !slices.Contains(out, place) {
+			out = append(out, place)
+		}
+	}
+
+	for _, e := range f.Candidates {
+		add(e.Value.Place)
+
+		for _, m := range e.Value.Meet {
+			add(m.Place)
+		}
+	}
+
+	for _, e := range f.Panels.Named {
+		add(e.Value.Place)
 	}
 
 	return out

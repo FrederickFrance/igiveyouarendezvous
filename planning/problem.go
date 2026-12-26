@@ -74,6 +74,52 @@ func Length(d time.Duration) string {
 	}
 }
 
+// Bases says where a recruiter is at the start and at the end of a day, by
+// day of the period: the hotel of a trip, the office they leave from and
+// come back to. On a day with a StartsAt, the journey from it to the place
+// of an interview (see Problem.Travel) has to fit between the start of the
+// recruiter's day and the interview; on a day with an EndsAt, the journey
+// from the place of an interview to it, between the interview and the end
+// of their day. The day of a recruiter runs from the first time they are
+// available that day to the last one, whatever the hours off in between;
+// a break of the period (Options.Breaks) is no time off of theirs.
+// Everybody of an interview is held to their own. An interview without a
+// place (see Candidate.Place) is held on the way, and is under neither. An
+// empty name, or a day past the end of the slice, is a day without one:
+// the first day of a trip starts from a train, not from the hotel.
+//
+// Every place named is one to link like those of the candidates (see
+// Travel), those of days past the period included. Nothing is counted
+// between the place a day ends at and another one the next day starts
+// from: the recruiter is said to be there. What a journey from or to such
+// a place alone forbids, Search tells apart (see Schedule.OutOfReach).
+type Bases struct {
+	StartsAt, EndsAt []string
+}
+
+// starts returns the places the days start from; nil without any.
+func (b *Bases) starts() []string {
+	if b == nil {
+		return nil
+	}
+
+	return b.StartsAt
+}
+
+// ends returns the places the days end at; nil without any.
+func (b *Bases) ends() []string {
+	if b == nil {
+		return nil
+	}
+
+	return b.EndsAt
+}
+
+// Named tells whether some day starts from a place or ends at one.
+func (b *Bases) Named() bool {
+	return slices.ContainsFunc(slices.Concat(b.starts(), b.ends()), func(place string) bool { return place != "" })
+}
+
 // Recruiter is a person who meets one candidate at a time, or several in
 // one sitting (see Capacity).
 type Recruiter struct {
@@ -99,6 +145,9 @@ type Recruiter struct {
 	// others. They may still come late or leave early. Without it the search
 	// only avoids it, between schedules equally good on every objective.
 	Continuous bool
+	// Bases says where the recruiter is at the start and at the end of
+	// their days (see Bases); nil, nowhere in particular.
+	Bases *Bases
 	// Capacity is how many candidates the recruiter receives at once, in
 	// one sitting, such as a group exercise or a presentation: they come
 	// and leave together, at the same place, and are of the same Track (see

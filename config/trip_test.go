@@ -250,6 +250,8 @@ func TestTheTripPinsEveryStepInBothLanguages(t *testing.T) {
 		require.Equal(t, r.Duration, other.Duration, "%s, %s", r.Name, other.Name)
 		require.Equal(t, r.MinGap, other.MinGap, "%s, %s", r.Name, other.Name)
 		require.Equal(t, r.Availability, other.Availability, "%s, %s", r.Name, other.Name)
+		require.Equal(t, places(r.Bases, true), places(other.Bases, true), "%s, %s", r.Name, other.Name)
+		require.Equal(t, places(r.Bases, false), places(other.Bases, false), "%s, %s", r.Name, other.Name)
 	}
 
 	for c, cand := range en.Candidates {
@@ -320,12 +322,109 @@ func TestTheTripPinsEveryStepInBothLanguages(t *testing.T) {
 	}
 
 	require.Equal(t, 5*time.Minute, recruiter("Us").MinGap)
+
+	// The night is at the hotel: the first day ends there, the second
+	// starts from there, and the days that start or end on a train have no
+	// place of the kind.
+	require.Equal(t, []string{"", "Hotel"}, recruiter("Us").Bases.StartsAt)
+	require.Equal(t, []string{"Hotel", ""}, recruiter("Us").Bases.EndsAt)
 	require.Equal(t, append(day(0, 11, 50, 21, 0), day(1, 8, 0, 9, 5)...), recruiter("In town").Availability)
 	require.Equal(t, day(1, 10, 20, 16, 55), recruiter("In the next town").Availability)
 
-	night := slices.IndexFunc(en.Candidates, func(c planning.Candidate) bool { return c.Name == "Back to the hotel for the night" })
-	require.GreaterOrEqual(t, night, 0)
-	require.True(t, en.Candidates[night].Required)
-	require.Equal(t, "Hotel", en.Candidates[night].Place)
-	require.Equal(t, day(0, 19, 30, 21, 0), en.Candidates[night].Availability)
+	// And the two lines are all that says so: no meeting at the hotel in
+	// the evening stands in for them.
+	for _, cand := range en.Candidates {
+		if cand.Place == "Hotel" {
+			require.Less(t, cand.Availability[len(cand.Availability)-1].End, planning.DayLength+19*time.Hour, cand.Name)
+		}
+	}
+}
+
+// The night at the hotel is the two lines of the family, and nothing else
+// of the file: the lit streets are open until 21:00, when the day of the
+// family ends, 25 min from the hotel. A schedule that keeps the family
+// there until 21:00 is refused for the journey, and the same schedule is
+// accepted once the two lines are taken out.
+//
+// The examples once kept a required meeting at the hotel in the evening
+// beside the two lines: it brought the family back by itself, the lines
+// took no time out of any visit, and no test of the example could tell
+// whether they were read.
+func TestTheTripSleepsAtTheHotelByItsTwoLines(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"trip.yaml", filepath.Join("fr", "trip.yaml")} {
+		text, err := os.ReadFile(filepath.Join("..", "example", name))
+		require.NoError(t, err)
+
+		f, err := Parse(text)
+		require.NoError(t, err)
+
+		p, o, err := f.Problem(string(f.From), string(f.To))
+		require.NoError(t, err)
+
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Workers: 1, Iterations: 20000})
+		require.NoError(t, err)
+		require.NoError(t, planning.Check(p, o, s))
+
+		// The lit streets are the visit of the first day whose place opens
+		// until the end of the day: the same in both languages.
+		streets := -1
+
+		for h, r := range p.Recruiters {
+			if len(r.Availability) == 1 && r.Availability[0] == (planning.Interval{Start: 16*time.Hour + 30*time.Minute, End: 21 * time.Hour}) {
+				streets = h
+			}
+		}
+
+		require.GreaterOrEqual(t, streets, 0, name)
+
+		late := *s
+		late.Interviews = slices.Clone(s.Interviews)
+
+		moved := false
+
+		for i, iv := range late.Interviews {
+			if slices.Contains(iv.Recruiters, streets) {
+				late.Interviews[i].Start, late.Interviews[i].End = 20*time.Hour, 21*time.Hour
+				moved = true
+			}
+		}
+
+		require.True(t, moved, name)
+		slices.SortStableFunc(late.Interviews, func(a, b planning.Interview) int { return int(a.Start - b.Start) })
+
+		err = planning.Check(p, o, &late)
+		require.ErrorContains(t, err, "ends the day at 21:00", name)
+		require.ErrorContains(t, err, "less than the journey of 25m", name)
+
+		without := *p
+		without.Recruiters = slices.Clone(p.Recruiters)
+
+		for h := range without.Recruiters {
+			without.Recruiters[h].Bases = nil
+		}
+
+		require.NoError(t, planning.Check(&without, o, &late), name)
+	}
+}
+
+// places tells which days start from a place (starts), or end at one,
+// whatever its name in the language of the file; nil without any.
+func places(b *planning.Bases, starts bool) []bool {
+	if b == nil {
+		return nil
+	}
+
+	names := b.EndsAt
+	if starts {
+		names = b.StartsAt
+	}
+
+	out := make([]bool, len(names))
+	for d, name := range names {
+		out[d] = name != ""
+	}
+
+	return out
 }

@@ -683,6 +683,7 @@ func (s *Schedule) clone() *Schedule {
 	c := *s
 	c.Interviews = kept(s).Interviews
 	c.Unscheduled, c.Impossible, c.Scores = slices.Clone(s.Unscheduled), slices.Clone(s.Impossible), slices.Clone(s.Scores)
+	c.OutOfReach = slices.Clone(s.OutOfReach)
 	c.Absent.Recruiters, c.Absent.Candidates = slices.Clone(s.Absent.Recruiters), slices.Clone(s.Absent.Candidates)
 
 	return &c
@@ -3135,7 +3136,13 @@ func (s *searcher) locate(iv Interview, anyLength bool) (placed, string) {
 		idx = k
 	}
 	if idx < 0 {
-		return placed{}, fmt.Sprintf("%s and %s are never available together long enough any more", name, s.names(recruiters))
+		why := ""
+		if len(requests) > 0 && !slices.ContainsFunc(requests, func(r int) bool { return !in.outOfReach(r) }) {
+			why = ", once the journey from where the day starts, or to where it ends, is counted"
+		}
+
+		return placed{}, fmt.Sprintf("%s and %s are never available together long enough any more%s",
+			name, s.names(recruiters), why)
 	}
 
 	o := s.optionsOf[c][idx]
@@ -3151,15 +3158,18 @@ func (s *searcher) locate(iv Interview, anyLength bool) (placed, string) {
 	}
 
 	if _, ok := slices.BinarySearch(opt.starts, t); !ok {
-		return placed{}, s.unavailable(c, recruiters, t, opt.length)
+		return placed{}, s.unavailable(c, opt, t)
 	}
 
 	return placed{o, t}, ""
 }
 
-// unavailable tells who is not available from slot t for length slots.
-func (s *searcher) unavailable(c int, recruiters []int, t, length int) string {
+// unavailable tells who is not available for the meeting opt of candidate
+// c from slot t, or which journey from where a day starts, or to where it
+// ends, does not fit.
+func (s *searcher) unavailable(c int, opt *option, t int) string {
 	in := s.in
+	recruiters, length := opt.recruiters, opt.length
 	when := Interval{in.g.time(t), in.g.end(t, length)}
 
 	if !in.o.open(when.Day()) {
@@ -3187,6 +3197,17 @@ func (s *searcher) unavailable(c int, recruiters []int, t, length int) string {
 			if !in.availR[h][u] {
 				return fmt.Sprintf("%s is no longer available %s", in.p.Recruiters[h].Name, when)
 			}
+		}
+	}
+
+	for _, h := range recruiters {
+		r := &in.p.Recruiters[h]
+		if !r.Bases.Named() {
+			continue
+		}
+
+		if err := in.trips.baseError(r, availability(r.Availability, in.o), Interview{Start: when.Start, End: when.End}, opt.place); err != nil {
+			return err.Error()
 		}
 	}
 
@@ -6038,6 +6059,10 @@ func (s *searcher) schedule() *Schedule {
 
 		if !held[r] && !possible[r] { // a fixed interview may hold what no option of the grid can
 			sched.Impossible = append(sched.Impossible, r)
+
+			if in.outOfReach(r) {
+				sched.OutOfReach = append(sched.OutOfReach, r)
+			}
 		}
 	}
 
