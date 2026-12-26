@@ -77,6 +77,18 @@ long-start: true
 	pr, err = config.ReadProfile([]byte("long-start: false\n"), "usual")
 	require.NoError(t, err)
 	require.False(t, pr.LongStart)
+
+	// The compound move is a share of the moves, nought by default.
+	pr, err = config.ReadProfile([]byte("compound: 0.05\n"), "compound")
+	require.NoError(t, err)
+
+	want = planning.DefaultProfile()
+	want.Name, want.Compound = "compound", 0.05
+	require.Equal(t, want, pr)
+	require.Zero(t, planning.DefaultProfile().Compound)
+
+	_, err = config.ReadProfile([]byte("compound: 2\n"), "wrong")
+	require.ErrorContains(t, err, "compound is a share, between 0 and 1")
 }
 
 // A profile file with a key the search does not know, a setting out of its

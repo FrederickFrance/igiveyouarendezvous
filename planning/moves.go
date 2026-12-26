@@ -13,6 +13,7 @@ const (
 	swapMove
 	reassignMove
 	robinMove
+	compoundMove
 	retimeMove
 	waveMove
 	cutMove
@@ -81,6 +82,12 @@ var registry = [moveIDs]aMove{
 		drawn: func(s *searcher) bool { return s.rnd.Float64() < s.prof.Chain },
 		try:   (*searcher).robin,
 	},
+	compoundMove: {
+		name:  "compound",
+		suits: func(s *searcher) bool { return s.compounding && s.prof.Compound > 0 }, // choices, and the setting (see Profile.Compound)
+		drawn: func(s *searcher) bool { return s.rnd.Float64() < s.prof.Compound },
+		try:   (*searcher).compound,
+	},
 	retimeMove: {name: "retime", suits: func(*searcher) bool { return true }},
 	waveMove:   {name: "wave", suits: func(s *searcher) bool { return s.prof.Wave != 0 }},
 	cutMove:    {name: "cut", suits: (*searcher).cuttable}, // some candidate has enough interviews
@@ -94,7 +101,9 @@ type MoveCount struct {
 	// (SearchOptions.Kempe), "recompose" (the members of a team interview),
 	// "swap" (two candidates exchange their choices), "reassign" (a few
 	// recruiters' interviews given again at once), "chain" (a chain of
-	// places), "retime" (a day re-timed), "wave" (an interview put back with
+	// places), "compound" (a candidate left out comes in where another
+	// meets a different recruiter of a choice), "retime" (a day re-timed),
+	// "wave" (an interview put back with
 	// its neighbours pushed apart), "cut" (a piece of a plan rebuilt) or
 	// "ruin" (a few candidates taken out and put back).
 	Move string

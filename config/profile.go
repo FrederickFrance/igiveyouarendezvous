@@ -17,6 +17,7 @@ var profileKeys = shape{
 	"history": nil, "stall": nil, "shake": nil, "noise": nil, "ruin": nil,
 	"long-start": nil,
 	"grow-start": nil,
+	"compound":   nil,
 }
 
 // profileFile is a profile file: the settings it changes on its base.
@@ -39,6 +40,7 @@ type profileFile struct {
 	Ruin      *int     `yaml:"ruin"`
 	LongStart *bool    `yaml:"long-start"`
 	GrowStart *bool    `yaml:"grow-start"`
+	Compound  *float64 `yaml:"compound"`
 }
 
 // ReadProfile reads a profile of the search (see planning.Profile), in
@@ -52,6 +54,7 @@ type profileFile struct {
 //	history: 2000   # moves
 //	long-start: true # start as if every meeting lasted the longest one
 //	grow-start: true # start with half of the candidates, then half of the rest
+//	compound: 0.05  # a share: a candidate left out comes in where another gives way
 func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	doc, err := parse(data)
 	if err != nil {
@@ -94,7 +97,7 @@ func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	for _, s := range []struct {
 		to   *float64
 		from *float64
-	}{{&pr.Retime, f.Retime}, {&pr.Wave, f.Wave}, {&pr.Exact, f.Exact}, {&pr.Kempe, f.Kempe}, {&pr.Swap, f.Swap}, {&pr.Reassign, f.Reassign}, {&pr.Chain, f.Chain}} {
+	}{{&pr.Retime, f.Retime}, {&pr.Wave, f.Wave}, {&pr.Exact, f.Exact}, {&pr.Kempe, f.Kempe}, {&pr.Swap, f.Swap}, {&pr.Reassign, f.Reassign}, {&pr.Chain, f.Chain}, {&pr.Compound, f.Compound}} {
 		if s.from != nil {
 			*s.to = *s.from
 		}

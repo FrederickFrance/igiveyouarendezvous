@@ -1443,6 +1443,7 @@ average (morning 10:32, afternoon 15:32)`.
   ruin: 20          # le plus de candidats qu'une ruine au hasard retire
   long-start: false # true : partir comme si toute rencontre durait la plus longue
   grow-start: false # true : partir de la moitié des candidats, puis de la moitié du reste
+  compound: 0       # une part, de 0 à 1, de ce que laissent les coups ci-dessus : un candidat écarté entre là où un autre lui cède la place
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
   passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
@@ -1491,6 +1492,20 @@ average (morning 10:32, afternoon 15:32)`.
   certains de taille moyenne : le quart du temps passé sur une partie des
   candidats n'a pas été rattrapé. C'est là aussi un réglage à essayer sur
   vos propres problèmes, pas un profil intégré.
+  `compound` est fait pour les problèmes avec des choix qui laissent des
+  candidats de côté. Sur sa part de ce que laissent les coups ci-dessus, un
+  candidat écarté entre là où un autre lui cède la place : un autre
+  candidat, qui tient par un choix un entretien avec un recruteur dont le
+  premier a besoin, rencontre à la place un autre recruteur de ce choix, à
+  la même heure quand celui-ci est libre alors, à une autre sinon, et le
+  premier prend la place, avec tout ce qu'il lui faut. Là où aucune
+  insertion ne place le candidat, aucune des deux moitiés n'est un coup
+  que la recherche fait seule ; le coup ne regarde pas si une insertion
+  suffirait.
+  `-moves` le compte sous le nom `compound`. Sur les problèmes où il a été
+  mesuré, à temps égal, il n'a donné des plannings ni meilleurs ni moins
+  bons que la recherche sans lui. C'est un réglage à essayer sur vos
+  propres problèmes, et il ne fait pas partie du profil par défaut.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint, et écrit ses fichiers ; le
   code de sortie, 130, dit à un script que la recherche a été écourtée. Un

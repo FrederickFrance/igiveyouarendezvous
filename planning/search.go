@@ -1049,8 +1049,11 @@ type searcher struct {
 	// robbing tells whether a chain of places may give a candidate a
 	// recruiter who is full (see robin).
 	robbing bool
-	wanting [][2]int   // [candidate, interview]: those a better alternative may take the place of
-	holders [][]holder // [recruiter]: the interviews that hold them by a choice (see robin)
+	// compounding tells that a candidate meets one recruiter of several,
+	// alone with them: what the compound move changes (see compound).
+	compounding bool
+	wanting     [][2]int   // [candidate, interview]: those a better alternative may take the place of
+	holders     [][]holder // [recruiter]: the interviews that hold them by a choice (see robin)
 	// ignoreMost lets free leave the most of each recruiter's meetings
 	// aside, while a chain looks for its times: the recruiter a relay takes
 	// is full until the next relay leaves (see startFor).
@@ -1258,6 +1261,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 
 	s.indexSwaps()
 	s.indexRobin()
+	s.indexCompound()
 	s.repeats = in.repeats()
 
 	for c := range s.optionsOf { // largest groups first, the best scores first: good placements are found early

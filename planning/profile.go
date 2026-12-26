@@ -83,6 +83,14 @@ type Profile struct {
 	// does nothing when every meeting lasts the same, or when the search
 	// keeps an interview of a schedule to start from, fixed or not.
 	LongStart bool
+	// Compound is the share of what the moves drawn before it leave (the
+	// exchanges of choices, the recruiters given again, the chains) to
+	// bringing a candidate left out in by freeing a place: another
+	// candidate, who holds an interview by a choice with a recruiter the
+	// first needs, meets another recruiter of that choice instead (see
+	// compound). Nought never does; it is for the problems with choices
+	// that leave candidates out.
+	Compound float64
 	// GrowStart makes the search start, from an empty schedule, with half
 	// of the candidates, in the order of the construction: they are placed
 	// and refined, and the search moves them alone for a stage, the others
@@ -179,7 +187,7 @@ func (pr Profile) Validate() error {
 	for _, s := range []struct {
 		name string
 		v    float64
-	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}} {
+	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}} {
 		if err := share(s.name, s.v); err != nil {
 			return err
 		}

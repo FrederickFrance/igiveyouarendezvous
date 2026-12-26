@@ -1377,6 +1377,7 @@ half-days, the output says when the candidates of each leave: `leave at
   ruin: 20          # the most candidates a ruin drawn at random takes out
   long-start: false # true: start as if every meeting lasted the longest one
   grow-start: false # true: start with half of the candidates, then half of the rest
+  compound: 0       # a share, from 0 to 1, of what the moves above leave: a candidate left out comes in where another gives way
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
   profile. With `-moves`, which shows what each kind of move did, it is the
@@ -1419,6 +1420,18 @@ half-days, the output says when the candidates of each leave: `leave at
   the quarter of the time spent on a part of the candidates was not made
   up. It is a setting to try on your own problems too, and no profile
   built in.
+  `compound` is for the problems with choices that leave candidates out.
+  On its share of what the moves above leave, a candidate left out comes
+  in where another gives way: another candidate, who holds an interview by
+  a choice with a recruiter the first needs, meets another recruiter of
+  that choice instead, at the same time when they are free then, at
+  another otherwise, and the first takes the place, with all they need.
+  Where no insertion places the candidate, neither half is a move the
+  search makes alone; the move does not look whether an insertion would
+  do. `-moves` counts it as `compound`. On the problems it was
+  measured on, in the same time, it gave schedules neither better nor
+  worse than the search without it. It is a setting to try on your own
+  problems, and no part of the default profile.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
   found so far, as if the timeout had been reached, and writes its files; the
   exit code, 130, tells a script that the search was cut short. A second
