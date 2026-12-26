@@ -7,6 +7,57 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.67.0] - 2026-12-26 "Samuel Beckett" ⚡
+
+A choice made once for the whole schedule: one train or the other, with
+all that goes with it.
+
+### Added
+
+- **`one-of`, at the top of the file**: choices that hold for the whole
+  schedule. Each is a list of recruiters, or of groups of recruiters, of
+  which the schedule meets one at most (`- [Early train, Late train]`, or
+  `- [[Train of 09:20, In the next town from 10:20], [Train of 10:20, In
+  the next town from 11:20]]`). A choice of `meet` is made by each
+  candidate for itself: with two trains to take, nothing kept the platform
+  from being that of the one and the ride that of the other, and the way
+  round was a file for each train. With the key, whoever takes a step of a
+  train takes no step of the other, nor a visit at the hours of the other.
+  The program plans each combination of groups, with an equal share of the
+  time or of the moves, and keeps the best schedule, compared on the file
+  as it is; what it tells of its progress goes one way across the
+  combinations and ends on the schedule returned. The schedule comes with
+  the bounds of the file without the key, which hold with it, since the
+  key only forbids schedules; what a search proves on its way holds for
+  its combination alone, and is not kept. A combination in which a
+  required candidate cannot be held is no answer, and the others are. A
+  recruiter is in one group at most, and holds interviews at one desk; the
+  combinations are sixty-four at most. `-check` tells a group that no
+  candidate meets, taking it being taking nothing, and a candidate who
+  needs recruiters of two groups — by requests of their own, or by choices
+  that are each within one group — whom no schedule can hold. An
+  appointment announced is kept, as without the key: of a schedule to
+  start from, the program tries no combination that would leave out the
+  recruiter of a fixed interview; those that are not fixed leave the
+  choice open. Appointments announced with two groups cannot all be kept:
+  those of the group that has the most of them are, and the others are
+  told as fixed appointments that no longer hold — before the error too,
+  when the day then has no answer. `-moves` counts the moves of all the
+  combinations together, and the time and the moves of `-progress` go on
+  from one combination to the next. In the library, `Problem.Links`:
+  `Check` refuses a schedule that meets two groups of a link and names
+  them; `Evaluate` gives the scores of the problem without its links;
+  `Clean` keeps, of a schedule to start from that meets two groups, the
+  group with the most fixed interviews, then the most interviews, gives
+  the link as the reason of what the link alone leaves out, and describes
+  what it keeps for the problem as it is; `Search` starts from what
+  `Clean` keeps; `Schedule.Remaining` keeps the links.
+
+### Changed
+
+- **The prompts for an AI say to write `one-of`** (`prompt/en.md`,
+  `prompt/fr.md`) where they said to write a file for each train.
+
 ## [0.66.0] - 2026-12-26 "Bilbo Baggins" 💍
 
 A recruiter says where their days start and where they end: there and back

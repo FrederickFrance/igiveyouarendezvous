@@ -18,6 +18,8 @@
 //	max-gap: 0                # ...and at most (0 and 0: back to back; 3d: three days; unlimited)
 //	joint-groups:             # recruiters who may interview together (none by default)
 //	  - [recruiter 1, recruiter 2, recruiter 3]
+//	one-of:                   # choices made once for the whole schedule: one of the groups at most
+//	  - [early train, late train]
 //	panels:                   # recruiters who always interview together, such as a jury
 //	  - [recruiter 4, recruiter 5]
 //	                          # or juries by name, met by name in meet (see Panels):
@@ -102,6 +104,9 @@ type File struct {
 	RecruiterMinGap Duration   `yaml:"recruiter-min-gap"`
 	JointGroups     [][]string `yaml:"joint-groups"`
 	Panels          Panels     `yaml:"panels"`
+	// OneOf lists the choices made once for the whole schedule: groups of
+	// recruiters of which it meets one at most (see planning.Link).
+	OneOf OneOf `yaml:"one-of"`
 	// Teams are recruiters met as one, by naming the team in a
 	// candidate's meet, with the members the search brings along.
 	Teams Named[Team] `yaml:"teams"`
@@ -308,6 +313,7 @@ var problemKeys = shape{
 	"$schema": nil, "from": nil, "to": nil, "not-before": nil, "weekdays": nil, "closed": nil,
 	"day": nil, "breaks": nil, "duration": nil, "step": nil, "min-gap": nil, "max-gap": nil,
 	"recruiter-min-gap": nil, "joint-groups": nil, "panels": nil, "max-joint-size": nil, "objectives": nil,
+	"one-of":        nil,
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
 	"rooms":         nil, "break-spread": nil, "precedences": nil,
@@ -664,6 +670,15 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 	if p.Panels, err = groups("panels", f.Panels.Unnamed, recruiters); err != nil {
 		return nil, o, err
+	}
+
+	for _, link := range f.OneOf {
+		gs, err := groups("one-of", link, recruiters)
+		if err != nil {
+			return nil, o, err
+		}
+
+		p.Links = append(p.Links, planning.Link{Groups: gs})
 	}
 
 	if p.Precedences, err = precedences(f.Precedences, candidates); err != nil {

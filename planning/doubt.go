@@ -81,6 +81,140 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.recruiterFairShareDoubts(o)...)
 	out = append(out, p.emptyingDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
+	out = append(out, p.linkDoubts()...)
+
+	return out
+}
+
+// linkDoubts reports the groups of the links (see Problem.Links) that no
+// candidate meets. Taking such a group is taking nothing: the link then
+// only says that the other groups may be left out, which they may anyway,
+// and the group is more likely one whose meetings were forgotten.
+// groupNeeded returns a recruiter of the group that candidate c cannot be
+// held without, and whether there is one: a recruiter of a request of
+// their own, or one who comes along with it, or the first alternative of a
+// choice of theirs whose every alternative brings somebody of the group.
+// What a candidate may do without is no need: a guest, an optional
+// meeting, a meeting of their organisation that another delegate may
+// hold, a team met by whichever member comes, nor a choice with one of
+// these among its alternatives.
+func (p *Problem) groupNeeded(c int, group []int) (int, bool) {
+	inGroup := func(i int) (int, bool) {
+		for _, h := range p.people(i) {
+			if slices.Contains(group, h) {
+				return h, true
+			}
+		}
+
+		return 0, false
+	}
+
+	type choice struct {
+		first  int  // somebody of the group its first alternative brings
+		all    bool // every alternative brings somebody of the group
+		spared bool // an alternative the candidate may do without
+	}
+
+	var (
+		ids     []int
+		choices = map[int]*choice{}
+	)
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		if r.Candidate != c {
+			continue
+		}
+
+		spared := r.Optional || r.OptionalMeeting || r.Shared > 0 || r.Team > 0
+		h, in := inGroup(i)
+
+		if r.Choice == 0 {
+			if in && !spared {
+				return h, true
+			}
+
+			continue
+		}
+
+		ch := choices[r.Choice]
+		if ch == nil {
+			ch = &choice{first: h, all: true}
+			choices[r.Choice] = ch
+			ids = append(ids, r.Choice)
+		}
+
+		ch.all = ch.all && in
+		ch.spared = ch.spared || spared
+	}
+
+	for _, id := range ids {
+		if ch := choices[id]; ch.all && !ch.spared {
+			return ch.first, true
+		}
+	}
+
+	return 0, false
+}
+
+func (p *Problem) linkDoubts() []Doubt {
+	if len(p.Links) == 0 {
+		return nil
+	}
+
+	met := make([]bool, len(p.Recruiters))
+
+	for i := range p.Requests {
+		r := &p.Requests[i]
+		met[r.Recruiter] = true
+
+		for _, h := range r.With {
+			met[h] = true
+		}
+
+		if r.Team > 0 && r.Team <= len(p.Teams) {
+			for _, h := range p.Teams[r.Team-1] {
+				met[h] = true
+			}
+		}
+	}
+
+	var out []Doubt
+
+	// A candidate who needs recruiters of two groups of a link is never
+	// held: the schedule meets one group.
+	for c := range p.Candidates {
+		for _, l := range p.Links {
+			var needed []int // a recruiter the candidate needs in each group they need one of
+
+			for _, group := range l.Groups {
+				if h, ok := p.groupNeeded(c, group); ok {
+					needed = append(needed, h)
+				}
+			}
+
+			if len(needed) > 1 {
+				out = append(out, Doubt{
+					About: p.Candidates[c].Name,
+					Text: fmt.Sprintf("meets %s and %s, of two groups of a choice made once for the whole schedule (one-of): "+
+						"the schedule meets one group at most, and they can never be held — give them a choice between the two, "+
+						"or take one of the two out of its group", p.Recruiters[needed[0]].Name, p.Recruiters[needed[1]].Name),
+				})
+			}
+		}
+	}
+
+	for _, l := range p.Links {
+		for _, group := range l.Groups {
+			if !slices.ContainsFunc(group, func(h int) bool { return met[h] }) {
+				out = append(out, Doubt{
+					About: p.groupNames(group),
+					Text: "one of the groups of a choice made once for the whole schedule (one-of), and no candidate " +
+						"meets them: taking this group is taking nothing — give them their meetings, or take the group out",
+				})
+			}
+		}
+	}
 
 	return out
 }

@@ -292,8 +292,17 @@ Réunions, enregistrements et tournages :
   finissent par un train : leurs trains disent où est le groupe. Un
   rendez-vous à l'hôtel, les clés à prendre ou la chambre à rendre, reste
   un candidat à part.
-- **Un choix entre plusieurs trains ne relie pas un départ à son
-  arrivée** : écrivez un fichier par train, et comparez les plannings.
+- **Un train ou l'autre : `one-of`.** Un choix (`choice`) est fait par
+  chaque candidat pour lui-même, et ne relie pas un départ à son arrivée.
+  Donnez à chaque train un recruteur dont la disponibilité est ses étapes
+  (`Train de 09:20: {availability: 09:05-09:15, 09:20-10:15,
+  10:20-10:25}`), à chaque étape un choix entre les trains avec les heures
+  des deux (`meet: {Nous: {}, Train de 09:20: {choice: train}, Train de
+  10:20: {choice: train}}`, `availability: 09:05-09:15, 10:05-10:15`), à
+  chaque ville une présence par train, et écrivez en tête `one-of: [[[Train
+  de 09:20, Dans la ville voisine dès 10:20], [Train de 10:20, Dans la
+  ville voisine dès 11:20]]]` : de ces deux groupes, le planning en
+  rencontre alors un, et personne de l'autre.
 
 Sorties et voyages (le groupe est un recruteur, chaque lieu aussi, chaque
 visite un candidat) :

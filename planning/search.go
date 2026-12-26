@@ -122,7 +122,9 @@ type SearchOptions struct {
 	// measurement, for a bench or to see which moves a problem calls for. It
 	// changes nothing in the search. It is called whenever the search ran,
 	// even when Search then refuses its schedule, for a required candidate
-	// left out; not when Search refuses the problem or the options.
+	// left out; not when Search refuses the problem or the options. With
+	// links (see Problem.Links) it is still called once, with the moves of
+	// the searches of all the combinations together.
 	Moves func([]MoveCount)
 	// Profile is how the search searches (see Profile); nil is
 	// DefaultProfile. Retime, Exact, Kempe and CutFrom, when they are set,
@@ -143,6 +145,13 @@ type SearchOptions struct {
 	// a new availability… drop them), and their candidates are planned again
 	// otherwise. Clean tells beforehand what is kept, and why the rest is
 	// not.
+	//
+	// With links (see Problem.Links), a schedule that meets two groups of
+	// a link is taken as Clean leaves it, with the interviews of one:
+	// fixed interviews of two groups cannot all be kept. The group of a
+	// fixed interview that Clean keeps is the one the schedule meets, and
+	// no other is searched; the interviews that are not fixed leave the
+	// choice open.
 	Start *Schedule
 	// Retime is the share of the moves that try to re-time a whole day, the
 	// others being waves and ruins: nought never re-times, one tries it on
@@ -245,6 +254,11 @@ type SearchOptions struct {
 	// that order, rather than together: for the tests of what must not
 	// depend on their race.
 	order []int
+	// spent, when set, is told the moves of the search once it is over,
+	// those of the worker that made the most, with the phases before: the
+	// search of a combination of groups hands them to the progress of the
+	// next (see searchLinked).
+	spent func(moves int)
 }
 
 // Progress describes the best schedule found so far by Search.
@@ -333,6 +347,10 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 
 	ctx = timely(ctx) // a time limit is seen where nothing preempts the search
 
+	if len(p.Links) > 0 {
+		return searchLinked(ctx, p, o, so)
+	}
+
 	if q, d := p.withDesks(); d != nil {
 		return searchDesks(ctx, p, q, d, o, so)
 	}
@@ -380,6 +398,10 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 		so.Moves(done.counts[:])
 	}
 
+	if so.spent != nil {
+		so.spent(done.most(before))
+	}
+
 	if err := requiredHeld(p, sched); err != nil {
 		return nil, err
 	}
@@ -399,6 +421,22 @@ type phase struct {
 	told    *Schedule          // the interviews of the schedule told last (see kept), nil for none
 	best    *Schedule          // the best schedule of the phases so far, whole and with its scores, told or not
 	counts  [moveIDs]MoveCount // what the moves did, since the first phase
+}
+
+// most is the number of moves of the worker that made the most, with
+// those it made in the phases before.
+func (ph phase) most(before phase) int {
+	most := 0
+
+	for w, n := range ph.moves {
+		if w < len(before.moves) {
+			n += before.moves[w]
+		}
+
+		most = max(most, n)
+	}
+
+	return most
 }
 
 // search is Search on one grid, after the phase before when there was one.

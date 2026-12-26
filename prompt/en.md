@@ -269,8 +269,16 @@ Meetings, recordings and shoots:
   Leave out the days that start or end on a train: their trains say where
   the group is. An appointment at the hotel, the keys to take or the room
   to give back, is still a candidate of its own.
-- **A choice between several trains does not tie a departure to its
-  arrival**: write one file for each train, and compare the schedules.
+- **One train or the other: `one-of`.** A choice (`choice`) is made by
+  each candidate for itself, and does not tie a departure to its arrival.
+  Give each train a recruiter whose availability is its steps (`Train of
+  09:20: {availability: 09:05-09:15, 09:20-10:15, 10:20-10:25}`), each
+  step a choice between the trains with the hours of both (`meet: {Us: {},
+  Train of 09:20: {choice: train}, Train of 10:20: {choice: train}}`,
+  `availability: 09:05-09:15, 10:05-10:15`), each town a presence for each
+  train, and write at the top `one-of: [[[Train of 09:20, In the next town
+  from 10:20], [Train of 10:20, In the next town from 11:20]]]`: of these
+  two groups, the schedule then meets one, and nobody of the other.
 
 Outings and trips (the group is a recruiter, every place a recruiter
 too, every visit a candidate):

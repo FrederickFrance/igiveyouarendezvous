@@ -114,7 +114,9 @@ func (s *Schedule) Proven() bool {
 // team that took place (see Request.Team): it is over too, and a member
 // asked again on their own would be no team. A meeting of an organisation
 // (see Request.Shared) remains whole, every delegate's copy of it, when no
-// delegate held it, and not at all when one did.
+// delegate held it, and not at all when one did. The links (see
+// Problem.Links) remain as they are written: the group the schedule met
+// is not carried over, and what remains chooses again.
 func (s *Schedule) Remaining(p *Problem) *Problem {
 	next := &Problem{
 		Recruiters:    slices.Clone(p.Recruiters),
@@ -125,6 +127,7 @@ func (s *Schedule) Remaining(p *Problem) *Problem {
 		Organisations: p.Organisations,
 		Travel:        p.Travel,
 		Precedences:   p.Precedences,
+		Links:         p.Links,
 	}
 
 	held := make([]bool, len(p.Requests))
@@ -189,6 +192,18 @@ func sortInterviews(interviews []Interview) {
 // Required: a schedule without them is no answer (see Candidate.Required),
 // and Search returns none.
 func Check(p *Problem, opts Options, s *Schedule) error {
+	if len(p.Links) > 0 {
+		if err := p.given(opts); err != nil {
+			return err
+		}
+
+		if err := Check(p.unlinked(), opts, s); err != nil {
+			return err
+		}
+
+		return checkLinks(p, s)
+	}
+
 	if q, d := p.withDesks(); d != nil {
 		return checkWithDesks(p, q, d, opts, s)
 	}
@@ -1320,6 +1335,14 @@ func candidateBreaks(s *Schedule, c int) int {
 // problem is evaluated all the same, as one planned before the problem
 // changed is: [Check] is what tells whether it keeps them.
 func Evaluate(p *Problem, opts Options, s *Schedule) ([]Score, error) {
+	if len(p.Links) > 0 { // the scores of a schedule are those of the problem without its links
+		if err := p.given(opts); err != nil {
+			return nil, err
+		}
+
+		return Evaluate(p.unlinked(), opts, s)
+	}
+
 	if q, d := p.withDesks(); d != nil {
 		return evaluateWithDesks(p, q, d, opts, s)
 	}

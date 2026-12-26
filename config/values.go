@@ -205,6 +205,84 @@ func (p Places) named() []string {
 	return out
 }
 
+// OneOf is the key one-of: the choices made once for the whole schedule
+// (see planning.Link). It is a list of them, and each is a list of groups
+// of recruiters, of which the schedule meets one at most; a group is a
+// name, or a list of names:
+//
+//	one-of:
+//	  - [Early train, Late train]
+//	  - [[Bus, Stop A], [Tram, Stop B]]
+//
+// The names are normalised (see NormalizeName).
+type OneOf [][][]string
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (o *OneOf) UnmarshalYAML(n *yaml.Node) error { return own(o.unmarshal(n)) }
+
+func (o *OneOf) unmarshal(n *yaml.Node) error {
+	if n.Kind != yaml.SequenceNode {
+		return fmt.Errorf("line %d: one-of is a list of choices, each a list of recruiters of whom one is met, "+
+			"such as - [Early train, Late train]", n.Line)
+	}
+
+	out := OneOf{}
+
+	for _, link := range n.Content {
+		if link.Kind != yaml.SequenceNode {
+			return fmt.Errorf("line %d: one-of is a list of choices: write - [Early train, Late train], "+
+				"each choice on its own line", link.Line)
+		}
+
+		if len(link.Content) < 2 {
+			return fmt.Errorf("line %d: one-of: a choice is between two recruiters, or groups of recruiters, or more", link.Line)
+		}
+
+		var groups [][]string
+
+		for _, group := range link.Content {
+			names, err := readGroup(group)
+			if err != nil {
+				return err
+			}
+
+			groups = append(groups, names)
+		}
+
+		out = append(out, groups)
+	}
+
+	*o = out
+
+	return nil
+}
+
+// readGroup reads a group of a choice of one-of: the name of a recruiter,
+// or a list of names.
+func readGroup(n *yaml.Node) ([]string, error) {
+	items := []*yaml.Node{n}
+	if n.Kind == yaml.SequenceNode {
+		items = n.Content
+	}
+
+	names := make([]string, 0, len(items))
+
+	for _, item := range items {
+		name := NormalizeName(item.Value)
+		if item.Kind != yaml.ScalarNode || item.ShortTag() == "!!null" || name == "" {
+			return nil, fmt.Errorf("line %d: one-of: a recruiter, or a list of recruiters met together, is expected", item.Line)
+		}
+
+		names = append(names, name)
+	}
+
+	if len(names) == 0 {
+		return nil, fmt.Errorf("line %d: one-of: a group of nobody", n.Line)
+	}
+
+	return names, nil
+}
+
 // Duration is a length of time: "45m", "1h30", "1h30m" or a number of
 // minutes.
 type Duration time.Duration
