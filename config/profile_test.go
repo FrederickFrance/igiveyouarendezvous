@@ -60,6 +60,20 @@ long-start: true
 	want.Name, want.LongStart = "long", true
 	require.Equal(t, want, pr)
 
+	pr, err = config.ReadProfile([]byte("grow-start: true\n"), "grow")
+	require.NoError(t, err)
+
+	want = planning.DefaultProfile()
+	want.Name, want.GrowStart = "grow", true
+	require.Equal(t, want, pr)
+
+	pr, err = config.ReadProfile([]byte("grow-start: false\n"), "usual")
+	require.NoError(t, err)
+	require.False(t, pr.GrowStart)
+
+	_, err = config.ReadProfile([]byte("grow-start: 2\n"), "wrong")
+	require.ErrorContains(t, err, "into bool")
+
 	pr, err = config.ReadProfile([]byte("long-start: false\n"), "usual")
 	require.NoError(t, err)
 	require.False(t, pr.LongStart)

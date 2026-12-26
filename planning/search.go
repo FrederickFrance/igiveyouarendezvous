@@ -331,6 +331,8 @@ func Search(ctx context.Context, p *Problem, o Options, so SearchOptions) (*Sche
 		return nil, errNoStop
 	}
 
+	ctx = timely(ctx) // a time limit is seen where nothing preempts the search
+
 	if q, d := p.withDesks(); d != nil {
 		return searchDesks(ctx, p, q, d, o, so)
 	}
@@ -427,6 +429,7 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 
 		searchers[i].worker = i
 		searchers[i].long = long
+		searchers[i].grow = prep.grows(pr)
 
 		searchers[i].prof = pr
 		searchers[i].retime = pr.Retime
@@ -524,8 +527,9 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 		// before told: the search on all the objectives starts from the
 		// best of the turns before the changes with the candidates left
 		// out placed again, and that start is often worse on the
-		// objectives than what the turns told. The curve of each objective
-		// goes one way.
+		// objectives than what the turns told. The reports go one way, in
+		// the order of the objectives: a later one may go back for an
+		// earlier one to improve.
 		if !final && nothingNew(sched.Scores, last) {
 			return
 		}
@@ -936,6 +940,22 @@ type searcher struct {
 	// long is the problem where every meeting lasts the longest length, on
 	// the grid of in, for the start of Profile.LongStart; nil without it.
 	long *instance
+	// grow asks for the start of Profile.GrowStart. While it is made,
+	// heldOut are the candidates not yet in play, in the order of the
+	// greedy, and heldParts what possible said of each, which is zero
+	// meanwhile so that no move places them; inPlay counts the others and
+	// toGrow all of them. A stage lasts stageMoves moves, to move stageEnd,
+	// or stageTime, to stageUntil, when the search has a time limit and no
+	// number of moves (see planStages).
+	grow       bool
+	heldOut    []int
+	heldParts  []uint64
+	inPlay     int
+	toGrow     int
+	stageMoves int
+	stageEnd   int
+	stageTime  time.Duration
+	stageUntil time.Time
 	// tried, made, held, better and bests count the moves of each kind of
 	// the registry (see registry and MoveCount), what a measurement reads;
 	// moved is the kind of the move just made, noMove for none.
@@ -2002,7 +2022,10 @@ func countsSlots(obj Objective) bool {
 // run searches until a stopping criterion; onBest is called with each new
 // best solution of this searcher.
 func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searcher, int)) {
+	ctx = timely(ctx)
+
 	s.refine(ctx, s.construct())
+	s.planStages(ctx, so)
 
 	s.log = s.log[:0]
 	s.current = s.snapshot()
@@ -2015,18 +2038,46 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 
 	improved, settled := time.Now(), 0
 
-	onBest(s, 0)
+	// A schedule of some of the candidates is not one of the problem: it
+	// is told when everybody is in play (see Profile.GrowStart), which
+	// they are before the search returns, whatever ends it.
+	tell := func(it int) {
+		if !s.growing() {
+			onBest(s, it)
+		}
+	}
+
+	tell(0)
 
 	it := 1
-	defer func() { s.moves = it - 1 }()
+	defer func() {
+		s.moves = it - 1
+
+		if s.growing() {
+			s.nextStage(s.moves, true)
+			onBest(s, s.moves)
+		}
+	}()
 
 	for ; so.Iterations == 0 || it <= so.Iterations; it++ {
-		if ctx.Err() != nil || so.Patience > 0 && time.Since(improved) > so.Patience {
+		// No progress for the time of the patience ends the search, and a
+		// stage of the growing start only: the schedule of some of the
+		// candidates has given what it could, and the others come in.
+		stale := so.Patience > 0 && time.Since(improved) > so.Patience
+
+		if ctx.Err() != nil || stale && !s.growing() {
 			return
 		}
 
-		if proven := s.proven(s.best.score); len(proven) > 0 && proven[len(proven)-1] {
+		if s.provenBest() {
 			return
+		}
+
+		if s.stageOver(it, stale) {
+			s.nextStage(it-1, false)
+			improved, settled = time.Now(), it-1
+
+			tell(it - 1)
 		}
 
 		if s.thawDue(it, settled, so.Iterations) {
@@ -2088,21 +2139,41 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 			s.best = s.current
 			improved, settled = time.Now(), it
 
-			onBest(s, it)
+			tell(it)
 		}
 	}
 }
 
-// construct makes the schedule the search starts from, with additions
-// only: the greedy, or the long start when the profile asks for it. It
-// returns the candidates the refinement is to go over: all those it was to
-// place, in its order, placed or not.
-func (s *searcher) construct() []int {
-	if s.long != nil {
-		return s.longStart()
+// provenBest tells whether the best schedule is proven the best there is,
+// on every objective: nothing is left to search. Never while the growing
+// start holds candidates out, the bounds being those of the problem.
+func (s *searcher) provenBest() bool {
+	if s.growing() {
+		return false
 	}
 
-	return s.greedy()
+	proven := s.proven(s.best.score)
+
+	return len(proven) > 0 && proven[len(proven)-1]
+}
+
+// construct makes the schedule the search starts from, with additions
+// only: the greedy, the long start when the profile asks for it, or the
+// growing start when it does and twenty candidates or more are to place.
+// It returns the candidates the refinement is to go over, in the order of
+// the construction, placed or not: all those it was to place, or the
+// first half of them for the growing start, the others being held out.
+func (s *searcher) construct() []int {
+	order := s.toPlace()
+
+	switch {
+	case s.grow && len(order) >= growFrom:
+		return s.growStart(order)
+	case s.long != nil:
+		return s.longStart(order)
+	}
+
+	return s.placeAll(order)
 }
 
 // greedy completes the schedule with additions only: the highest
@@ -2110,14 +2181,147 @@ func (s *searcher) construct() []int {
 // requests, the cheapest to complete, each at the first place found (which
 // leaves the rest of the day in one piece). Ties are broken at random. It
 // returns the candidates it was to place, in its order, placed or not.
-func (s *searcher) greedy() []int {
-	order := s.toPlace()
+func (s *searcher) greedy() []int { return s.placeAll(s.toPlace()) }
 
+// placeAll places the candidates of order, each at the first place found,
+// and returns order.
+func (s *searcher) placeAll(order []int) []int {
 	for _, c := range order {
 		s.placeFirst(c)
 	}
 
 	return order
+}
+
+// The growing start (see Profile.GrowStart): the fewest candidates it is
+// made for; the part of the budget of the search its stages take, one in
+// growShare; and the moves of a stage for each candidate in play when the
+// search has no budget to take a part of.
+const (
+	growFrom  = 20
+	growShare = 4
+	growMoves = 100
+)
+
+// growStart is the greedy of Profile.GrowStart: the first half of the
+// candidates of order, the order of the greedy, each at the first place
+// found; the others are held out, and no move places them until nextStage
+// puts them in play. It returns the candidates it placed or tried to.
+func (s *searcher) growStart(order []int) []int {
+	first := (len(order) + 1) / 2
+
+	for _, c := range order[:first] {
+		s.placeFirst(c)
+	}
+
+	for _, c := range order[first:] {
+		s.heldOut = append(s.heldOut, c)
+		s.heldParts = append(s.heldParts, s.possible[c])
+		s.possible[c] = 0
+	}
+
+	s.inPlay, s.toGrow = first, len(order)
+
+	return order[:first]
+}
+
+// planStages sets how long the stages of the growing start last: together
+// the first quarter of the budget of this search, shared equally between
+// them — of its moves when it has a number of them, of its time when it
+// has a time limit. With neither, a stage lasts growMoves moves for each
+// candidate in play. It starts the first stage. This search is the one
+// that starts from the empty schedule: the whole of Search, or its first
+// phase when it has several (the coarse grid, the first turn of a
+// replanning), which has a part of the budget only.
+func (s *searcher) planStages(ctx context.Context, so SearchOptions) {
+	if !s.growing() {
+		return
+	}
+
+	stages := 0
+	for held := len(s.heldOut); held > 0; stages++ {
+		if held*10 < s.toGrow {
+			held = 0
+		} else {
+			held -= (held + 1) / 2
+		}
+	}
+
+	if deadline, ok := ctx.Deadline(); ok && so.Iterations == 0 {
+		s.stageTime = max(time.Until(deadline)/time.Duration(growShare*stages), time.Nanosecond)
+	} else if so.Iterations > 0 {
+		s.stageMoves = max(so.Iterations/(growShare*stages), 1)
+	}
+
+	s.stage(0)
+}
+
+// stage starts a stage of the growing start after move it.
+func (s *searcher) stage(it int) {
+	moves := s.stageMoves
+	if moves == 0 {
+		moves = growMoves * s.inPlay
+	}
+
+	s.stageEnd = it + moves
+	s.stageUntil = time.Now().Add(s.stageTime)
+}
+
+// stageOver tells whether the stage of the growing start is over at move
+// it: by the moves or by the time (see planStages), or sooner when the
+// search has made no progress for the time of its patience (stale), or
+// when the schedule of those in play is at every bound of the problem,
+// which leaves nothing to search for in it.
+func (s *searcher) stageOver(it int, stale bool) bool {
+	if !s.growing() {
+		return false
+	}
+
+	if proven := s.proven(s.best.score); stale || len(proven) > 0 && proven[len(proven)-1] {
+		return true
+	}
+
+	if s.stageTime > 0 {
+		return time.Now().After(s.stageUntil)
+	}
+
+	return it > s.stageEnd
+}
+
+// growing tells whether candidates are still held out by the growing
+// start: the schedule is then one of some of the candidates only, which is
+// neither told nor proven.
+func (s *searcher) growing() bool { return len(s.heldOut) > 0 }
+
+// nextStage puts in play the next candidates of the growing start: half
+// of those held out, or all of them once fewer than a tenth of the
+// candidates are (and all of them when everybody is asked for, the search
+// ending). Each is placed at the first place found, and another stage
+// starts after move it (see planStages).
+func (s *searcher) nextStage(it int, everybody bool) {
+	next := (len(s.heldOut) + 1) / 2
+	if everybody || len(s.heldOut)*10 < s.toGrow {
+		next = len(s.heldOut)
+	}
+
+	for i, c := range s.heldOut[:next] {
+		s.possible[c] = s.heldParts[i]
+		s.placeFirst(c)
+	}
+
+	s.heldOut, s.heldParts = s.heldOut[next:], s.heldParts[next:]
+	s.inPlay += next
+	s.stage(it)
+
+	// The search goes on from that schedule: the best one so far was of
+	// fewer candidates, and the history of the acceptance of theirs.
+	s.log = s.log[:0]
+	s.current = s.snapshot()
+	s.best = s.current
+
+	for i := range s.history {
+		s.history[i] = s.current.score
+	}
 }
 
 // toPlace returns the candidates the construction is to place, in its
@@ -2196,8 +2400,7 @@ func (in *instance) long() *instance {
 // The candidates who have a choice of places keep the seats the gathering
 // sent them to, as in the greedy: the long problem gathers nobody, and a
 // plan it gives at another seat is not one they may have.
-func (s *searcher) longStart() []int {
-	order := s.toPlace()
+func (s *searcher) longStart(order []int) []int {
 	long := s.longGreedy()
 
 	for _, c := range order {
@@ -2548,6 +2751,13 @@ type prepared struct {
 	rejected []Rejected
 	dropped  []Dropped
 }
+
+// empty tells whether the search keeps nothing of a start schedule: no
+// fixed interview and no plan. The starts of a profile are for those.
+func (p prepared) empty() bool { return len(p.fixed) == 0 && len(p.plans) == 0 }
+
+// grows tells whether the search makes the start of Profile.GrowStart.
+func (p prepared) grows(pr Profile) bool { return pr.GrowStart && p.empty() }
 
 // prepare cleans a start schedule (see SearchOptions.Start).
 func prepare(in *instance, start *Schedule) *prepared {
