@@ -185,8 +185,10 @@ même si le candidat doit alors attendre : une demi-heure d'attente pour un
 candidat permet parfois aux entretiens d'un recruteur de s'enchaîner. La
 recherche choisit seule entre les trois sortes : elle donne plus de
 mouvements à celle qui a récemment le plus amélioré le planning pour le
-travail fourni. Ce travail est compté, jamais chronométré : la même graine
-donne le même planning sur toutes les machines. Avec `-exact`,
+travail fourni. Ce travail est compté, jamais chronométré : avec
+`-iterations`, la même graine donne le même planning sur toutes les machines
+(avec une limite de temps seule, chaque machine va aussi loin qu'elle peut).
+Avec `-exact`,
 certains mouvements prennent aussi la journée d'un recruteur qui a un trou et
 replacent ses entretiens là où ils laissent le moins de trous possible, pour
 lui et pour tous ceux qu'il rencontre : sur des journées de rencontres d'un
@@ -1444,6 +1446,7 @@ average (morning 10:32, afternoon 15:32)`.
   long-start: false # true : partir comme si toute rencontre durait la plus longue
   grow-start: false # true : partir de la moitié des candidats, puis de la moitié du reste
   compound: 0       # une part, de 0 à 1, de ce que laissent les coups ci-dessus : un candidat écarté entre là où un autre lui cède la place
+  history-share: 0  # une part, de 0 à 1, des coups d'une recherche à limite de temps : son historique n'est pas plus long ; 0 : pas de part
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
   passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
@@ -1506,6 +1509,35 @@ average (morning 10:32, afternoon 15:32)`.
   mesuré, à temps égal, il n'a donné des plannings ni meilleurs ni moins
   bons que la recherche sans lui. C'est un réglage à essayer sur vos
   propres problèmes, et il ne fait pas partie du profil par défaut.
+
+  `history-share` borne l'historique de l'acceptation par une part des
+  coups d'une recherche qui a une limite de temps et pas de `-iterations`.
+  Un coup est gardé quand le planning n'est pas moins bon qu'il ne l'était
+  `history` coups plus tôt, et mille coups, c'est long pour une recherche
+  qui en fait quelques milliers : elle se compare à son point de départ
+  pendant une bonne part de son temps. Avec le réglage, la recherche
+  commence avec `history` puis, au vingtième de son temps et après vingt
+  coups au moins, compte les coups qu'elle fera au rythme de ceux qu'elle
+  a faits ; quand cette part fait moins de `history` coups, l'historique
+  est refait à cette longueur, dix coups au moins, à partir du planning
+  qu'elle a. Une recherche qui fera assez de coups garde `history`, et
+  continue comme elle le ferait sans le réglage. Le temps est ce que
+  `-timeout` laisse une fois le premier planning construit, une minute
+  quand il n'est pas donné, que `-patience` arrête la recherche plus tôt
+  ou non.
+  Mesurée avant d'entrer dans le profil par défaut, à graines appariées,
+  pour des limites de quelques secondes à une demi-minute, elle a donné de
+  meilleurs plannings sur la moitié des problèmes ou plus à chaque limite,
+  de moins bons sur aucun aux plus longues, et de moins bons sur
+  quelques-uns à la plus courte : là où la recherche fait trop peu de
+  coups, et là où elle aboutit de toute façon dans son temps. C'est un
+  réglage à essayer sur vos propres problèmes, les gros d'abord, et il ne
+  fait pas partie du profil par défaut.
+  Le moment où l'historique est raccourci, et de combien, dépendent du
+  rythme que la recherche mesure : deux exécutions de même graine, sur la
+  même machine aussi, ne font pas les mêmes coups dans une recherche que
+  la part raccourcit. Avec `-iterations`, le réglage ne fait rien :
+  l'historique est `history`.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint, et écrit ses fichiers ; le
   code de sortie, 130, dit à un script que la recherche a été écourtée. Un

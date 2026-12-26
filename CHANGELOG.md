@@ -7,6 +7,45 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.69.0] - 2026-12-26 "Samantha Waters" 🔍
+
+How far back the search looks, by how long it has.
+
+### Added
+
+- **`history-share`, among the settings of a profile of the moves**
+  (`history-share: 0.03` in a profile file; nought, the default, is no
+  share). The search keeps a move when the schedule is no worse than it
+  was a thousand moves ago: its history. The time the method takes to
+  settle grows with that length, and what it settles on gets better with
+  it (Burke & Bykov, 2017): a thousand moves are long for a search that
+  makes a few thousand, which compares with where it started from for
+  much of its time. With the setting, a search with `-timeout` and no
+  `-iterations` counts, a twentieth of its time in and twenty moves at
+  least, the moves it will make at the pace of those it made; when that
+  share of them is fewer than its history, the history is made again that
+  long, ten moves at least, from the schedule it has. A search that will
+  make enough moves keeps its history, and goes on as it would without
+  the setting: the share only shortens. The time is what `-timeout`
+  leaves once the first schedule is built, a minute when it is not given,
+  whether `-patience` ends the search sooner or not. With `-iterations`,
+  and in the library for a search that is given a number of moves or no
+  deadline, the setting does nothing.
+  Measured before it was given a place in the default profile, on
+  generated problems, with paired seeds and a protocol written first, at
+  three time limits from a few seconds to half a minute. At the two longer
+  limits the schedules were better on half of the problems or more and
+  worse on none; at the shortest, better on most of them and worse on
+  some: where the search makes so few moves that ten of history are a
+  greedy descent, and where it settles in its time with the history of
+  the profile anyway. It is then no part of the default profile, only a
+  setting to try on one's own problems, large ones first.
+  When the history is shortened, and by how much, depend on the pace the
+  search measures: **two runs with the same seed, on the same machine
+  too, do not make the same moves in a search the share shortens**. A file
+  planned without the setting is planned as before, move for move. In the
+  library, `Profile.HistoryShare`.
+
 ## [0.68.0] - 2026-12-26 "Gotenks" 🤝
 
 Two moves that are nothing alone, made as one: a candidate left out comes
