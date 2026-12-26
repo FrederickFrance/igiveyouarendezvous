@@ -431,3 +431,156 @@ func TestTheShareOfRecruitersSharingACandidateShortOfTimeIsProven(t *testing.T) 
 		}
 	}
 }
+
+// The placements of a candidate see the shares of the recruiters. Twelve
+// guests each ask for an hour with Victor, who has eight: nothing but his
+// share rewards a meeting, no candidate needs one, and the day is full
+// from the start, before any move of the search — the greedy and its
+// refinement hold the eight, where they held none: a placement was never
+// better than no placement, the shares being counted nowhere it looked,
+// and each meeting waited for a rebuild to put it back at random.
+func TestThePlacementsSeeTheSharesOfTheRecruiters(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "Victor"}}}
+
+	for c := range 12 {
+		p.Candidates = append(p.Candidates, planning.Candidate{Name: fmt.Sprint("guest ", c)})
+		p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 0, Optional: true})
+	}
+
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(17, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxRecruiterFairShare},
+	}
+
+	for seed := range uint64(4) {
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 1, Workers: 1})
+		require.NoError(t, err)
+		require.NoError(t, planning.Check(p, o, s))
+		require.Len(t, s.Interviews, 8, "seed %d: the day of Victor is full after one move", seed)
+
+		scores, err := planning.Evaluate(p, o, s)
+		require.NoError(t, err)
+		require.Equal(t, recruiterScores(scores), recruiterScores(s.Scores), "seed %d: the scores of the search are those of its schedule", seed)
+	}
+}
+
+// Of two guests a candidate has the time for one of, the placement takes
+// the one whose recruiter it brings the higher: Xavier is asked by four
+// and Yves by two, each could only meet Anne, and an hour with Yves gives
+// him half of what was asked of him, where Xavier would have a quarter.
+// The shares say so, the worst served first: nobody is left lower by
+// either, and Yves lands higher.
+func TestThePlacementTakesTheGuestItBringsTheHigher(t *testing.T) {
+	t.Parallel()
+
+	nine := []planning.Interval{{Start: clock(9, 0), End: clock(10, 0)}}
+	two := []planning.Interval{{Start: clock(14, 0), End: clock(15, 0)}}
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Xavier", Availability: nine}, {Name: "Yves", Availability: nine}},
+		Candidates: []planning.Candidate{
+			{Name: "Anne", Availability: nine},
+			{Name: "Bob", Availability: two}, {Name: "Carl", Availability: two}, {Name: "Dan", Availability: two},
+			{Name: "Eve", Availability: two},
+		},
+		Requests: []planning.Request{
+			{Candidate: 0, Recruiter: 0, Optional: true}, {Candidate: 0, Recruiter: 1, Optional: true},
+			{Candidate: 1, Recruiter: 0, Optional: true}, {Candidate: 2, Recruiter: 0, Optional: true},
+			{Candidate: 3, Recruiter: 0, Optional: true},
+			{Candidate: 4, Recruiter: 1, Optional: true},
+		},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(17, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxRecruiterFairShare},
+	}
+
+	for seed := range uint64(8) {
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 1, Workers: 1})
+		require.NoError(t, err)
+		require.NoError(t, planning.Check(p, o, s))
+		require.Len(t, s.Interviews, 1, "seed %d", seed)
+		require.Equal(t, []int{1}, s.Interviews[0].Recruiters, "seed %d: Yves", seed)
+	}
+}
+
+// With the shares first and somebody to serve, the shares tell two
+// placements apart: Anne needs Rose and invites Sam, who is asked by
+// nobody else, and Sam is met from the start.
+func TestAGuestIsInvitedForTheirShareFromTheStart(t *testing.T) {
+	t.Parallel()
+
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(17, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxRecruiterFairShare, planning.MaxPriorities},
+	}
+	q := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Rose"}, {Name: "Sam"}},
+		Candidates: []planning.Candidate{{Name: "Anne"}},
+		Requests:   []planning.Request{{Candidate: 0, Recruiter: 0}, {Candidate: 0, Recruiter: 1, Optional: true}},
+	}
+
+	for seed := range uint64(8) {
+		s, err := planning.Search(t.Context(), q, o, planning.SearchOptions{Seed: seed, Iterations: 1, Workers: 1})
+		require.NoError(t, err)
+		require.NoError(t, planning.Check(q, o, s))
+		require.Empty(t, s.Unscheduled, "seed %d: Sam is met too", seed)
+	}
+}
+
+// A required candidate, or a guest who stays with a visit, makes the
+// search put a criterion of its own before those of the objectives: the
+// shares are the first objective all the same, and the placements see
+// them. The twelve guests of Victor and his eight hours again, with a
+// train somebody must take, then with a visit Wanda follows without
+// leaving it: the day of Victor is full after one move.
+func TestThePlacementsSeeTheSharesBehindACriterionOfTheSearch(t *testing.T) {
+	t.Parallel()
+
+	forum := func() (*planning.Problem, planning.Options) {
+		p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "Victor"}}}
+
+		for c := range 12 {
+			p.Candidates = append(p.Candidates, planning.Candidate{Name: fmt.Sprint("guest ", c)})
+			p.Requests = append(p.Requests, planning.Request{Candidate: c, Recruiter: 0, Optional: true})
+		}
+
+		return p, planning.Options{
+			Day: []planning.Interval{{Start: clock(9, 0), End: clock(17, 0)}}, Duration: time.Hour,
+			Objectives: []planning.Objective{planning.MaxRecruiterFairShare},
+		}
+	}
+
+	withVictor := func(s *planning.Schedule) int {
+		n := 0
+
+		for _, iv := range s.Interviews {
+			if slices.Contains(iv.Recruiters, 0) {
+				n++
+			}
+		}
+
+		return n
+	}
+
+	required, o := forum()
+	required.Recruiters = append(required.Recruiters, planning.Recruiter{Name: "Wanda"})
+	required.Candidates = append(required.Candidates, planning.Candidate{Name: "the train", Required: true})
+	required.Requests = append(required.Requests, planning.Request{Candidate: 12, Recruiter: 1})
+
+	staying, _ := forum()
+	staying.Recruiters = append(staying.Recruiters, planning.Recruiter{Name: "Wanda", Continuous: true})
+	staying.Candidates = append(staying.Candidates, planning.Candidate{Name: "the visit"})
+	staying.Requests = append(staying.Requests,
+		planning.Request{Candidate: 12, Recruiter: 0}, planning.Request{Candidate: 12, Recruiter: 1, Optional: true})
+
+	for name, p := range map[string]*planning.Problem{"a required candidate": required, "a guest who stays": staying} {
+		for seed := range uint64(4) {
+			s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: seed, Iterations: 1, Workers: 1})
+			require.NoError(t, err, name)
+			require.NoError(t, planning.Check(p, o, s), name)
+			require.Equal(t, 8, withVictor(s), "%s, seed %d: the day of Victor is full after one move", name, seed)
+		}
+	}
+}

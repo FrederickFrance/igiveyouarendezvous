@@ -1,9 +1,11 @@
 package planning
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -140,4 +142,89 @@ func requireRecruiterShares(t *testing.T, s *searcher, o Options, seed uint64, m
 	}
 
 	require.Positive(t, levels, "seed %d: some meeting is asked of a recruiter by name", seed)
+}
+
+// The placements see the shares of the recruiters when they are the first
+// of the objectives of the problem, and then only: the vector of a plan
+// gets what the plan changes of them — Victor, asked by three guests,
+// leaves the share of nobody met for that of one in three — and behind
+// another objective, or without the shares, it is left as it was. A
+// required candidate, or a guest who stays with the visit, puts a
+// criterion of the search before those of the shares, which are the first
+// objective all the same; an objective that counts nothing in the problem
+// and comes first — the urgency, nobody having days left — makes them the
+// second. The counts of the meetings held are those of before in every
+// case.
+func TestThePlacementsSeeTheSharesWhenTheyRankFirst(t *testing.T) {
+	t.Parallel()
+
+	for _, c := range []struct {
+		name       string
+		objectives []Objective
+		required   bool
+		continuous bool
+		sees       bool
+	}{
+		{name: "alone", objectives: []Objective{MaxRecruiterFairShare}, sees: true},
+		{name: "first", objectives: []Objective{MaxRecruiterFairShare, MaxPriorities}, sees: true},
+		{name: "first, a required candidate", objectives: []Objective{MaxRecruiterFairShare}, required: true, sees: true},
+		{name: "first, a guest who stays", objectives: []Objective{MaxRecruiterFairShare}, continuous: true, sees: true},
+		{name: "second", objectives: []Objective{MaxPriorities, MaxRecruiterFairShare}},
+		{name: "second, a required candidate", objectives: []Objective{MaxPriorities, MaxRecruiterFairShare}, required: true},
+		{name: "behind the urgency of nobody", objectives: []Objective{MaxUrgency, MaxRecruiterFairShare}},
+		{name: "no objective", objectives: []Objective{MaxPriorities, MinRecruiterSpan}},
+	} {
+		p := &Problem{Recruiters: []Recruiter{{Name: "Victor"}, {Name: "Wanda", Continuous: c.continuous}}}
+
+		for g := range 3 {
+			p.Candidates = append(p.Candidates, Candidate{Name: fmt.Sprint("guest ", g)})
+			p.Requests = append(p.Requests, Request{Candidate: g, Recruiter: 0, Optional: true})
+		}
+
+		// Somebody meets Wanda: required or not, with Wanda as a guest who
+		// stays or as anybody.
+		p.Candidates = append(p.Candidates, Candidate{Name: "the visit", Required: c.required})
+		p.Requests = append(p.Requests, Request{Candidate: 3, Recruiter: 0}, Request{Candidate: 3, Recruiter: 1, Optional: c.continuous})
+
+		o := Options{
+			Day: []Interval{{Start: 9 * time.Hour, End: 17 * time.Hour}}, Duration: time.Hour,
+			Objectives: c.objectives,
+		}
+
+		in, err := newInstance(p, o)
+		require.NoError(t, err, c.name)
+
+		s := newSearcher(in, 1)
+		s.prof = DefaultProfile()
+		s.retime, s.exact, s.kempe = s.prof.Retime, s.prof.Exact, s.prof.Kempe
+		s.cutAt(s.prof.CutFrom)
+		s.apply(prepare(in, nil))
+
+		if c.required || c.continuous {
+			require.True(t, s.crit[0].required || s.crit[0].broken, "%s: no criterion of the search comes first: the test tests nothing", c.name)
+		}
+
+		option := slices.IndexFunc(in.options, func(o option) bool { return o.candidate == 0 && len(o.requests) == 1 })
+		require.GreaterOrEqual(t, option, 0, c.name)
+
+		held := slices.Clone(s.rfHeld)
+		vec := make([]int, len(s.crit))
+		s.recruiterSharesOf(vec, []placed{{option: option, start: in.options[option].starts[0]}})
+
+		require.Equal(t, held, s.rfHeld, "%s: the meetings held are counted by the plans that are marked", c.name)
+
+		if !c.sees {
+			require.Equal(t, make([]int, len(s.crit)), vec, c.name)
+
+			continue
+		}
+
+		down, up := slices.Index(vec, -1), slices.Index(vec, 1)
+		require.GreaterOrEqual(t, down, s.rfFrom, "%s: Victor leaves a share", c.name)
+		require.GreaterOrEqual(t, up, s.rfFrom, "%s: for another", c.name)
+		require.Less(t, max(down, up), s.rfTo, "%s: among the criteria of the shares", c.name)
+
+		vec[down], vec[up] = 0, 0
+		require.Equal(t, make([]int, len(s.crit)), vec, "%s: and nothing else", c.name)
+	}
 }
