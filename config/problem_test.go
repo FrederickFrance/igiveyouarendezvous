@@ -292,7 +292,7 @@ func TestProblemFileErrors(t *testing.T) {
 		"recruiters:\n  '': {}\ncandidates: {}":                                 "line 2: an empty name",
 		"recruiters:\n  R: {duration: soon}\ncandidates: {}":                    "R: line 2: invalid duration",
 		"recruiters: {}\ncandidates: {}\nday: 25h-26h":                          "invalid time",
-		"recruiters:\n  R: {availability: 9h-12h, 14h-16h}\ncandidates: {}":     `unknown key "14h-16h" in recruiters > R (known: availability, capacity, continuous, desks, duration, max-meetings, min-gap, min-meetings); between braces, write the time spans between quotes`,
+		"recruiters:\n  R: {availability: 9h-12h, 14h-16h}\ncandidates: {}":     `unknown key "14h-16h" in recruiters > R (known: availability, capacity, continuous, desks, duration, ends-at, max-meetings, min-gap, min-meetings, starts-at); between braces, write the time spans between quotes`,
 		"{\"recruiters\": {}, \"candidates\": {}, \"x\": 1}":                    `unknown key "x"`,
 	} {
 		_, err := Parse([]byte(text))
@@ -1014,4 +1014,268 @@ candidates:
 		return out
 	}())
 	require.Empty(t, np.Organisations)
+}
+
+// A recruiter says where they are at the start and at the end of their
+// days with starts-at and ends-at: one place for every day, or a place by
+// date, the other days having none. A date that is not a day of the period
+// is left out, as for an availability: the same file is planned over a part
+// of its dates.
+func TestARecruiterSaysWhereTheirDaysStartAndEnd(t *testing.T) {
+	t.Parallel()
+
+	const file = `
+from: 2027-06-07
+to: 2027-06-09
+travel:
+  journeys:
+    - [Hotel, Museum, 30m]
+recruiters:
+  Us:
+    starts-at: {2027-06-08: Hotel, 2027-06-09: Hotel}
+    ends-at: Hotel
+  Guide:
+candidates:
+  Museum: {meet: [Us, Guide], place: Museum}
+`
+
+	f, err := Parse([]byte(file))
+	require.NoError(t, err)
+
+	p, o, err := f.Problem(string(f.From), string(f.To))
+	require.NoError(t, err)
+	require.NoError(t, p.Validate(o))
+	require.Equal(t, []string{"", "Hotel", "Hotel"}, p.Recruiters[0].Bases.StartsAt)
+	require.Equal(t, []string{"Hotel", "Hotel", "Hotel"}, p.Recruiters[0].Bases.EndsAt)
+	require.Nil(t, p.Recruiters[1].Bases)
+
+	for text, msg := range map[string]string{
+		"starts-at: {2027-06-08: Hotel, 2027-06-09: Hotel}":  "",
+		"starts-at: {2027-06-08: Hotel, 2027-06-08: Inn}":    "already given",
+		"starts-at: {tuesday: Hotel}":                        "line 9:",
+		"starts-at: [Hotel]":                                 "a place is expected, or a place for each date",
+		"starts-at: {2027-06-08: [Hotel]}":                   "a place is expected",
+		"starts-at: {2027-06-08: ''}":                        "a place is expected",
+		"starts-at: ''":                                      "a place is expected, or a place for each date",
+		"starts-at: '   '":                                   "a place is expected, or a place for each date",
+		"starts-at: {}":                                      "a place is expected, or a place for each date",
+		"starts-at: {2027-06-08: ~}":                         "a place is expected: leave the date out for a day without one",
+		"starts-at: {2027-06-08: }":                          "a place is expected: leave the date out for a day without one",
+		"starts-at: {2027-06-08: Hotel, ' 2027-06-08': Inn}": "2027-06-08 is given twice",
+	} {
+		if msg == "" {
+			continue
+		}
+
+		f, err := Parse([]byte(strings.Replace(file, "starts-at: {2027-06-08: Hotel, 2027-06-09: Hotel}", text, 1)))
+		if err == nil {
+			_, _, err = f.Problem(string(f.From), string(f.To))
+		}
+
+		require.ErrorContains(t, err, msg, text)
+	}
+
+	// Planned over its last two days, the file keeps the places of those.
+	p, _, err = f.Problem("2027-06-08", "2027-06-09")
+	require.NoError(t, err)
+	require.Equal(t, []string{"Hotel", "Hotel"}, p.Recruiters[0].Bases.StartsAt)
+
+	p, _, err = f.Problem("2027-06-07", "2027-06-07")
+	require.NoError(t, err)
+	require.Equal(t, []string{""}, p.Recruiters[0].Bases.StartsAt)
+	require.Equal(t, []string{"Hotel"}, p.Recruiters[0].Bases.EndsAt)
+
+	// A period with no working day has nothing to plan, and says so: the
+	// places of the recruiters do not make it a division by nought.
+	f, err = Parse([]byte(strings.Replace(file, "to: 2027-06-09", "to: 2027-06-09\nweekdays: [sat]", 1)))
+	require.NoError(t, err)
+
+	p, o, err = f.Problem(string(f.From), string(f.To))
+	require.NoError(t, err)
+	require.NotPanics(t, func() { _ = p.Validate(o) })
+}
+
+// The place a day starts from is a name like the others: written with
+// spaces to spare it is the place of the journeys all the same, and
+// written once and named again, &hotel and *hotel, it is read by date as
+// it is alone. Nothing after the colon is no place, and neither is "~".
+//
+// The name was once only trimmed, so that "Old  town" was a place nothing
+// linked; an alias was refused by date and read alone; and "~" by date was
+// a place named "~", linked to the others by the default if there was one.
+func TestAPlaceOfTheDayIsReadAsAPlaceIs(t *testing.T) {
+	t.Parallel()
+
+	const file = `
+from: 2027-06-07
+to: 2027-06-08
+travel:
+  journeys:
+    - [Old town, Museum, 30m]
+recruiters:
+  Us:
+    ends-at: {2027-06-07: &inn "  Old   town "}
+    starts-at: {2027-06-08: *inn}
+  Guide:
+    starts-at: "Old  town"
+candidates:
+  Museum: {meet: [Us, Guide], place: Museum}
+`
+
+	f, err := Parse([]byte(file))
+	require.NoError(t, err)
+
+	p, o, err := f.Problem(string(f.From), string(f.To))
+	require.NoError(t, err)
+	require.NoError(t, p.Validate(o))
+	require.Equal(t, []string{"Old town", ""}, p.Recruiters[0].Bases.EndsAt)
+	require.Equal(t, []string{"", "Old town"}, p.Recruiters[0].Bases.StartsAt)
+	require.Equal(t, []string{"Old town", "Old town"}, p.Recruiters[1].Bases.StartsAt)
+}
+
+// Without a period, the file plans one day without date. A place for every
+// day is the place of that day; a place by date says nothing of it, and is
+// refused as an availability by date is.
+//
+// It was once read and ignored without a word: the visit was planned at
+// nine, half an hour from an inn the file had named for nothing.
+func TestAPlaceOfTheDayInAFileWithoutDates(t *testing.T) {
+	t.Parallel()
+
+	const file = `
+day: 09:00-18:00
+travel:
+  journeys:
+    - [Inn, Museum, 30m]
+recruiters:
+  Us:
+    starts-at: Inn
+candidates:
+  Museum: {meet: [Us], place: Museum}
+`
+
+	f, err := Parse([]byte(file))
+	require.NoError(t, err)
+
+	p, o, err := f.Problem("", "")
+	require.NoError(t, err)
+	require.NoError(t, p.Validate(o))
+	require.Equal(t, &planning.Bases{StartsAt: []string{"Inn"}}, p.Recruiters[0].Bases)
+
+	f, err = Parse([]byte(strings.Replace(file, "starts-at: Inn", "starts-at: {2027-12-13: Inn}", 1)))
+	require.NoError(t, err)
+
+	_, _, err = f.Problem("", "")
+	require.EqualError(t, err, "line 7: recruiter Us: starts-at: the place is given by date: give the period to plan")
+
+	f, err = Parse([]byte(strings.Replace(file, "starts-at: Inn", "ends-at: {2027-12-13: Inn}", 1)))
+	require.NoError(t, err)
+
+	_, _, err = f.Problem("", "")
+	require.EqualError(t, err, "line 7: recruiter Us: ends-at: the place is given by date: give the period to plan")
+}
+
+// The places somebody is at are those of the candidates, of the
+// alternatives of their choices, of the panels, and those the recruiters
+// start and end their days at: the default of the journeys answers for
+// each of them that no journey names, and the note that says so names
+// them all.
+//
+// Only the places of the candidates were once counted. A lodge the day
+// starts from, linked to the visits by the default alone, was left out of
+// the note; and -check advised to take the default out as never
+// consulted, after which the file was refused: nothing linked the lodge.
+func TestThePlacesOfTheDayAreAmongThoseOfTheFile(t *testing.T) {
+	t.Parallel()
+
+	const file = `
+from: 2027-12-13
+day: 09:00-18:00
+travel:
+  default: 20m
+  journeys:
+    - [Site, Museum, 30m]
+recruiters:
+  Us:
+    starts-at: Lodge
+candidates:
+  Ann: {meet: [Us], place: Site}
+  Bob: {meet: [Us], place: Museum}
+`
+
+	f, err := Parse([]byte(file))
+	require.NoError(t, err)
+	require.Equal(t, []string{"Lodge"}, f.PlacesWithoutJourney())
+	require.Empty(t, doubtsOf(t, file), "the default links the lodge: it is consulted")
+
+	// Without the lodge the matrix is complete, and the default is dead.
+	without := strings.Replace(file, "    starts-at: Lodge\n", "", 1)
+
+	f, err = Parse([]byte(without))
+	require.NoError(t, err)
+	require.Nil(t, f.PlacesWithoutJourney())
+	require.Len(t, doubtsOf(t, without), 1)
+	require.Contains(t, doubtsOf(t, without)[0], "the default is never consulted")
+
+	// The place of an alternative, of a panel, or where a day ends: the same.
+	for _, text := range []string{
+		strings.Replace(without, "Bob: {meet: [Us], place: Museum}",
+			"Bob: {meet: {Us: {choice: c, place: Museum}, Guide: {choice: c, place: Cellar}}}\n", 1) + "",
+		strings.Replace(without, "recruiters:", "panels:\n  Jury: {members: [Us, Guide], place: Cellar}\nrecruiters:", 1),
+		strings.Replace(without, "  Us:\n", "  Us:\n    ends-at: {2027-12-13: Cellar}\n", 1),
+	} {
+		text = strings.Replace(text, "  Us:\n", "  Guide:\n  Us:\n", 1)
+
+		f, err = Parse([]byte(text))
+		require.NoError(t, err, text)
+		require.Equal(t, []string{"Cellar"}, f.PlacesWithoutJourney(), text)
+		require.Empty(t, doubtsOf(t, text), text)
+	}
+}
+
+// A place given for a day the program plans nothing on is read and
+// dropped, as the hours of an availability are: said, by date outside the
+// period and by day without interviews. And any place is said when no
+// candidate is met at one: there is no journey to count.
+func TestDoubtsOnAPlaceOfTheDayThatSaysNothing(t *testing.T) {
+	t.Parallel()
+
+	const file = `
+from: 2027-12-13
+to: 2027-12-15
+closed: [2027-12-14]
+travel:
+  journeys:
+    - [Inn, Museum, 30m]
+recruiters:
+  Us:
+    starts-at: {2027-12-13: Inn, 2027-12-14: Inn, 2027-12-20: Inn}
+    ends-at: {2027-12-15: Inn, 2027-12-18: Inn, 2027-12-19: Inn}
+candidates:
+  Museum: {meet: [Us], place: Museum}
+`
+
+	require.Equal(t, []string{
+		"Us: starts-at gives a place on Tue 2027-12-14, a day with no interviews: the place is read and dropped — " +
+			"correct the date, or open the day",
+		"Us: starts-at gives a place on Mon 2027-12-20, outside the period 2027-12-13 to 2027-12-15: the place is " +
+			"read and dropped — correct the date, or widen from and to",
+		"Us: ends-at gives a place on Sat 2027-12-18 and Sun 2027-12-19, outside the period 2027-12-13 to 2027-12-15: " +
+			"the place is read and dropped — correct the date, or widen from and to",
+	}, doubtsOf(t, file))
+
+	require.Empty(t, doubtsOf(t, strings.NewReplacer(", 2027-12-14: Inn, 2027-12-20: Inn", "",
+		", 2027-12-18: Inn, 2027-12-19: Inn", "").Replace(file)))
+
+	require.Equal(t, []string{
+		"Us: starts-at names Inn, and no candidate is met at a place (key place): there is no journey to count, " +
+			"and the line changes nothing — give the candidates their places, or take it out",
+	}, doubtsOf(t, `
+from: 2027-12-13
+recruiters:
+  Us:
+    starts-at: Inn
+candidates:
+  Museum: {meet: [Us]}
+`))
 }

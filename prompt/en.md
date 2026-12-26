@@ -257,13 +257,18 @@ Meetings, recordings and shoots:
   are two interviews): `meet: {Us: {}, Lunch by the station: {choice:
   lunch, place: Station}, Lunch in the old town: {choice: lunch, place:
   Old town}}`.
-- **Coming back to the hotel at night is a candidate too**: `required:
-  true`, `place` the hotel, a few minutes long, with the window of the
-  evening (`availability: {2027-12-13: 19:30-21:00}`). Nothing else brings
-  the group back: the day would end wherever the last visit is. It is one
-  more stop and not the end of the day: when a visit is still open after
-  it, pin it to the last minutes of the evening (`20:45-21:00`). The same
-  in the morning when the day must start from the hotel.
+- **Say where the group sleeps: `ends-at` and `starts-at`.** A journey is
+  only counted between two visits, and nothing else brings the group back:
+  the day would end wherever the last visit is. On the group, write
+  `ends-at: {2027-12-13: Hotel}` for each evening at the hotel and
+  `starts-at: {2027-12-14: Hotel}` for each morning there (or `ends-at:
+  Hotel`, one place for every day). A visit at a place then leaves the
+  time of the journey from the start of the group's day, and to its end.
+  The day of the group ends with its availability: give it the hour the
+  group has to be back by, and add no candidate for the way back.
+  Leave out the days that start or end on a train: their trains say where
+  the group is. An appointment at the hotel, the keys to take or the room
+  to give back, is still a candidate of its own.
 - **A choice between several trains does not tie a departure to its
   arrival**: write one file for each train, and compare the schedules.
 

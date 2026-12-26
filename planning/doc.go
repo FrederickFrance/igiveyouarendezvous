@@ -53,7 +53,11 @@
 // A recruiter may need time between two of their interviews, nights
 // included: [Recruiter.MinGap], to write notes for instance. When the
 // candidates have places ([Candidate.Place]), such as the cities of shoots,
-// the journey between them ([Problem.Travel]) comes on top.
+// the journey between them ([Problem.Travel]) comes on top. A recruiter may
+// say where they are when their day starts and when it ends
+// ([Recruiter.Bases]), the hotel of a trip: the journey from the one to an
+// interview at a place, and from an interview to the other, then has to
+// fit in their day.
 //
 // # Objectives
 //

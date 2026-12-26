@@ -328,6 +328,8 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.duration` | `duration` | durée des entretiens avec ce recruteur ; un entretien commun dure autant que sa plus longue partie |
 | `recruiters.<nom>.availability` | `day` | plages du recruteur (`none` : absent), chaque jour ou par date (voir plus bas) |
 | `recruiters.<nom>.min-gap` | `recruiter-min-gap` | le temps minimal entre deux entretiens de ce recruteur, de la fin de l'un au début du suivant, nuits comprises : pour mettre ses notes au propre (`30m`), pour se reposer (`12h`) ; les trajets s'y ajoutent (voir `travel`) ; `0` : aucun |
+| `recruiters.<nom>.starts-at` | aucun | où il est au début de ses journées, un lieu pour chaque jour ou par date (`{2027-12-14: Hôtel}`) : un entretien dans un lieu ne commence pas avant le trajet depuis là, compté du début de sa journée (voir [Sorties et voyages](#sorties-et-voyages)) |
+| `recruiters.<nom>.ends-at` | aucun | où il est à la fin de ses journées, écrit de la même façon : un entretien dans un lieu est fini le temps du trajet jusque-là avant la fin de sa journée |
 | `recruiters.<nom>.continuous` | `false` | pour un invité : une fois parti des visites d'un jour, il ne revient pas ce jour-là (voir les invités, plus bas) |
 | `recruiters.<nom>.capacity` | `1` | combien de candidats il reçoit à la fois, en une même séance, comme un exercice collectif (voir [Recrutement](#recrutement)) |
 | `recruiters.<nom>.max-meetings` | aucune | le plus de rencontres tenues avec lui sur la période, une par candidat qui le demande, sans compter celles où un jury l'amène : les entretiens qu'une entreprise veut tenir à un forum |
@@ -954,8 +956,34 @@ longueur : le quai, à la gare de départ ; le voyage, qui n'a pas de lieu ;
 la descente, à la gare d'arrivée. Et chaque ville est un recruteur elle
 aussi, « Dans la ville voisine », présente entre les deux trains et
 rencontrée par chaque visite de cette ville : rien ne s'y visite avant que
-le train arrive. L'exemple montre les deux, ainsi que le retour à l'hôtel
-le soir, un candidat lui aussi.
+le train arrive. L'exemple montre les deux.
+
+**Où la journée commence et finit.** Un trajet se compte entre deux visites,
+et rien ne ramène le groupe le soir : la journée finirait là où se trouve la
+dernière visite. `ends-at`, sur le groupe, dit où il dort, et `starts-at` où
+il se réveille, un lieu pour chaque jour ou un lieu par date :
+
+```yaml
+recruiters:
+  Nous:
+    ends-at: {2027-12-13: Hôtel}   # le premier soir
+    starts-at: {2027-12-14: Hôtel} # le second matin
+```
+
+Une visite dans un lieu ne commence alors pas avant le trajet depuis l'hôtel,
+compté du début de la journée du groupe, et elle est finie le temps du trajet
+de retour avant sa fin ; la journée du groupe va de la première heure où il
+est disponible ce jour-là à la dernière, quelles que soient les heures
+d'absence entre les deux, et une pause de la période (`breaks`) n'est pas
+une absence du groupe. Les jours qui ne sont pas listés n'en ont pas : le
+premier jour de l'exemple commence à la descente d'un train, et le dernier
+finit dans un train. Une visite sans lieu se fait en route, et n'est
+soumise à aucun des deux. Rien n'est compté entre le lieu où finit une
+soirée et un autre lieu d'où part le lendemain matin : le fichier dit que
+le groupe y est. Une visite qu'un tel trajet interdit à lui seul est
+signalée comme telle à l'affichage du planning, à part de celles dont les
+heures ne se croisent jamais. Cela vaut aussi pour un recruteur qui part
+d'un bureau pour aller à ses entretiens.
 
 **`required: true`** fait d'un candidat une contrainte et non plus un
 objectif : le programme refuse de rendre un planning sans lui et le nomme

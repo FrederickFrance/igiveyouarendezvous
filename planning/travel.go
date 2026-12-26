@@ -136,7 +136,17 @@ func (p *Problem) journeys() journeys {
 		}
 	}
 
-	visited := len(j.places) // the places of the candidates and the alternatives come first
+	// The places the recruiters start and end their days at are places to
+	// link like those of the candidates: there is a journey to make.
+	for _, r := range p.Recruiters {
+		for _, name := range slices.Concat(r.Bases.starts(), r.Bases.ends()) {
+			if name != "" {
+				add(name)
+			}
+		}
+	}
+
+	visited := len(j.places) // the places of the candidates, the alternatives and the recruiters come first
 
 	for _, k := range p.Travel.Journeys {
 		add(k.From)
@@ -198,6 +208,16 @@ func (p *Problem) journeys() journeys {
 	}
 
 	return j
+}
+
+// base returns the place of list, the places a
+// recruiter, on a day of the period: -1 without one.
+func (j *journeys) base(list []string, day int) int {
+	if day >= len(list) || list[day] == "" {
+		return -1
+	}
+
+	return j.index[list[day]]
 }
 
 // apart returns the journey between places a and b, zero when one of them
@@ -354,6 +374,61 @@ func wayThrough(places []string, via [][]int, a, b int) []string {
 // needed tells whether some journey takes time.
 func (j *journeys) needed() bool {
 	return slices.ContainsFunc(j.longest, func(d time.Duration) bool { return d > 0 })
+}
+
+// dayBounds returns the start and the end of the day of a recruiter on a
+// day of the period, from their availability within the hours of the
+// period (see availability): the first time they are there and the last.
+// It returns false for a day they are not there at all.
+func dayBounds(avail []Interval, day int) (start, end time.Duration, ok bool) {
+	for _, iv := range avail {
+		if iv.Day() != day {
+			continue
+		}
+
+		if !ok || iv.Start < start {
+			start = iv.Start
+		}
+
+		end, ok = max(end, iv.End), true
+	}
+
+	return start, end, ok
+}
+
+// baseError tells that recruiter r cannot hold interview iv, at place, on
+// a day they start from, or end at, base: the journey does not fit between
+// the start of their day and the interview, or between the interview and
+// the end of their day. It returns nil when it does.
+func (j *journeys) baseError(r *Recruiter, avail []Interval, iv Interview, place int) error {
+	if place < 0 {
+		return nil
+	}
+
+	day := dayOf(iv.Start)
+
+	start, end, ok := dayBounds(avail, day)
+	if !ok {
+		return nil // not there that day: another rule says so
+	}
+
+	if from := j.base(r.Bases.starts(), day); from >= 0 {
+		if journey := j.apart(from, place); iv.Start-start < journey {
+			return fmt.Errorf("%s starts the day at %s, in %s, and has an interview at %s in %s, %s later: "+
+				"less than the journey of %s", r.Name, Clock(start), j.places[from], Clock(iv.Start), j.places[place],
+				iv.Start-start, journey)
+		}
+	}
+
+	if to := j.base(r.Bases.ends(), day); to >= 0 {
+		if journey := j.apart(place, to); end-iv.End < journey {
+			return fmt.Errorf("%s ends the day at %s, in %s, and has an interview until %s in %s, %s earlier: "+
+				"less than the journey of %s", r.Name, Clock(end), j.places[to], Clock(iv.End), j.places[place],
+				end-iv.End, journey)
+		}
+	}
+
+	return nil
 }
 
 // Shortcut is a journey of Travel.Journeys that a way through other places

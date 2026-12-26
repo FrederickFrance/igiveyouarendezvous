@@ -312,6 +312,8 @@ candidates:
 | `recruiters.<name>.duration` | `duration` | length of the interviews with this recruiter; a joint interview lasts as long as its longest part |
 | `recruiters.<name>.availability` | `day` | time spans of the recruiter (`none`: absent), every day or by date (see below) |
 | `recruiters.<name>.min-gap` | `recruiter-min-gap` | the shortest time between two interviews of this recruiter, from the end of one to the start of the next, nights included: to write notes (`30m`), to rest (`12h`); the journeys come on top (see `travel`); `0`: none |
+| `recruiters.<name>.starts-at` | none | where they are at the start of their days, a place for every day or by date (`{2027-12-14: Hotel}`): an interview at a place starts no sooner than the journey from there after the start of their day (see [Outings and trips](#outings-and-trips)) |
+| `recruiters.<name>.ends-at` | none | where they are at the end of their days, written the same way: an interview at a place is over by the journey to there before the end of their day |
 | `recruiters.<name>.continuous` | `false` | for a guest: once away from the visits of a day, they stay away that day (see the guests, below) |
 | `recruiters.<name>.capacity` | `1` | how many candidates they receive at once, in one sitting, such as a group exercise (see [Recruiting](#recruiting)) |
 | `recruiters.<name>.max-meetings` | none | the most meetings held with them over the period, one per candidate who asks for them, not counting those where a panel brings them along: the interviews a company wants at a job fair |
@@ -908,8 +910,32 @@ the platform, at the station it leaves from; the ride, which has no place;
 getting off, at the station it arrives at. And each town is a recruiter
 too, "In the next town", there between the two trains and met by every
 visit of that town: nothing is visited there before the train gets in. The
-example shows both, and the evening's return to the hotel, a candidate as
-well.
+example shows both.
+
+**Where the day starts and ends.** A journey is counted between two visits,
+and nothing brings the group back at night: the day would end wherever the
+last visit is. `ends-at` on the group says where it sleeps, and `starts-at`
+where it wakes up, a place for every day or a place by date:
+
+```yaml
+recruiters:
+  Us:
+    ends-at: {2027-12-13: Hotel}   # the first evening
+    starts-at: {2027-12-14: Hotel} # the second morning
+```
+
+A visit at a place then starts no sooner than the journey from the hotel
+after the start of the group's day, and is over by the journey back before
+its end; the day of the group runs from the first time it is available that
+day to the last, whatever the hours off in between, and a break of the
+period (`breaks`) is no time off of the group. The days that are not listed
+have none: the first day of the example starts off a train, and the last
+one ends on one. A visit without a place is held on the way, and is under
+neither. Nothing is counted between the place an evening ends at and
+another one the next morning starts from: the file says the group is
+there. A visit that such a journey alone forbids is said so when the
+schedule is printed, apart from those whose hours never meet. It is for a
+recruiter who goes from an office to their interviews as well.
 
 **`required: true`** makes a candidate a constraint instead of an
 objective: the program refuses to return a schedule without them and

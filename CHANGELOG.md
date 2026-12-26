@@ -7,6 +7,73 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.66.0] - 2026-12-26 "Bilbo Baggins" 💍
+
+A recruiter says where their days start and where they end: there and back
+again.
+
+### Added
+
+- **`starts-at` and `ends-at`, on a recruiter**: the place they are at
+  when their day starts, and the one they are at when it ends, a place for
+  every day (`ends-at: Hotel`) or a place by date (`starts-at:
+  {2027-12-14: Hotel}`, the other days having none). A journey was only
+  counted between two interviews: nothing brought the group of a trip back
+  to its hotel at night, and the day ended wherever the last visit was;
+  the way round it was a required candidate at the hotel, with a window to
+  guess. With `starts-at`, an interview at a place starts no sooner than
+  the journey from there after the start of the recruiter's day; with
+  `ends-at`, it is over by the journey to there before its end. The day of
+  a recruiter runs from the first time they are available that day to the
+  last one, within the hours of the period, whatever the hours off in
+  between; a break of the period (`breaks`) is no time off of theirs, and
+  the day starts with it when it opens the day. Everybody of an interview
+  is held to their own place. An interview without a place is held on the
+  way, and is under neither. The place is one to link like those of the
+  candidates (`travel`), and a file that does not is refused the same way.
+  Nothing is counted between the place an evening ends at and another one
+  the next morning starts from: the file says the recruiter is there. A
+  place by date in a file without dates is refused, as an availability by
+  date is. In the library, `Recruiter.Bases`, by day of the period;
+  `Check` refuses a schedule that breaks either, and says which journey is
+  missing.
+- **A meeting out of reach for a journey alone is said so.** When the
+  hours of a meeting do meet and the journey from where a recruiter of it
+  starts the day, or to where they end it, is all that forbids it, the
+  program no longer says only that they are never free together long
+  enough, which sends one looking at hours that do meet: it says that they
+  are not once that journey is counted, and names the two keys. It says so
+  for that meeting and no other: hours that never meet are still said as
+  such, beside a place or not. In the library, `Schedule.OutOfReach` lists
+  those requests, among the impossible ones. An interview of a schedule
+  to start from (`-start`) dropped for such a journey is dropped with the
+  journey as its reason.
+- **`-check` reads the two keys.** A place given for a date outside the
+  period, or for a day without interviews, is read and dropped, and said
+  so, as the hours of an availability are; and a place is said to change
+  nothing when no candidate is met at one.
+
+### Changed
+
+- **The trip of the examples sleeps at its hotel by two lines**
+  (`example/trip.yaml`, `example/fr/trip.yaml`): the group ends its first
+  day at the hotel and starts the second from it. The required meeting at
+  the hotel in the evening, which was the way round, is gone; the lit
+  streets are open until the day ends, and the line is what brings the
+  group back in time. The prompts for an AI (`prompt/en.md`,
+  `prompt/fr.md`) say to write the two keys where they said to add a
+  candidate for the way back.
+
+### Fixed
+
+- **The places `-check` counts are all the places somebody is at.** The
+  note on the places that no journey names, and the doubt on a default
+  that is never consulted, only looked at the places of the candidates. A
+  place of an alternative of a choice, of a panel, or one a day starts
+  from or ends at, linked to the others by the default alone, was left out
+  of the note; and `-check` could advise to take out a default that the
+  file needs, after which it was refused.
+
 ## [0.65.0] - 2026-12-26 "Trafalgar D. Water Law" ⚕️
 
 The search can start with half of the candidates, then half of the rest.

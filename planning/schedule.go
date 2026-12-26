@@ -79,6 +79,11 @@ type Schedule struct {
 	Interviews  []Interview // sorted by start, then candidate
 	Unscheduled []int       // requests not held; Remaining tells which are still to plan
 	Impossible  []int       // unscheduled requests that no day with the same availabilities can hold
+	// OutOfReach lists the impossible requests that a journey alone
+	// forbids: the candidate and the recruiters are free together long
+	// enough, but not once the journey from where a recruiter starts the
+	// day, or to where they end it, is counted (see Recruiter.Bases).
+	OutOfReach []int
 	// Absent lists the people, as indexes of their requests' recruiters and
 	// candidates, who are available at no time of the period (on the open
 	// days, within the hours of the day, outside the breaks): their
@@ -252,6 +257,10 @@ func checkRules(p *Problem, opts Options, s *Schedule) error {
 	}
 
 	if err := checkOverlaps(p, s); err != nil {
+		return err
+	}
+
+	if err := checkBases(p, o, s); err != nil {
 		return err
 	}
 
@@ -798,6 +807,40 @@ func checkRecruiterGaps(p *Problem, s *Schedule) error {
 				if gap := b.iv.Start - a.iv.End; gap < r.MinGap+journey {
 					return gapError(r, gap, a.iv, b.iv, j.places, a.place, b.place, journey)
 				}
+			}
+		}
+	}
+
+	return nil
+}
+
+// checkBases verifies the journeys of the recruiters from where they start
+// a day and to where they end it (see Recruiter.Bases): each of their
+// interviews at a place leaves the time of the journey from the start of
+// their day, and to its end.
+func checkBases(p *Problem, o Options, s *Schedule) error {
+	var j *journeys
+
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
+		if !r.Bases.Named() {
+			continue
+		}
+
+		if j == nil {
+			trips := p.journeys()
+			j = &trips
+		}
+
+		avail := availability(r.Availability, o)
+
+		for _, iv := range s.Interviews {
+			if !slices.Contains(iv.Recruiters, h) {
+				continue
+			}
+
+			if err := j.baseError(r, avail, iv, j.placeOfInterview(p, iv)); err != nil {
+				return err
 			}
 		}
 	}

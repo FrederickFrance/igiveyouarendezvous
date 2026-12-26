@@ -80,12 +80,20 @@ func timesOfDay(iv Interval) (time.Duration, time.Duration) {
 // instance is a problem with its options resolved and every time converted
 // to slots.
 type instance struct {
-	p          *Problem
-	o          Options
-	g          grid
-	availC     [][]bool // [candidate][slot]
-	freeRuns   [][]run  // [candidate]: the runs of free slots, one session each, for MinCandidateStays
-	availR     [][]bool // [recruiter][slot]
+	p        *Problem
+	o        Options
+	g        grid
+	availC   [][]bool // [candidate][slot]
+	freeRuns [][]run  // [candidate]: the runs of free slots, one session each, for MinCandidateStays
+	availR   [][]bool // [recruiter][slot]
+	// bases[h][d] is where recruiter h starts and ends day d, and when
+	// their day starts and ends (see Recruiter.Bases); nil for a
+	// recruiter without any.
+	bases [][]dayBase
+	// unreached[r] tells that some meeting holding request r has a time
+	// when everybody is free, which the journey from where a day starts,
+	// or to where it ends, forbids (see based): nil without such a place.
+	unreached  []bool
 	availQ     [][]bool // [request][slot], nil when the request has no availability of its own
 	day        []int    // [slot]: its day
 	minute     []int    // [slot]: its start, in minutes from the midnight of the first day
@@ -319,6 +327,7 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 		removeBreaks(in.availR[h], pause)
 	}
 
+	in.bases = in.basesOf(recAvail)
 	in.availQ = in.requestMasks(reqAvail)
 
 	in.availC = make([][]bool, len(p.Candidates))
@@ -835,15 +844,109 @@ func (in *instance) addOption(c int, requests []int) {
 		opt.comp = in.compOf(in.p.Requests[requests[0]].Team, opt.recruiters)
 	}
 
+	far := false // some time is lost to the journey from a base alone
+
 	for t := 0; t+opt.length <= in.g.slots; t++ {
-		if t%in.g.perDay+opt.length <= in.g.perDay && in.free(c, opt.recruiters, t, opt.length) && in.within(requests, t, opt.length) {
+		if t%in.g.perDay+opt.length > in.g.perDay || !in.free(c, opt.recruiters, t, opt.length) ||
+			!in.within(requests, t, opt.length) {
+			continue
+		}
+
+		if in.based(opt.recruiters, opt.place, t, opt.length) {
 			opt.starts = append(opt.starts, t)
+		} else {
+			far = true
 		}
 	}
 
 	if len(opt.starts) > 0 {
 		in.options = append(in.options, opt)
+
+		return
 	}
+
+	if far {
+		if in.unreached == nil {
+			in.unreached = make([]bool, len(in.p.Requests))
+		}
+
+		for _, r := range requests {
+			in.unreached[r] = true
+		}
+	}
+}
+
+// outOfReach tells whether the journey from where a day starts, or to
+// where it ends, is all that forbids request r: no meeting can hold it,
+// and one could without that journey.
+func (in *instance) outOfReach(r int) bool {
+	return r < len(in.unreached) && in.unreached[r]
+}
+
+// dayBase is a day of a recruiter who starts it somewhere, or ends it
+// somewhere (see Recruiter.Bases): the places, -1 without one, and the
+// times their day starts and ends, from the midnight of the first day.
+type dayBase struct {
+	from, to   int
+	start, end time.Duration
+}
+
+// basesOf returns the days of the recruiters who start or end some of
+// them at a place, from their availabilities; nil for the others.
+func (in *instance) basesOf(avail [][]Interval) [][]dayBase {
+	out := make([][]dayBase, len(in.p.Recruiters))
+
+	for h := range in.p.Recruiters {
+		r := &in.p.Recruiters[h]
+		if !r.Bases.Named() {
+			continue
+		}
+
+		out[h] = make([]dayBase, in.o.days())
+
+		for d := range out[h] {
+			day := dayBase{from: -1, to: -1}
+
+			if start, end, ok := dayBounds(avail[h], d); ok {
+				day = dayBase{from: in.trips.base(r.Bases.starts(), d), to: in.trips.base(r.Bases.ends(), d), start: start, end: end}
+			}
+
+			out[h][d] = day
+		}
+	}
+
+	return out
+}
+
+// based tells whether the recruiters can all hold an interview at place
+// from slot t for length slots, given where they start the day and where
+// they end it: the journey from the one fits before the interview, and
+// the journey to the other after it. An interview without a place is held
+// on the way.
+func (in *instance) based(recruiters []int, place, t, length int) bool {
+	if place < 0 {
+		return true
+	}
+
+	from, to := in.g.time(t), in.g.end(t, length)
+
+	for _, h := range recruiters {
+		if in.bases[h] == nil {
+			continue
+		}
+
+		day := in.bases[h][in.g.day(t)]
+
+		if day.from >= 0 && from-day.start < in.trips.apart(day.from, place) {
+			return false
+		}
+
+		if day.to >= 0 && day.end-to < in.trips.apart(place, day.to) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // free tells whether the candidate and the recruiters are all available

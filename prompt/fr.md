@@ -279,14 +279,19 @@ Réunions, enregistrements et tournages :
   sinon le groupe et la table font deux entretiens) : `meet: {Nous: {},
   Déjeuner près de la gare: {choice: déjeuner, place: Gare}, Déjeuner en
   vieille ville: {choice: déjeuner, place: Vieille ville}}`.
-- **Le retour à l'hôtel le soir est un candidat lui aussi** : `required:
-  true`, `place` l'hôtel, quelques minutes, avec la fenêtre de la soirée
-  (`availability: {2027-12-13: 19:30-21:00}`). Rien d'autre ne ramène le
-  groupe : la journée finirait là où se trouve la dernière visite. C'est
-  une étape de plus et non la fin de la journée : quand une visite est
-  encore ouverte après, épinglez-le aux dernières minutes de la soirée
-  (`20:45-21:00`). De même le matin quand la journée doit partir de
-  l'hôtel.
+- **Dites où le groupe dort : `ends-at` et `starts-at`.** Un trajet ne se
+  compte qu'entre deux visites, et rien d'autre ne ramène le groupe : la
+  journée finirait là où se trouve la dernière visite. Sur le groupe,
+  écrivez `ends-at: {2027-12-13: Hôtel}` pour chaque soir à l'hôtel et
+  `starts-at: {2027-12-14: Hôtel}` pour chaque matin là-bas (ou `ends-at:
+  Hôtel`, un seul lieu pour tous les jours). Une visite dans un lieu laisse
+  alors le temps du trajet depuis le début de la journée du groupe, et
+  jusqu'à sa fin. La journée du groupe finit avec sa disponibilité :
+  donnez-lui l'heure à laquelle il doit être rentré, et n'ajoutez pas de
+  candidat pour le retour. Laissez de côté les jours qui commencent ou
+  finissent par un train : leurs trains disent où est le groupe. Un
+  rendez-vous à l'hôtel, les clés à prendre ou la chambre à rendre, reste
+  un candidat à part.
 - **Un choix entre plusieurs trains ne relie pas un départ à son
   arrivée** : écrivez un fichier par train, et comparez les plannings.
 
