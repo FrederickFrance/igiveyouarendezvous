@@ -7,6 +7,43 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.70.0] - 2026-12-26 "Edna Mode" 🧵
+
+A guest asked by name is placed where it counts for the shares of the
+recruiters.
+
+### Fixed
+
+- **The placements of a candidate see the shares of the recruiters, when
+  the shares come first** (`recruiter-fair-share`, the first of the
+  objectives). The shares are counted by the score of a schedule,
+  recruiter by recruiter, and they were nought where the search compares
+  the placements of one candidate, to place them at the best. A meeting
+  that only the shares reward — a guest asked by name (`optional: true`),
+  in a file whose objectives have `recruiter-fair-share` and not
+  `meetings` — was then never better than no meeting: the first schedule
+  held none of them, and each waited for a rebuild to put it back at
+  random. Twelve guests asking for an hour of a recruiter who has eight:
+  none or one was held after the first move, and the eight are now; the
+  search got there after a few hundred moves, and it now starts there. A
+  placement now counts what it changes of the shares: each recruiter it
+  holds a meeting with leaves the share they are at for the next. A
+  required candidate, or a guest who stays with a visit (`continuous`),
+  changes nothing to that: the shares are the first of the objectives all
+  the same.
+  Measured before the release, on generated problems where more is asked
+  than the day holds and the shares come first, with paired seeds and a
+  protocol written first, in the same time: better schedules on most of
+  the problems where the shares alone reward a guest, with required
+  candidates or without; little or nothing where `meetings`, further down
+  the objectives, rewards the guests too; worse on none.
+  Behind another objective the placements do not see the shares, as
+  before: a guest held there takes the time of somebody the objective
+  before counts, and the search, measured with the shares seen there too,
+  gave worse schedules on some problems. A file where
+  `recruiter-fair-share` is not the first of the objectives, or is none of
+  them, is planned as before, move for move.
+
 ## [0.69.0] - 2026-12-26 "Samantha Waters" 🔍
 
 How far back the search looks, by how long it has.

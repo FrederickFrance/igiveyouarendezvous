@@ -1088,6 +1088,7 @@ type searcher struct {
 	rfFrom, rfTo int
 	rfHeld       []int
 	rfMeeting    []int
+	rfStepped    []int    // the recruiters recruiterSharesOf raised, to bring back
 	shareSkips   [][2]int // the ranges of crit vector leaves to others: those of the shares and of the loads, in order
 	// The criteria of MinRecruiterLoad are loadFrom to loadTo, one per
 	// recruiter, the most loaded first. loadOff[h] is what the fixed
@@ -4438,6 +4439,8 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 		}
 
 		s.vector(vec, c, &n)
+		s.recruiterSharesOf(vec, cur)
+
 		share := s.shareAt(c, n.requests)
 
 		switch cmp := s.compareOne(vec, best, share, bestShare); {

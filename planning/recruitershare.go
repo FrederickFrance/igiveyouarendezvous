@@ -177,3 +177,62 @@ func (s *searcher) recruiterFairShare(score []int) {
 		}
 	}
 }
+
+// recruiterSharesOf adds to dst, the vector of a plan of a candidate who
+// has no interview (see vector), what the plan changes of
+// MaxRecruiterFairShare, when it is the first of the objectives of the
+// problem: each recruiter the plan holds a meeting with leaves the share
+// they are at for the next one up, as score will count it. The criteria
+// the search puts before those of the objectives (see searchCriteria) do
+// not make the shares second.
+//
+// vector leaves those criteria at nought, the shares being counted
+// recruiter by recruiter, and the placements of a candidate were compared
+// as if the shares were no objective. A meeting that only they reward — an
+// optional one — was then never better than no meeting: no placement held
+// it, the greedy and its refinement left it out, and it waited for a
+// rebuild to put it back at random.
+//
+// Behind another objective, whatever it counts in the problem, the
+// placements go on not seeing the shares: a guest held there takes the
+// time of somebody the objective before counts, whom the placement of one
+// candidate does not see either, and the search gave worse schedules with
+// the shares seen than without.
+func (s *searcher) recruiterSharesOf(dst []int, plan []placed) {
+	if s.rfFrom == s.rfTo || s.in.o.Objectives[0] != MaxRecruiterFairShare {
+		return
+	}
+
+	s.rfStepped = s.rfStepped[:0]
+
+	for _, pl := range plan {
+		for _, r := range s.in.options[pl.option].requests {
+			if r < 0 || r >= len(s.rfMeeting) || s.rfMeeting[r] < 0 {
+				continue
+			}
+
+			h := s.in.p.Requests[r].Recruiter
+
+			levels := s.rfLevel[h]
+			if len(levels) == 0 {
+				continue
+			}
+
+			if i := levels[min(s.rfHeld[h], len(levels)-1)]; i >= 0 {
+				dst[i]--
+			}
+
+			// Two meetings of the plan with one recruiter are two steps.
+			s.rfHeld[h]++
+			s.rfStepped = append(s.rfStepped, h)
+
+			if i := levels[min(s.rfHeld[h], len(levels)-1)]; i >= 0 {
+				dst[i]++
+			}
+		}
+	}
+
+	for _, h := range s.rfStepped {
+		s.rfHeld[h]--
+	}
+}
