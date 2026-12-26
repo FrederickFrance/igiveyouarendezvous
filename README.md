@@ -1302,6 +1302,7 @@ half-days, the output says when the candidates of each leave: `leave at
   noise: 8          # one candidate in 8 put back at random; 0: never
   ruin: 20          # the most candidates a ruin drawn at random takes out
   long-start: false # true: start as if every meeting lasted the longest one
+  grow-start: false # true: start with half of the candidates, then half of the rest
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
   profile. With `-moves`, which shows what each kind of move did, it is the
@@ -1324,6 +1325,26 @@ half-days, the output says when the candidates of each leave: `leave at
   usual start in the same time, and worse ones where everything fits and
   the gaps are free: it is a setting to try on your own problems, with
   paired seeds, and no profile built in.
+
+  `grow-start` is for the problems of twenty candidates or more. From an
+  empty schedule, the search places the first half of the candidates, in
+  the usual order of its construction, and moves them alone for a stage,
+  the others being held out; half of those held out then come in, each at
+  the first place found, for another stage, and so on, all of them once
+  fewer than a tenth of the candidates are held out. The stages take the
+  first quarter of the budget, of `-iterations` or of `-timeout`, shared
+  equally between them; of the first phase of the search when it has
+  several (a pause shorter than the interviews, a replanning). A stage
+  ends sooner when nothing gets better for the time of `-patience`.
+  Nothing is printed by `-progress` before everybody is in play, which
+  they are before the search ends, whatever ends it. It changes nothing
+  with fewer candidates, nor when the search keeps an interview of a
+  schedule it starts from; where it applies, `long-start` is not made.
+  On the problems it was measured on, in the same time, it gave no better
+  schedules than the usual start, and worse ones on some of middle size:
+  the quarter of the time spent on a part of the candidates was not made
+  up. It is a setting to try on your own problems too, and no profile
+  built in.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
   found so far, as if the timeout had been reached, and writes its files; the
   exit code, 130, tells a script that the search was cut short. A second

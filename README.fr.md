@@ -1365,6 +1365,7 @@ average (morning 10:32, afternoon 15:32)`.
   noise: 8          # un candidat sur 8 remis au hasard ; 0 : jamais
   ruin: 20          # le plus de candidats qu'une ruine au hasard retire
   long-start: false # true : partir comme si toute rencontre durait la plus longue
+  grow-start: false # true : partir de la moitié des candidats, puis de la moitié du reste
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
   passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
@@ -1391,6 +1392,28 @@ average (morning 10:32, afternoon 15:32)`.
   où tout tient et où les attentes sont libres : c'est un réglage à essayer
   sur vos propres problèmes, sur des graines appariées, pas un profil
   intégré.
+
+  `grow-start` est fait pour les problèmes de vingt candidats ou plus.
+  Partant d'un planning vide, la recherche place la première moitié des
+  candidats, dans l'ordre habituel de sa construction, et les déplace seuls
+  le temps d'une étape, les autres étant tenus à l'écart ; la moitié de
+  ceux-là entre alors en jeu, chacun à la première place trouvée, pour une
+  autre étape, et ainsi de suite, tous dès que moins d'un dixième des
+  candidats est à l'écart. Les étapes prennent le premier quart du budget,
+  celui de `-iterations` ou de `-timeout`, partagé également entre elles ;
+  celui de la première phase de la recherche quand elle en a plusieurs (une
+  pause plus courte que les entretiens, une replanification). Une étape
+  finit plus tôt quand rien ne s'améliore le temps de `-patience`.
+  `-progress` n'affiche rien avant que tout le monde soit en jeu, ce qui
+  est fait avant la fin de la recherche, quoi qui l'arrête. Cela ne change
+  rien avec moins de candidats, ni quand la recherche garde un entretien
+  d'un planning dont elle repart ; là où il s'applique, `long-start` n'est
+  pas fait.
+  Sur les problèmes où il a été mesuré, dans le même temps, il n'a pas
+  donné de meilleurs plannings que le départ habituel, et de moins bons sur
+  certains de taille moyenne : le quart du temps passé sur une partie des
+  candidats n'a pas été rattrapé. C'est là aussi un réglage à essayer sur
+  vos propres problèmes, pas un profil intégré.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint, et écrit ses fichiers ; le
   code de sortie, 130, dit à un script que la recherche a été écourtée. Un

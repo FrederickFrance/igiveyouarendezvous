@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -118,6 +120,59 @@ func TestTheMoveProfileFileAsksForTheLongStart(t *testing.T) {
 
 	require.NoError(t, run(t.Context(), []string{"-iterations", "1", "-workers", "1", "-start", out, session}, nil, &bytes.Buffer{}, &kept))
 	require.Contains(t, kept.String(), "interviews kept (0 fixed); fixed plans that no longer hold: 0; interviews dropped: 0,")
+}
+
+// A profile file may ask for the growing start: it is read into the profile
+// the search is given, and a run with it on a problem of more than twenty
+// candidates writes a schedule the search takes whole to resume from, and
+// prints its progress, the last line being of everybody. What the growing
+// start does is checked where it is made, in planning.
+func TestTheMoveProfileFileAsksForTheGrowingStart(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "grow.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("grow-start: true\n"), 0o600))
+
+	var errs bytes.Buffer
+
+	opts, err := parseFlags([]string{"-move-profile-file", path}, &errs)
+	require.NoError(t, err)
+	opts.files = disk
+
+	pr, err := moveProfile(opts)
+	require.NoError(t, err)
+
+	want := planning.DefaultProfile()
+	want.Name, want.GrowStart = "grow", true
+	require.Equal(t, want, pr)
+
+	// Twenty-four candidates who each meet two of four recruiters.
+	var problem strings.Builder
+
+	problem.WriteString("from: 2027-03-01\nto: 2027-03-02\nday: 09:00-17:00\nduration: 30m\nmax-gap: unlimited\n" +
+		"recruiters:\n  Ada:\n  Bo:\n  Cy:\n  Dee:\ncandidates:\n")
+
+	for c := range 24 {
+		pair := [][2]string{{"Ada", "Bo"}, {"Bo", "Cy"}, {"Cy", "Dee"}, {"Dee", "Ada"}}[c%4]
+		fmt.Fprintf(&problem, "  Candidate %02d: {meet: [%s, %s]}\n", c, pair[0], pair[1])
+	}
+
+	file := filepath.Join(dir, "problem.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(problem.String()), 0o600))
+
+	out := filepath.Join(dir, "schedule.yaml")
+
+	var progress bytes.Buffer
+
+	require.NoError(t, run(t.Context(), []string{"-iterations", "400", "-workers", "1", "-seed", "3", "-progress",
+		"-move-profile-file", path, "-out", out, file}, nil, &bytes.Buffer{}, &progress))
+	require.Contains(t, progress.String(), "meetings 48", "everybody is planned at the end")
+
+	var kept bytes.Buffer
+
+	require.NoError(t, run(t.Context(), []string{"-iterations", "1", "-workers", "1", "-start", out, file}, nil, &bytes.Buffer{}, &kept))
+	require.Contains(t, kept.String(), "48 interviews kept (0 fixed); fixed plans that no longer hold: 0; interviews dropped: 0,")
 }
 
 // -exact 0 goes over a profile that re-times days exactly, as the other

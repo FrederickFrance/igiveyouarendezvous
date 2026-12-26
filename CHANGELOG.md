@@ -7,6 +7,52 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.65.0] - 2026-12-26 "Trafalgar D. Water Law" ⚕️
+
+The search can start with half of the candidates, then half of the rest.
+
+### Added
+
+- **A growing start, among the settings of a profile of the moves**
+  (`grow-start: true` in a profile file, off by default), for the problems
+  of twenty candidates or more. From an empty schedule, the first half of
+  the candidates, in the usual order of the construction, is placed and
+  refined, and the search moves them alone for a stage: the others are
+  held out, and no move places them. Half of those held out then come in,
+  each at the first place found, for another stage, and so on; all of them
+  once fewer than a tenth of the candidates are held out. The stages take
+  the first quarter of the budget, moves or time, shared equally between
+  them: the budget of the search, or of its first phase when it has
+  several (a coarse grid, a replanning); in the library, without either, a
+  stage lasts a hundred moves for each candidate in play. A stage ends
+  sooner when nothing gets better for the time of the patience, or when
+  the schedule of those in play is at every bound. Everybody is in play
+  before the search returns, whatever ends it, and nothing is told nor
+  proven before: a schedule of some of the candidates is not one of the
+  problem. Nothing changes with fewer than twenty candidates, nor when the
+  search keeps an interview of a schedule it starts from, fixed or not;
+  where it applies, the long start, asked too, is not made; the default
+  profile does not have it, and its schedules are those of 0.64.0. In the
+  library, `Profile.GrowStart`.
+  Measured before it was given a name among the profiles built in, on
+  generated problems of small, middle and large size, with paired seeds
+  and a protocol written first, it gave no better schedules than the
+  usual start in the same time, and worse ones on some problems of middle
+  size: the quarter of the time spent on a part of the candidates was not
+  made up by where the search then started from. It is then no profile
+  built in, only a setting to try on one's own problems.
+
+### Fixed
+
+- **A search sees its time limit under WebAssembly.** The deadline of a
+  context is a timer, and nothing preempts a loop there: a search that
+  neither waits nor allocates never handed the processor over, the timer
+  never fired, and a search given a time limit and nothing else never
+  ended. The demo gives a patience with its time limit, which reads the
+  clock, and ended by it; a program using the library with a deadline
+  alone did not. Under WebAssembly the search now reads the clock against
+  its deadline. Elsewhere nothing changes: the timer fires as it did.
+
 ## [0.64.0] - 2026-12-25 "Arthur Herbert Fonzarelli" 👍
 
 The progress of a search goes one way, and so does what it returns. No

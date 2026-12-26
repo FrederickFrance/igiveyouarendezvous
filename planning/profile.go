@@ -83,6 +83,25 @@ type Profile struct {
 	// does nothing when every meeting lasts the same, or when the search
 	// keeps an interview of a schedule to start from, fixed or not.
 	LongStart bool
+	// GrowStart makes the search start, from an empty schedule, with half
+	// of the candidates, in the order of the construction: they are placed
+	// and refined, and the search moves them alone for a stage, the others
+	// being held out. Half of those held out then come in, each at the
+	// first place found, for another stage, and so on; all of them once
+	// fewer than a tenth of the candidates are held out. The stages take
+	// the first quarter of the budget of the search that starts from the
+	// empty schedule, its moves or its time, shared equally between them:
+	// the whole search, or its first phase when it has several (a coarse
+	// grid, a replanning). With neither moves nor time, a stage lasts a
+	// hundred moves for each candidate in play. A stage ends sooner when
+	// the search makes no progress for the time of its patience, or when
+	// the schedule of those in play is at every bound. Everybody is in
+	// play before the search returns, whatever ends it; nothing is told
+	// nor proven before. With fewer than twenty candidates to place, or
+	// when the search keeps an interview of a schedule to start from,
+	// fixed or not, the setting does nothing; where it applies, the long
+	// start, asked too, is not made.
+	GrowStart bool
 }
 
 // DefaultProfile returns the profile of the search when none is given.
