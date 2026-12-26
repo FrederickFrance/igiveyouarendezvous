@@ -57,6 +57,22 @@ type Profile struct {
 	// when it is no worse than the schedule of History moves ago, or than
 	// the current one.
 	History int
+	// HistoryShare, when positive, bounds the history of a search with a
+	// time limit and no number of moves by a share of the moves it will
+	// make: the search starts with History and, when a twentieth of the
+	// time it has left has passed and twenty moves are made, counts the
+	// moves it will make at the pace of those it made; when that share of
+	// them is less than History, the history is made again that long, ten
+	// moves at least, from the current schedule. A search long enough
+	// keeps History, and so does one that is given a number of moves, or
+	// a patience and no time limit: they go as they would without a
+	// share. Nought, the default, is no share. Each search a worker makes
+	// with a time limit counts for itself, from the time left when it
+	// starts: a phase of a fine grid, a combination of links. The turns
+	// before the changes of a replanning are given their moves, and keep
+	// History. The length depends on the pace measured: two searches with
+	// one seed that the share shortens do not make the same moves.
+	HistoryShare float64
 	// Stall is the moves without a new best schedule after which the search
 	// shakes the current one, with Shake moves kept whatever they cost.
 	Stall, Shake int
@@ -187,7 +203,7 @@ func (pr Profile) Validate() error {
 	for _, s := range []struct {
 		name string
 		v    float64
-	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}} {
+	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}, {"history-share", pr.HistoryShare}} {
 		if err := share(s.name, s.v); err != nil {
 			return err
 		}

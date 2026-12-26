@@ -27,6 +27,7 @@ chain: 0.6
 recompose: 3
 cut-from: 0
 history: 2500
+history-share: 0.2
 stall: 500
 shake: 7
 noise: 0
@@ -36,7 +37,7 @@ long-start: true
 	require.NoError(t, err)
 	require.Equal(t, planning.Profile{
 		Name: "forums", Retime: 0.4, Wave: 0, Exact: 0.05, Kempe: 0, Swap: 0.1, Reassign: 0.25, Chain: 0.6,
-		Recompose: 3, CutFrom: 0, History: 2500, Stall: 500, Shake: 7, Noise: 0, Ruin: 4, LongStart: true,
+		Recompose: 3, CutFrom: 0, History: 2500, HistoryShare: 0.2, Stall: 500, Shake: 7, Noise: 0, Ruin: 4, LongStart: true,
 	}, pr)
 
 	pr, err = config.ReadProfile([]byte("name: patient\nbase: default\nstall: 90000\n"), "file")
@@ -89,6 +90,31 @@ long-start: true
 
 	_, err = config.ReadProfile([]byte("compound: 2\n"), "wrong")
 	require.ErrorContains(t, err, "compound is a share, between 0 and 1")
+
+	// A share of the moves bounds the history of a search with a time
+	// limit: none by default, one with the key, and none again with
+	// nought, said in a file.
+	require.Zero(t, planning.DefaultProfile().HistoryShare)
+
+	pr, err = config.ReadProfile([]byte("history-share: 0.03\n"), "shared")
+	require.NoError(t, err)
+
+	want = planning.DefaultProfile()
+	want.Name, want.HistoryShare = "shared", 0.03
+	require.Equal(t, want, pr)
+
+	pr, err = config.ReadProfile([]byte("history-share: 0\n"), "unshared")
+	require.NoError(t, err)
+
+	want = planning.DefaultProfile()
+	want.Name = "unshared"
+	require.Equal(t, want, pr)
+
+	_, err = config.ReadProfile([]byte("history-share: 1.5\n"), "wrong")
+	require.ErrorContains(t, err, "history-share is a share, between 0 and 1, not 1.5")
+
+	_, err = config.ReadProfile([]byte("history-share: -0.1\n"), "wrong")
+	require.ErrorContains(t, err, "history-share is a share, between 0 and 1, not -0.1")
 }
 
 // A profile file with a key the search does not know, a setting out of its

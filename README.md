@@ -174,7 +174,9 @@ candidate then waits: half an hour of waiting for one candidate sometimes
 lets a recruiter's interviews follow each other. The search chooses between
 the three kinds by itself: it gives more moves to the kind that has lately
 improved the schedule most for the work it took. That work is counted, never
-timed, so the same seed gives the same schedule on every machine. With `-exact`,
+timed, so with `-iterations` the same seed gives the same schedule on every
+machine (with a time limit alone, each machine goes as far as it can).
+With `-exact`,
 some moves also take the day of one recruiter that has a break and put its
 interviews back where they leave the fewest breaks there can be, for the
 recruiter and for everybody they meet: on days of one-slot meetings, as at a
@@ -1378,6 +1380,7 @@ half-days, the output says when the candidates of each leave: `leave at
   long-start: false # true: start as if every meeting lasted the longest one
   grow-start: false # true: start with half of the candidates, then half of the rest
   compound: 0       # a share, from 0 to 1, of what the moves above leave: a candidate left out comes in where another gives way
+  history-share: 0  # a share, from 0 to 1, of the moves of a search with a time limit: its history is no longer; 0: no share
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
   profile. With `-moves`, which shows what each kind of move did, it is the
@@ -1432,6 +1435,31 @@ half-days, the output says when the candidates of each leave: `leave at
   measured on, in the same time, it gave schedules neither better nor
   worse than the search without it. It is a setting to try on your own
   problems, and no part of the default profile.
+
+  `history-share` bounds the history of the acceptance by a share of the
+  moves of a search that has a time limit and no `-iterations`. A move is
+  kept when the schedule is no worse than it was `history` moves ago, and
+  a thousand moves are long for a search that makes a few thousand: it
+  compares with where it started from for much of its time. With the
+  setting, the search starts with `history` and, a twentieth of its time
+  in and twenty moves at least, counts the moves it will make at the pace
+  of those it made; when the share of them is less than `history`, the
+  history is made again that long, ten moves at least, from the schedule
+  it has. A search that will make enough moves keeps `history`, and goes
+  on as it would without the setting. The time is what `-timeout` leaves
+  once the first schedule is built, a minute when it is not given, whether
+  `-patience` ends the search sooner or not.
+  Measured before it was given a place in the default profile, with paired
+  seeds, at time limits from a few seconds to half a minute, it gave
+  better schedules on half of the problems or more at each limit, worse on
+  none at the longer ones, and worse on some at the shortest: where the
+  search makes too few moves, and where it settles in its time anyway. It
+  is a setting to try on your own problems, large ones first, and no part
+  of the default profile.
+  When the history is shortened, and by how much, depend on the pace the
+  search measures: two runs with the same seed, on the same machine too,
+  do not make the same moves in a search the share shortens. With
+  `-iterations` the setting does nothing: the history is `history`.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
   found so far, as if the timeout had been reached, and writes its files; the
   exit code, 130, tells a script that the search was cut short. A second

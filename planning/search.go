@@ -1137,6 +1137,12 @@ type searcher struct {
 	current    solution
 	best       solution
 	history    [][]int
+	// paced and pace, for a history that is a share of the moves of a run
+	// with a time limit alone: when the run started, and the time after
+	// which it tells how many moves it makes; nought once told, or when
+	// there is nothing to tell (see paceHistory).
+	paced time.Time
+	pace  time.Duration
 }
 
 type change struct {
@@ -2073,11 +2079,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 	s.log = s.log[:0]
 	s.current = s.snapshot()
 	s.best = s.current
-	s.history = make([][]int, s.prof.History)
-
-	for i := range s.history {
-		s.history[i] = s.current.score
-	}
+	s.startHistory(ctx, so)
 
 	improved, settled := time.Now(), 0
 
@@ -2116,6 +2118,8 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 			return
 		}
 
+		s.paceHistory(it)
+
 		if s.stageOver(it, stale) {
 			s.nextStage(it-1, false)
 			improved, settled = time.Now(), it-1
@@ -2152,7 +2156,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 		s.move()
 
 		score := s.score()
-		slot := it % s.prof.History
+		slot := it % len(s.history)
 		better := compare(score, s.current.score) < 0
 
 		kept := s.accepts(score, slot)
