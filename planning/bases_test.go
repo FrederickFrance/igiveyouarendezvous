@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
@@ -578,4 +579,67 @@ func TestTheBasesAgainstBruteForce(t *testing.T) {
 	}
 
 	require.Positive(t, changed, "the places change no optimum: the test tests nothing")
+}
+
+// A schedule told along the way says what a journey alone forbids as the
+// schedule returned does, when it is a copy of the search's too: those of
+// a replanning are, the turns going on from theirs.
+func TestTheSchedulesToldSayWhatAJourneyAloneForbids(t *testing.T) {
+	t.Parallel()
+
+	p, o := stay()
+	p.Recruiters[0].Bases = &planning.Bases{StartsAt: []string{"Hotel", "Hotel"}}
+	only(p, 0, 0, clock(9, 0), clock(10, 0))
+
+	before, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Workers: 1, Iterations: 200})
+	require.NoError(t, err)
+	require.Equal(t, []int{0}, before.OutOfReach)
+
+	o.Objectives = []planning.Objective{planning.MaxMeetings, planning.MinChanges, planning.MinRecruiterSpan}
+	o.Previous = before
+
+	told := 0
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{
+		Seed: 2, Workers: 1, Iterations: 200, Start: before,
+		Progress: func(pr planning.Progress) {
+			told++
+
+			assert.Equal(t, []int{0}, pr.Schedule.OutOfReach)
+		},
+	})
+	require.NoError(t, err)
+	require.Positive(t, told, "nothing was told: the test tests nothing")
+	require.Equal(t, []int{0}, s.OutOfReach)
+}
+
+// The journey is the reason given for an interview dropped only when it
+// is all that forbids every request the interview holds. The museum is
+// out of reach of the group, which wakes up half an hour away; the guide
+// comes in the afternoon alone. A visit with both, at nine, is dropped for
+// the hours: no journey counted or not would bring the guide.
+func TestAnInterviewDroppedForTheHoursOfOneIsNotBlamedOnTheJourney(t *testing.T) {
+	t.Parallel()
+
+	p, o := stay()
+	p.Recruiters[0].Bases = &planning.Bases{StartsAt: []string{"Hotel"}}
+	p.Recruiters = append(p.Recruiters, planning.Recruiter{
+		Name: "Guide", Availability: []planning.Interval{{Start: clock(14, 0), End: clock(18, 0)}},
+	})
+	p.Requests = append(p.Requests, planning.Request{Candidate: 0, Recruiter: 1})
+	p.JointGroups = [][]int{{0, 1}}
+	only(p, 0, 0, clock(9, 0), clock(10, 0))
+
+	start := &planning.Schedule{
+		Interviews: []planning.Interview{{
+			Candidate: 0, Recruiters: []int{0, 1}, Requests: []int{0, 3}, Start: dayAt(0, 9, 0), End: dayAt(0, 10, 0),
+		}},
+		Unscheduled: []int{1, 2},
+	}
+
+	cleaned, err := planning.Clean(p, o, start)
+	require.NoError(t, err)
+	require.Len(t, cleaned.Dropped, 1)
+	require.Equal(t, "Museum and Us and Guide are never available together long enough any more", cleaned.Dropped[0].Reason)
+	require.Equal(t, []int{0}, cleaned.Schedule.OutOfReach, "the visit with the group alone is out of reach, for its journey")
 }

@@ -296,6 +296,7 @@ candidates:
 | `min-gap` | `0` | the least time between two interviews of a candidate: a duration (`30m`, `2h`) or calendar days (`3d`) |
 | `max-gap` | `0` | the most time between two interviews of a candidate: a duration, calendar days (`1d`: the next day at the latest) or `unlimited`; `0` and `0`: back to back |
 | `joint-groups` | none | groups of recruiters who may interview together (see below) |
+| `one-of` | none | choices made once for the whole schedule: each is a list of recruiters, or of groups of recruiters, of which the schedule meets one at most, such as `- [Early train, Late train]` (see [Outings and trips](#outings-and-trips)) |
 | `panels` | none | groups of recruiters who always interview together, such as a jury, or juries by name with when they sit and where (see below) |
 | `teams` | none | recruiters met as one, by naming the team in `meet`, with whoever among them can come (see below) |
 | `teams.<name>.members` | mandatory | the members of the team |
@@ -936,6 +937,53 @@ another one the next morning starts from: the file says the group is
 there. A visit that such a journey alone forbids is said so when the
 schedule is printed, apart from those whose hours never meet. It is for a
 recruiter who goes from an office to their interviews as well.
+
+**One train or the other.** A choice (`choice`, in `meet`) is made by each
+candidate for itself: with two trains to take, nothing keeps the platform
+from being that of the first and the ride that of the second. `one-of`
+makes the choice once for the whole schedule: of the recruiters it lists,
+or of the groups of recruiters, the schedule meets one at most.
+
+```yaml
+one-of:
+  - [[Train of 09:20, In the next town from 10:20], [Train of 10:20, In the next town from 11:20]]
+
+recruiters:
+  Train of 09:20:
+    availability: 09:05-09:15, 09:20-10:15, 10:20-10:25 # its platform, its ride, its arrival
+  Train of 10:20:
+    availability: 10:05-10:15, 10:20-11:15, 11:20-11:25
+  In the next town from 10:20:
+    availability: 10:20-16:55
+  In the next town from 11:20:
+    availability: 11:20-16:55
+
+candidates:
+  On the platform:
+    meet: {Us: {}, Train of 09:20: {choice: train}, Train of 10:20: {choice: train}}
+    together: true
+    duration: 10m
+    required: true
+    availability: 09:05-09:15, 10:05-10:15 # the platform of the one, or of the other
+  The market:
+    meet: {Us: {}, In the next town from 10:20: {choice: there}, In the next town from 11:20: {choice: there}, Market: {}}
+    together: true
+```
+
+Each step of a train is a candidate that meets one train of the two, at the
+hours of that train, and each visit meets the town at the hours one of them
+gets there. Whoever takes a step of the first train then takes no step of
+the second, and no visit at its hours. A choice is a list of two recruiters
+or more, or of groups of them (`[Early train, Late train]`), and the key is
+a list of choices. The program plans each combination, with an equal share
+of the time or of the moves, and keeps the best schedule. The bounds it
+gives are those of the file without the key, which hold with it: the key
+only forbids schedules. A recruiter is in one group at most, and holds
+interviews at one desk. An appointment already announced (`-start`, with
+`-fix-all` or `fixed: true`) is kept: its train is then the one of the
+whole schedule, and the other is not tried. Appointments announced with
+both trains cannot all be kept: those of the train that has the most of
+them are, and the program says which ones it leaves out.
 
 **`required: true`** makes a candidate a constraint instead of an
 objective: the program refuses to return a schedule without them and

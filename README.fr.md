@@ -312,6 +312,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `min-gap` | `0` | le temps minimal entre deux entretiens d'un candidat : une durée (`30m`, `2h`) ou des jours calendaires (`3d`) |
 | `max-gap` | `0` | le temps maximal entre deux entretiens d'un candidat : une durée, des jours calendaires (`1d` : le lendemain au plus tard) ou `unlimited` ; `0` et `0` : enchaînés |
 | `joint-groups` | aucun | groupes de recruteurs qui peuvent recevoir ensemble (voir plus bas) |
+| `one-of` | aucun | choix faits une fois pour tout le planning : chacun est une liste de recruteurs, ou de groupes de recruteurs, dont le planning ne rencontre qu'un au plus, comme `- [Premier train, Train suivant]` (voir [Sorties et voyages](#sorties-et-voyages)) |
 | `panels` | aucun | groupes de recruteurs qui reçoivent toujours ensemble, comme un jury, ou jurys nommés avec le moment où ils siègent et leur salle (voir plus bas) |
 | `teams` | aucune | des recruteurs rencontrés comme un seul, en nommant l'équipe dans `meet`, avec ceux d'entre eux qui peuvent venir (voir plus bas) |
 | `teams.<nom>.members` | obligatoire | les membres de l'équipe |
@@ -984,6 +985,54 @@ le groupe y est. Une visite qu'un tel trajet interdit à lui seul est
 signalée comme telle à l'affichage du planning, à part de celles dont les
 heures ne se croisent jamais. Cela vaut aussi pour un recruteur qui part
 d'un bureau pour aller à ses entretiens.
+
+**Un train ou l'autre.** Un choix (`choice`, dans `meet`) est fait par
+chaque candidat pour lui-même : avec deux trains possibles, rien n'empêche
+le quai d'être celui du premier et le trajet celui du second. `one-of` fait
+le choix une fois pour tout le planning : parmi les recruteurs qu'il liste,
+ou les groupes de recruteurs, le planning n'en rencontre qu'un au plus.
+
+```yaml
+one-of:
+  - [[Train de 09:20, Dans la ville voisine dès 10:20], [Train de 10:20, Dans la ville voisine dès 11:20]]
+
+recruiters:
+  Train de 09:20:
+    availability: 09:05-09:15, 09:20-10:15, 10:20-10:25 # son quai, son trajet, son arrivée
+  Train de 10:20:
+    availability: 10:05-10:15, 10:20-11:15, 11:20-11:25
+  Dans la ville voisine dès 10:20:
+    availability: 10:20-16:55
+  Dans la ville voisine dès 11:20:
+    availability: 11:20-16:55
+
+candidates:
+  Sur le quai:
+    meet: {Nous: {}, Train de 09:20: {choice: train}, Train de 10:20: {choice: train}}
+    together: true
+    duration: 10m
+    required: true
+    availability: 09:05-09:15, 10:05-10:15 # le quai de l'un, ou de l'autre
+  Le marché:
+    meet: {Nous: {}, Dans la ville voisine dès 10:20: {choice: sur place}, Dans la ville voisine dès 11:20: {choice: sur place}, Marché: {}}
+    together: true
+```
+
+Chaque étape d'un train est un candidat qui rencontre un train des deux,
+aux heures de ce train, et chaque visite rencontre la ville aux heures où
+l'un d'eux y arrive. Qui prend une étape du premier train ne prend alors
+aucune étape du second, ni aucune visite à ses heures. Un choix est une
+liste de deux recruteurs ou plus, ou de groupes de recruteurs (`[Premier
+train, Train suivant]`), et la clé est une liste de choix. Le programme
+planifie chaque combinaison, avec une part égale du temps ou des coups, et
+garde le meilleur planning. Les bornes qu'il donne sont celles du fichier
+sans la clé, qui valent avec elle : la clé ne fait qu'interdire des
+plannings. Un recruteur est dans un seul groupe au plus, et reçoit à un
+seul bureau. Un rendez-vous déjà annoncé (`-start`, avec `-fix-all` ou
+`fixed: true`) est gardé : son train est alors celui de tout le planning,
+et l'autre n'est pas essayé. Des rendez-vous annoncés avec les deux
+trains ne peuvent pas tous être gardés : ceux du train qui en a le plus
+le sont, et le programme dit lesquels il écarte.
 
 **`required: true`** fait d'un candidat une contrainte et non plus un
 objectif : le programme refuse de rendre un planning sans lui et le nomme

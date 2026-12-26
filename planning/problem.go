@@ -425,6 +425,12 @@ type Problem struct {
 	// Precedences order candidates against each other, which Request.Rank
 	// cannot do: a rank orders the interviews of one candidate.
 	Precedences []Precedence
+
+	// Links are the choices made once for the whole schedule (see Link):
+	// of the groups of recruiters of a link, the schedule meets one at
+	// most. Search makes a search for each combination of groups, and
+	// returns the best of their schedules.
+	Links []Link
 }
 
 // Organisation is a group of candidates, its delegates, who share the
@@ -884,6 +890,10 @@ func (p *Problem) check(o Options) error {
 	}
 
 	if err := p.checkIndexes(); err != nil {
+		return err
+	}
+
+	if err := p.checkLinksGiven(); err != nil {
 		return err
 	}
 

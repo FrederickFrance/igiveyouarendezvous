@@ -32,14 +32,14 @@ func TestThePromptsSayHowToWriteATrip(t *testing.T) {
 			"**One recruiter for each town, who says when the group is there.**",
 			"**A meal has a place, like a visit.**",
 			"**Say where the group sleeps: `ends-at` and `starts-at`.**",
-			"**A choice between several trains does not tie a departure to its\n  arrival**",
+			"**One train or the other: `one-of`.**",
 		}},
 		{"fr.md", "Nous", "Gare", "Vieille ville", []string{
 			"**Un train qui part à une heure, c'est trois ",
 			"**Un recruteur par ville, qui dit quand le groupe y est.**",
 			"**Un repas a un lieu, comme une visite.**",
 			"**Dites où le groupe dort : `ends-at` et `starts-at`.**",
-			"**Un choix entre plusieurs trains ne relie pas un départ à son\n  arrivée**",
+			"**Un train ou l'autre : `one-of`.**",
 		}},
 	} {
 		raw, err := os.ReadFile(filepath.Join("..", "prompt", ex.file))

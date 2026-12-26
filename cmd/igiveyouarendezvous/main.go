@@ -382,6 +382,16 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 	case interrupted && err != nil:
 		return fmt.Errorf("%w before any schedule was found", errInterrupted)
 	case err != nil:
+		// The appointments left out before the search may be why it has no
+		// answer: they are told with the schedule, and there is none.
+		if len(rejected) > 0 {
+			fmt.Fprintln(stderr, "fixed appointments that no longer hold, left out before the search:")
+
+			for _, a := range rejected {
+				fmt.Fprintf(stderr, "  %s: %s\n", a.Name, a.Reason)
+			}
+		}
+
 		return err
 	case interrupted:
 		fmt.Fprintln(stderr, "interrupted: here is the best schedule found so far")
