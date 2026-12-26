@@ -44,6 +44,7 @@ func TestTheRegistryDrawsOnlyTheMovesThatSuit(t *testing.T) {
 		s := newSearcher(in, seed)
 		s.exact = float64(seed%3) * 0.05
 		s.kempe = float64(seed%2) * DefaultKempe
+		s.prof.Compound = float64(seed/2%2) * 0.2 // off in the default profile: a setting
 
 		// What each case calls for, in the order of the registry.
 		suited := s.suited()
@@ -53,6 +54,7 @@ func TestTheRegistryDrawsOnlyTheMovesThatSuit(t *testing.T) {
 		require.Equal(t, seed%4 != 1, slices.Contains(suited, "reassign"), "seed %d: scores", seed)
 		require.Equal(t, seed%4 == 0 || seed%4 == 3, slices.Contains(suited, "chain"), "seed %d: scores and a maximum", seed)
 		require.NotContains(t, suited, "recompose", "seed %d: no teams", seed)
+		require.Equal(t, s.prof.Compound > 0, slices.Contains(suited, "compound"), "seed %d: choices, and the setting", seed)
 
 		s.greedy()
 

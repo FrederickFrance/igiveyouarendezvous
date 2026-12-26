@@ -7,6 +7,39 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.68.0] - 2026-12-26 "Gotenks" 🤝
+
+Two moves that are nothing alone, made as one: a candidate left out comes
+in where another gives way.
+
+### Added
+
+- **A compound move, among the settings of a profile of the moves**
+  (`compound: 0.05` in a profile file, a share of what the moves drawn
+  before it leave; nought, the default, never draws it), for the problems
+  with choices that leave candidates out. A candidate left out cannot
+  always come in by an insertion: the times of a recruiter they need are
+  held by others. When one of those holds their interview by a choice,
+  they meet another recruiter of that choice instead, at the same time
+  when both are free then, at another otherwise, and the candidate left
+  out takes the place, with all they need, at the first places found.
+  Where the insertion is impossible, neither half is a move the search
+  makes alone: meeting another recruiter of a choice holds no meeting
+  more. It is the shortest of the ejection chains (Glover, 1996). The move
+  does not look whether an insertion would do, and may make room for a
+  candidate who needed none; it is kept or undone by the acceptance of the
+  search like any other, and `-moves` counts it as `compound`. A file
+  planned without the setting is planned as before, move for move. In the
+  library, `Profile.Compound`; `SearchOptions.Moves` tells one kind of
+  move more, `compound`, after `chain`: its entries are read by their
+  name, not by their place.
+  Measured before it was given a place in the default profile, on
+  generated problems with choices that leave candidates out, with paired
+  seeds and a protocol written first, it gave schedules neither better
+  nor worse than the search without it in the same time, on any of them.
+  It is then no part of the default profile, only a setting to try on
+  one's own problems.
+
 ## [0.67.0] - 2026-12-26 "Samuel Beckett" ⚡
 
 A choice made once for the whole schedule: one train or the other, with
