@@ -1279,3 +1279,110 @@ candidates:
   Museum: {meet: [Us]}
 `))
 }
+
+// A setting with nothing after its colon, or "~", is a setting left out,
+// whether of the file, of a recruiter or of a candidate: the file of a
+// stay whose hotel is still to be written is the file without it. A name
+// is no setting — with nothing after its colon it is somebody, with the
+// settings of the file — and where a value is expected by date nothing is
+// refused, since a date left out says it already (see
+// TestAPlaceOfTheDayIsReadAsAPlaceIs).
+func TestASettingWithNothingAfterItsColonIsLeftOut(t *testing.T) {
+	t.Parallel()
+
+	const file = `
+from: 2027-06-07
+to: 2027-06-08
+day: 09:00-17:00
+duration: 1h
+%s
+travel:
+  journeys:
+    - [Hotel, Museum, 30m]
+recruiters:
+  Us:
+    ends-at: Hotel
+%s
+candidates:
+  Museum:
+    meet: [Us]
+    place: Museum
+%s
+`
+
+	read := func(top, recruiter, candidate string) (*planning.Problem, planning.Options) {
+		f, err := Parse(fmt.Appendf(nil, file, top, recruiter, candidate))
+		require.NoError(t, err, "%q %q %q", top, recruiter, candidate)
+
+		p, o, err := f.Problem(string(f.From), string(f.To))
+		require.NoError(t, err, "%q %q %q", top, recruiter, candidate)
+		require.NoError(t, p.Validate(o))
+
+		return p, o
+	}
+
+	p, o := read("", "", "")
+	require.Equal(t, []string{"Hotel", "Hotel"}, p.Recruiters[0].Bases.EndsAt)
+	require.Nil(t, p.Recruiters[0].Bases.StartsAt, "no place to start from")
+
+	for _, key := range []string{"starts-at", "availability", "min-gap", "desks", "duration", "max-meetings"} {
+		for _, nothing := range []string{"", " ~", " null"} {
+			q, oq := read("", "    "+key+":"+nothing, "")
+			require.Equal(t, p, q, "%s:%s", key, nothing)
+			require.Equal(t, o, oq, "%s:%s", key, nothing)
+		}
+	}
+
+	for _, key := range []string{"availability", "priority", "duration", "meetings", "required", "track"} {
+		for _, nothing := range []string{"", " ~"} {
+			q, oq := read("", "", "    "+key+":"+nothing)
+			require.Equal(t, p, q, "%s:%s", key, nothing)
+			require.Equal(t, o, oq, "%s:%s", key, nothing)
+		}
+	}
+
+	for _, key := range []string{"max-gap", "min-gap", "step", "breaks", "objectives", "rooms"} {
+		for _, nothing := range []string{"", " ~"} {
+			q, oq := read(key+":"+nothing, "", "")
+			require.Equal(t, p, q, "%s:%s", key, nothing)
+			require.Equal(t, o, oq, "%s:%s", key, nothing)
+		}
+	}
+
+	// The place of every evening with nothing after its colon is no place at all.
+	f, err := Parse([]byte(strings.Replace(fmt.Sprintf(file, "", "", ""), "ends-at: Hotel", "ends-at:", 1)))
+	require.NoError(t, err)
+
+	q, _, err := f.Problem(string(f.From), string(f.To))
+	require.NoError(t, err)
+	require.Nil(t, q.Recruiters[0].Bases, "neither an evening nor a morning")
+
+	// A name with nothing after its colon is somebody, not nobody.
+	q, _ = read("", "  Guide:", "")
+	require.Len(t, q.Recruiters, 2)
+	require.Equal(t, "Guide", q.Recruiters[1].Name)
+
+	// The recruiters and the candidates themselves, with nothing after
+	// their colon, are none, where the key left out is a file that misses
+	// it.
+	_, err = Parse([]byte("recruiters:\ncandidates:\n"))
+	require.NoError(t, err)
+
+	_, err = Parse([]byte("recruiters:\n"))
+	require.ErrorContains(t, err, `"candidates" is missing`)
+
+	// By date, nothing is refused: the date left out says it.
+	for text, msg := range map[string]string{
+		"    availability: {2027-06-07: }":  "no time span",
+		"    availability: {2027-06-07: ~}": "invalid time span",
+		"    starts-at: {2027-06-08: }":     "a place is expected: leave the date out for a day without one",
+		"    starts-at: {2027-06-08: ~}":    "a place is expected: leave the date out for a day without one",
+	} {
+		f, err := Parse(fmt.Appendf(nil, file, "", text, ""))
+		if err == nil {
+			_, _, err = f.Problem(string(f.From), string(f.To))
+		}
+
+		require.ErrorContains(t, err, msg, text)
+	}
+}

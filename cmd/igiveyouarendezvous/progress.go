@@ -134,3 +134,42 @@ func scoreDirection(obj planning.Objective) string {
 
 	return "min"
 }
+
+// historyLine is a history made again, shorter, as read by a program: a
+// line of its own among those of the progress, told apart by its key (it
+// has no scores).
+type historyLine struct {
+	Seconds float64        `json:"seconds"`
+	History historyChanged `json:"history"`
+}
+
+// historyChanged is what changed: the lengths before and after, the moves
+// the search of the worker had made and those it then expected to make in
+// all — the search that shortens, a phase or a combination counting for
+// itself.
+type historyChanged struct {
+	From     int `json:"from"`
+	To       int `json:"to"`
+	Made     int `json:"made"`
+	Expected int `json:"expected"`
+	Worker   int `json:"worker"`
+}
+
+// historyJSON returns the JSON line of a history made again.
+func historyJSON(h planning.HistoryChange) (string, error) {
+	data, err := json.Marshal(historyLine{
+		Seconds: h.Elapsed.Seconds(),
+		History: historyChanged{From: h.From, To: h.To, Made: h.Made, Expected: h.Expected, Worker: h.Worker},
+	})
+	if err != nil {
+		return "", fmt.Errorf("the history could not be written as JSON: %w", err)
+	}
+
+	return string(data), nil
+}
+
+// historyText tells a history made again in a line: the length it had and
+// its new one, whose search it is, and what made the search shorten it.
+func historyText(h planning.HistoryChange) string {
+	return fmt.Sprintf("history %d -> %d moves (worker %d): %d moves made, some %d expected at that pace", h.From, h.To, h.Worker, h.Made, h.Expected)
+}

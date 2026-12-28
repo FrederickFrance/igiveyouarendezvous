@@ -709,7 +709,12 @@ place at a time. Many other plannings fit this mould: the names of the keys
 stay, only their meaning changes.
 
 Most of the keys below serve one use only; left out, they change nothing for
-the others.
+the others. A setting with nothing after its colon, or `~`, is a setting left
+out, whether of the file, of a recruiter or of a candidate (an editor that
+reads the schema of the file flags it). It is not so for a name (`Ada:` is a
+recruiter with the settings of the file), for `recruiters:` and `candidates:`
+themselves (empty, not missing), for a date, nor, a rank apart, inside an
+entry of `meet`, `meetings` or `choose`, where a value is expected.
 
 ### Recruiting
 
@@ -1331,6 +1336,25 @@ half-days, the output says when the candidates of each leave: `leave at
   the unit `"percent"`, and `recruiter-fair-share` the least share a
   recruiter gets; `recruiter-load` is one score too, the time of the most
   loaded recruiter, in minutes.
+  When a search shortens its history (`history-share`, below), both tell
+  it, once for each search a worker makes: two when the pause of the
+  candidates makes the grid finer (the coarser grid, then the finer one),
+  one for each combination of `one-of`. With `history-share: 0.02`,
+  `-progress` prints
+  ```
+      0.1 s  history 1000 -> 350 moves (worker 1): 875 moves made, some 17498 expected at that pace
+  ```
+  and `-progress-json` an object that has no `scores`,
+  ```
+  {"seconds":0.1,"history":{"from":1000,"to":350,"made":875,"expected":17498,"worker":1}}
+  ```
+  The history of the second worker (they count from `0`) goes from a
+  thousand moves to 350, the share of the 17,498 moves it expects to make
+  at the pace of the 875 it made. The
+  moves are those of the search that shortens, and the time is that of
+  the whole search, as it is for an improvement. A program that reads
+  these lines takes those that have `scores` for the improvements, as the
+  demo does.
   Both go to the standard error output, so the schedule on the standard
   output stays clean.
 - **Measuring the moves**: `-moves` prints, once the search is over, what
@@ -1352,7 +1376,8 @@ half-days, the output says when the candidates of each leave: `leave at
   ruin             5010       5010       3327          8          1
   ```
   It goes to the standard error output too, and changes nothing in the
-  search.
+  search. Under the table comes a line for each history shortened
+  (`history-share`), as `-progress` prints it, without the time.
 - **Profiles of the moves**: a profile is how the search searches — which
   moves it draws, how often, and how it accepts, shakes and rebuilds —
   never what the schedule must hold. Without one, the search goes by the
@@ -1460,6 +1485,9 @@ half-days, the output says when the candidates of each leave: `leave at
   search measures: two runs with the same seed, on the same machine too,
   do not make the same moves in a search the share shortens. With
   `-iterations` the setting does nothing: the history is `history`.
+  `-progress`, `-progress-json` and `-moves` tell when a history is
+  shortened, and to how many moves (see *Following* above): a run that
+  prints nothing of it kept `history`.
 - **Stopping**: Ctrl+C stops the computation and prints the best schedule
   found so far, as if the timeout had been reached, and writes its files; the
   exit code, 130, tells a script that the search was cut short. A second
@@ -1636,7 +1664,10 @@ meetings, and `Options.NotBefore` the first day of new interviews.
 - **Following**: `Progress` is called at every improvement. Besides the
   scores, `pr.Schedule` is the schedule itself, which can be displayed or
   kept. `Moves` is called once the search is over, with what each kind of
-  move did (`MoveCount`), as `-moves` prints it.
+  move did (`MoveCount`), as `-moves` prints it. `HistoryChanged` is
+  called when a search shortens its history (`Profile.HistoryShare`), with
+  a `HistoryChange`: when, which worker, the moves its search had made,
+  those it then expects to make in all, and the lengths before and after.
 - **Searching another way**: `Profile` is how the search searches
   (`DefaultProfile`, `Profiles`, `ProfileNamed`); `config.ReadProfile`
   reads one from a file, as `-move-profile-file` does.

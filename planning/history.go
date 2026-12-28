@@ -19,6 +19,27 @@ const (
 	pacing = 20
 )
 
+// HistoryChange tells that a search made its late acceptance history
+// again, shorter, a share of the moves it will make bounding it (see
+// Profile.HistoryShare and SearchOptions.HistoryChanged). Each search a
+// worker makes counts for itself — a phase of a fine grid, a combination
+// of links — and Made and Expected are its own, those To was counted
+// from; Elapsed alone is on the clock of the whole search, as the time of
+// a Progress is.
+type HistoryChange struct {
+	// Elapsed is the time since the whole search started.
+	Elapsed time.Duration
+	// Worker is the worker whose search it is, from nought.
+	Worker int
+	// Made is the number of moves this search of the worker had made, and
+	// Expected the number it then counted it would make in all, at the
+	// pace of those: To is the share of Expected, ten moves at least and
+	// From at most.
+	Made, Expected int
+	// From and To are the lengths of the history before and after.
+	From, To int
+}
+
 // sharedHistory is the length of the history of a search that makes that
 // many moves, for a profile with a share: the share of them, ten at
 // least, and never more than its History, which the share only shortens.
@@ -69,11 +90,28 @@ func (s *searcher) paceHistory(it int) {
 		return
 	}
 
-	if length := s.prof.sharedHistory(expectedMoves(it-1, passed, pacing*s.pace)); length != len(s.history) {
+	if expected, length := s.prof.paced(it-1, passed, pacing*s.pace); length != len(s.history) {
+		from := len(s.history)
+
 		s.resetHistory(length)
+
+		if s.shortened != nil {
+			s.shortened(it-1, expected, from, length)
+		}
 	}
 
 	s.pace = 0
+}
+
+// paced is what a search that made that many moves in the time passed
+// expects of the whole of its time: the moves it will make at that pace,
+// a whole number, and the length their share gives its history. The
+// length is the share of the number told, to the move: the moves are
+// rounded first.
+func (pr Profile) paced(made int, passed, whole time.Duration) (expected, length int) {
+	moves := math.Round(expectedMoves(made, passed, whole))
+
+	return int(moves), pr.sharedHistory(moves)
 }
 
 // expectedMoves is the number of moves a search makes in the whole of its

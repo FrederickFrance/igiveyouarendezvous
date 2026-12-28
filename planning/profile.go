@@ -72,6 +72,7 @@ type Profile struct {
 	// before the changes of a replanning are given their moves, and keep
 	// History. The length depends on the pace measured: two searches with
 	// one seed that the share shortens do not make the same moves.
+	// SearchOptions.HistoryChanged is told each history made again.
 	HistoryShare float64
 	// Stall is the moves without a new best schedule after which the search
 	// shakes the current one, with Shake moves kept whatever they cost.

@@ -715,8 +715,21 @@ func searchOptions(o *options, start *planning.Schedule, stderr io.Writer) plann
 		so.CutFrom = &o.cutFrom
 	}
 
+	// The histories made again, shorter (see the key history-share of a
+	// profile file): told as they come with the progress, and under the
+	// table of the moves. The calls are serialised by the search.
+	var shortened []planning.HistoryChange
+
 	if o.moves {
-		so.Moves = func(counts []planning.MoveCount) { printMoves(stderr, counts) }
+		so.Moves = func(counts []planning.MoveCount) {
+			printMoves(stderr, counts)
+
+			for _, h := range shortened {
+				fmt.Fprintln(stderr, historyText(h))
+			}
+		}
+
+		so.HistoryChanged = func(h planning.HistoryChange) { shortened = append(shortened, h) }
 	}
 
 	switch {
@@ -729,13 +742,35 @@ func searchOptions(o *options, start *planning.Schedule, stderr io.Writer) plann
 
 			fmt.Fprintln(stderr, line)
 		}
+
+		so.HistoryChanged = also(so.HistoryChanged, func(h planning.HistoryChange) {
+			if line, err := historyJSON(h); err == nil {
+				fmt.Fprintln(stderr, line)
+			}
+		})
 	case o.progress:
 		so.Progress = func(pr planning.Progress) {
 			fmt.Fprintf(stderr, "%7.1f s  %s\n", pr.Elapsed.Seconds(), progressText(pr.Scores))
 		}
+
+		so.HistoryChanged = also(so.HistoryChanged, func(h planning.HistoryChange) {
+			fmt.Fprintf(stderr, "%7.1f s  %s\n", h.Elapsed.Seconds(), historyText(h))
+		})
 	}
 
 	return so
+}
+
+// also returns a function that calls first, when there is one, then next.
+func also(first, next func(planning.HistoryChange)) func(planning.HistoryChange) {
+	if first == nil {
+		return next
+	}
+
+	return func(h planning.HistoryChange) {
+		first(h)
+		next(h)
+	}
 }
 
 // bestReporter returns a progress function that gives o.files.best every

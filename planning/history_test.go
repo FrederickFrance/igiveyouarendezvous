@@ -4,6 +4,8 @@ import (
 	"context"
 	"math"
 	"math/rand/v2"
+	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -176,6 +178,201 @@ func TestTheShareOfTheHistoryIsAShare(t *testing.T) {
 		pr.HistoryShare = share
 
 		require.NoError(t, pr.Validate(), "%v", share)
+	}
+}
+
+// explained tells whether the length a history was made again at is the
+// share of the moves its search expected, ten at least and the length it
+// had at most: to the move.
+func explained(h planning.HistoryChange, share float64) bool {
+	return h.To == int(min(max(math.Round(float64(h.Expected)*share), 10), float64(h.From)))
+}
+
+// The search tells when it makes its history again, shorter: once for
+// each search a worker makes, with the lengths before and after, the moves
+// the search had made and those it counted it would make. The calls come
+// one at a time, with those of the progress: a call that stays a while
+// would see another come in. A search that is given its moves tells
+// nothing, nor does the search of the default profile, which has no
+// share.
+func TestTheSearchTellsWhenItShortensItsHistory(t *testing.T) {
+	t.Parallel()
+
+	p, o := planning.Crowd(rand.New(rand.NewPCG(11, 71)), 40)
+
+	const (
+		share = 0.0001
+		limit = 2 * time.Second
+	)
+
+	short := planning.DefaultProfile()
+	short.HistoryShare = share
+
+	var (
+		told     []planning.HistoryChange
+		inside   atomic.Int32
+		overlaps atomic.Int32
+	)
+
+	enter := func(stay time.Duration) {
+		if inside.Add(1) > 1 {
+			overlaps.Add(1)
+		}
+
+		time.Sleep(stay)
+		inside.Add(-1)
+	}
+
+	so := planning.SearchOptions{
+		Seed: 3, Workers: 2, Profile: &short,
+		HistoryChanged: func(h planning.HistoryChange) {
+			told = append(told, h)
+
+			enter(150 * time.Millisecond)
+		},
+		Progress: func(planning.Progress) { enter(time.Millisecond) },
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), limit)
+	s, err := planning.Search(ctx, p, o, so)
+
+	cancel()
+
+	require.NoError(t, err)
+	require.NoError(t, planning.Check(p, o, s))
+	require.Zero(t, overlaps.Load(), "a call came in while another was inside")
+
+	// On one thread (WebAssembly) the workers run one at a time, and the
+	// second may not have its turn in time to tell.
+	if runtime.GOOS == "js" {
+		require.NotEmpty(t, told)
+		require.LessOrEqual(t, len(told), 2)
+	} else {
+		require.Len(t, told, 2, "once for each of the two workers")
+	}
+
+	workers := map[int]bool{}
+
+	for _, h := range told {
+		require.Contains(t, []int{0, 1}, h.Worker)
+		require.False(t, workers[h.Worker], "worker %d tells twice", h.Worker)
+
+		workers[h.Worker] = true
+
+		require.Equal(t, 1000, h.From)
+		require.Equal(t, 10, h.To, "a ten-thousandth of the moves: ten at least")
+		require.GreaterOrEqual(t, h.Made, 20, "twenty moves at least tell a pace")
+		require.GreaterOrEqual(t, h.Expected, h.Made, "the moves expected in all are no fewer than those made")
+		require.True(t, explained(h, share), "%+v", h)
+		require.Positive(t, h.Elapsed)
+		require.Less(t, h.Elapsed, limit)
+	}
+
+	// Given its moves, with a time limit too: nothing is made again, and
+	// nothing told. Nor with the default profile.
+	for name, so := range map[string]planning.SearchOptions{
+		"given its moves":     {Seed: 3, Workers: 1, Profile: &short, Iterations: 500},
+		"the default profile": {Seed: 3, Workers: 1},
+	} {
+		so.HistoryChanged = func(h planning.HistoryChange) {
+			require.Fail(t, "a history told as made again", "%s: %+v", name, h)
+		}
+
+		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		_, err := planning.Search(ctx, p, o, so)
+
+		cancel()
+
+		require.NoError(t, err, name)
+	}
+}
+
+// Each search a worker makes counts for itself. With a gap of the
+// candidates that makes the grid finer, the coarse grid is searched first,
+// for half of the time, then the fine one: each tells its history made
+// again, with its own moves — those its length was counted from, and not
+// those of the search before added — on the clock of the whole search. A
+// recruiter at two desks changes nothing to it.
+//
+// The moves were once added from one search to the next, as those of the
+// progress are: a history of 18 moves was told with some 5,651 moves
+// expected, of which it was no share.
+func TestEachSearchOfAWorkerTellsItsOwnMoves(t *testing.T) {
+	t.Parallel()
+
+	p, o := planning.Crowd(rand.New(rand.NewPCG(11, 71)), 40)
+	p.Recruiters[0].Desks = 2
+	o.MinGap = planning.Gap{Duration: 2 * time.Minute}
+
+	const (
+		share = 0.02
+		limit = 2 * time.Second
+	)
+
+	short := planning.DefaultProfile()
+	short.HistoryShare = share
+
+	var told []planning.HistoryChange
+
+	ctx, cancel := context.WithTimeout(t.Context(), limit)
+	defer cancel()
+
+	_, err := planning.Search(ctx, p, o, planning.SearchOptions{
+		Seed: 3, Workers: 1, Profile: &short,
+		HistoryChanged: func(h planning.HistoryChange) { told = append(told, h) },
+	})
+	require.NoError(t, err)
+	require.Len(t, told, 2, "the coarse grid, then the fine one")
+	require.Less(t, told[0].Elapsed, limit/2, "the coarse grid has the first half of the time")
+	require.Greater(t, told[1].Elapsed, limit/2, "the fine grid starts when half of the time has passed")
+	require.Less(t, told[1].Elapsed, limit)
+
+	for _, h := range told {
+		require.Zero(t, h.Worker)
+		require.Equal(t, 1000, h.From)
+		require.GreaterOrEqual(t, h.Made, 20)
+		require.GreaterOrEqual(t, h.Expected, h.Made)
+		require.True(t, explained(h, share), "the length is the share of the moves told: %+v", h)
+	}
+}
+
+// With links, each combination is a search of its own, with its half of
+// the time, and each tells its history made again: the time told is that
+// of the whole search, the combination before counted, and the moves are
+// those of the combination.
+func TestTheHistoriesOfLinksAreToldOnTheClockOfTheWholeSearch(t *testing.T) {
+	t.Parallel()
+
+	p, o := planning.Crowd(rand.New(rand.NewPCG(11, 71)), 40)
+	p.Links = []planning.Link{{Groups: [][]int{{0}, {1}}}}
+
+	const (
+		share = 0.02
+		limit = 2 * time.Second
+	)
+
+	short := planning.DefaultProfile()
+	short.HistoryShare = share
+
+	var told []planning.HistoryChange
+
+	ctx, cancel := context.WithTimeout(t.Context(), limit)
+	defer cancel()
+
+	_, err := planning.Search(ctx, p, o, planning.SearchOptions{
+		Seed: 5, Workers: 1, Profile: &short,
+		HistoryChanged: func(h planning.HistoryChange) { told = append(told, h) },
+	})
+	require.NoError(t, err)
+	require.Len(t, told, 2, "once for each of the two combinations")
+	require.Less(t, told[0].Elapsed, limit/2)
+	require.Greater(t, told[1].Elapsed, limit/2, "the time of the first combination counts for the second")
+	require.Less(t, told[1].Elapsed, limit)
+
+	for _, h := range told {
+		require.GreaterOrEqual(t, h.Made, 20)
+		require.GreaterOrEqual(t, h.Expected, h.Made)
+		require.True(t, explained(h, share), "the length is the share of the moves told: %+v", h)
 	}
 }
 
