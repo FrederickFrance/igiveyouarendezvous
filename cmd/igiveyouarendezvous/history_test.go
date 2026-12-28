@@ -20,8 +20,8 @@ import (
 // profile that has a share of the moves: a line with the progress as it
 // comes, in words with -progress and as an object of its own with
 // -progress-json, and a line under the table of the moves with -moves,
-// whatever else is asked with it. Without a share, which is the default,
-// nothing is told.
+// whatever else is asked with it. The default profile has a share; without
+// one, nothing is told.
 func TestTheProgramTellsAHistoryMadeAgain(t *testing.T) {
 	t.Parallel()
 
@@ -29,7 +29,7 @@ func TestTheProgramTellsAHistoryMadeAgain(t *testing.T) {
 	require.NoError(t, os.WriteFile(short, []byte("history-share: 0.0001\n"), 0o600))
 
 	problem := filepath.Join("..", "..", "example", "colloquium.yaml")
-	told := regexp.MustCompile(`history 1000 -> 10 moves \(worker 0\): \d+ moves made, some \d+ expected at that pace`)
+	told := regexp.MustCompile(`history 1000 -> 100 moves \(worker 0\): \d+ moves made, some \d+ expected at that pace`)
 
 	// A pause of the candidates that makes the grid finer: two searches,
 	// the coarser grid then the finer one, and each tells.
@@ -112,7 +112,7 @@ candidates:
 			var h historyLine
 			require.NoError(t, json.Unmarshal([]byte(line), &h), line)
 			require.Equal(t, 1000, h.History.From, line)
-			require.Equal(t, 10, h.History.To, line)
+			require.Equal(t, 100, h.History.To, line)
 			require.GreaterOrEqual(t, h.History.Made, 20, line) // twenty moves at least: all of them on a slow machine
 			require.False(t, h.History.Given, line)
 			require.NotContains(t, line, "given", "no key that says nothing")
@@ -159,7 +159,7 @@ candidates:
 	// Given its moves, the search knows them from the start: it tells
 	// the moves it was given, before its first move, and nothing of a
 	// pace.
-	given := regexp.MustCompile(`history 1000 -> 10 moves \(worker 0\): 2000 moves given`)
+	given := regexp.MustCompile(`history 1000 -> 100 moves \(worker 0\): 2000 moves given`)
 
 	counted := search("1m", "-iterations", "2000", "-moves", "-progress", "-move-profile-file", short)
 	require.Len(t, given.FindAllString(counted, -1), 2, "as it comes, and under the table: %s", counted)
@@ -175,14 +175,22 @@ candidates:
 		}
 	}
 
-	require.Equal(t, historyChanged{From: 1000, To: 10, Made: 0, Expected: 2000, Worker: 0, Given: true}, first.History)
+	require.Equal(t, historyChanged{From: 1000, To: 100, Made: 0, Expected: 2000, Worker: 0, Given: true}, first.History)
+
+	// The share of the default profile is three hundredths: a hundred moves
+	// at least.
+	require.Contains(t, search("1m", "-iterations", "2000", "-progress"), "history 1000 -> 100 moves (worker 0): 2000 moves given")
+	require.Contains(t, search("1m", "-iterations", "5000", "-progress"), "history 1000 -> 150 moves (worker 0): 5000 moves given")
 
 	// Without a share nothing is made again, and nothing told.
-	none := search("1s", "-moves", "-progress")
+	whole := filepath.Join(t.TempDir(), "whole.yaml")
+	require.NoError(t, os.WriteFile(whole, []byte("history-share: 0\n"), 0o600))
+
+	none := search("1s", "-moves", "-progress", "-move-profile-file", whole)
 	require.NotContains(t, none, "history")
 	require.Empty(t, under(none))
 
-	none = search("1m", "-iterations", "2000", "-moves", "-progress")
+	none = search("1m", "-iterations", "2000", "-moves", "-progress", "-move-profile-file", whole)
 	require.NotContains(t, none, "history")
 }
 
@@ -209,8 +217,8 @@ func TestTheLinesOfAHistoryMadeAgain(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, `{"seconds":0,"history":{"from":1000,"to":150,"made":0,"expected":5000,"worker":1,"given":true}}`, line)
 
-	one := planning.HistoryChange{Expected: 1, Given: true, From: 1000, To: 10}
-	require.Equal(t, "history 1000 -> 10 moves (worker 0): 1 move given", historyText(one))
+	one := planning.HistoryChange{Expected: 1, Given: true, From: 1000, To: 100}
+	require.Equal(t, "history 1000 -> 100 moves (worker 0): 1 move given", historyText(one))
 }
 
 // The demo draws its curves from the reports of the progress, which have

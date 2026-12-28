@@ -161,8 +161,9 @@ the recruiters were free. When the candidates put back break a rule over
 several candidates (`break-spread`, a `continuous` guest), the last ones put
 back are taken out again until it holds, rather than the whole move being
 thrown away. A move is accepted when
-the new schedule is not worse than the current one, or than the one of 1,000
-moves ago (*late acceptance hill climbing*): accepting a slightly worse
+the new schedule is not worse than the current one, or than the one of so
+many moves ago (*late acceptance hill climbing*) — three hundredths of the
+moves of the search, from 100 to 1,000 of them: accepting a slightly worse
 schedule now and then gets the search out of dead ends. A move that had to
 take candidates out again is accepted on the first ground only.
 
@@ -1439,7 +1440,7 @@ half-days, the output says when the candidates of each leave: `leave at
   long-start: false # true: start as if every meeting lasted the longest one
   grow-start: false # true: start with half of the candidates, then half of the rest
   compound: 0       # a share, from 0 to 1, of what the moves above leave: a candidate left out comes in where another gives way
-  history-share: 0  # a share, from 0 to 1, of the moves of a search: its history is no longer; 0: no share
+  history-share: 0.03 # a share, from 0 to 1, of the moves of a search: its history is no longer; 0: no share
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
   profile. With `-moves`, which shows what each kind of move did, it is the
@@ -1500,7 +1501,7 @@ half-days, the output says when the candidates of each leave: `leave at
   was `history` moves ago, and a thousand moves are long for a search that
   makes a few thousand: it compares with where it started from for much
   of its time. With the setting the history is the share of the moves,
-  ten moves at least, and never more than `history`: a search that makes
+  a hundred moves at least, and never more than `history`: a search that makes
   enough moves goes on as it would without it.
   With `-iterations` the search knows its moves, and its history is their
   share from the first: `history-share: 0.03` and `-iterations 5000` are
@@ -1523,17 +1524,13 @@ half-days, the output says when the candidates of each leave: `leave at
   shortened, and by how much, then depend on the pace the search
   measures: two runs with the same seed, on the same machine too, do not
   make the same moves in a search the share shortens.
-  Measured with paired seeds and rules of decision written first. With a
-  time limit, from a few seconds to half a minute, it gave better
-  schedules on half of the problems or more at each limit, worse on none
-  at the longer ones, and worse on some at the shortest. With the moves
-  given, from 150 to 50,000 of them: given 500 moves or more, a history
-  of a few tens to a few hundred moves gave better schedules than one of
-  a thousand far more often than worse; given 150, the shortest history
-  tried lost on some large problems. The rule asked of a default that it
-  be worse nowhere, and every setting tried was worse somewhere. It is a
-  setting to try on your own problems, large ones first, and no part of
-  the default profile.
+  It is part of the default profile since 0.74.0. It was measured with
+  paired seeds and rules of decision written first, with a time limit from
+  a few seconds to half a minute, and with the moves given, from a few
+  hundred to some fifteen thousand: against a history of a thousand, it
+  gave better schedules on about half of the problems, a third of those
+  that start from other objectives, and worse on none. `history-share: 0`
+  gives the search there was before.
   `-progress`, `-progress-json` and `-moves` tell when a history is
   shortened, and to how many moves (see *Following* above): a run that
   prints nothing of it kept `history`.
@@ -1910,7 +1907,7 @@ names the mistakes a model makes on this format.
 
 The search puts together methods of the literature, listed here in the style
 of APA 7 and cited in the documentation of the code where each is used:
-accepting a move not worse than the schedule of a thousand moves ago (Burke
+accepting a move not worse than the schedule of so many moves ago (Burke
 & Bykov, 2017); removing some candidates and putting them back (Schrimpf et
 al., 2000), chosen among related ones, such as those sharing a recruiter or
 a time window (Shaw, 1998), or a piece of the plan of a candidate with many

@@ -92,22 +92,22 @@ long-start: true
 	require.ErrorContains(t, err, "compound is a share, between 0 and 1")
 
 	// A share of the moves bounds the history of a search with a time
-	// limit: none by default, one with the key, and none again with
-	// nought, said in a file.
-	require.Zero(t, planning.DefaultProfile().HistoryShare)
+	// limit: three hundredths by default, another with the key, and none
+	// with nought, said in a file.
+	require.InDelta(t, 0.03, planning.DefaultProfile().HistoryShare, 0)
 
-	pr, err = config.ReadProfile([]byte("history-share: 0.03\n"), "shared")
+	pr, err = config.ReadProfile([]byte("history-share: 0.2\n"), "shared")
 	require.NoError(t, err)
 
 	want = planning.DefaultProfile()
-	want.Name, want.HistoryShare = "shared", 0.03
+	want.Name, want.HistoryShare = "shared", 0.2
 	require.Equal(t, want, pr)
 
 	pr, err = config.ReadProfile([]byte("history-share: 0\n"), "unshared")
 	require.NoError(t, err)
 
 	want = planning.DefaultProfile()
-	want.Name = "unshared"
+	want.Name, want.HistoryShare = "unshared", 0
 	require.Equal(t, want, pr)
 
 	_, err = config.ReadProfile([]byte("history-share: 1.5\n"), "wrong")
