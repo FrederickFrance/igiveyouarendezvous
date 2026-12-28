@@ -7,6 +7,61 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.72.0] - 2026-12-28 "Count von Count" 🧛
+
+A search that is given its moves counts them: its history is their share
+from the first.
+
+### Changed
+
+- **With `-iterations`, `history-share` sets the history from the first
+  move** (a setting of the profiles of the moves, off by default; it did
+  nothing there). A search that is given its moves knows how many it
+  makes: its history is their share from the start — `history-share:
+  0.03` and `-iterations 5000`, a history of 150 moves — ten moves at
+  least, and never more than `history`. Nothing is measured along the
+  way, as it is with a time limit alone, so the same seed gives the same
+  schedule on every machine, as long as neither `-timeout` nor
+  `-patience` ends the search before its moves: a run with a shorter
+  history can be made again, and compared with another. Each search has
+  the share of its own moves: the coarser grid and the finer one half of
+  them each, each combination of `one-of` its part. The turns before the
+  changes of a replanning (`changes`, `changed-agendas`), whose moves are
+  their own, keep `history`, and the search that follows them has the
+  share of the moves they left.
+
+  The search tells it before its first move, as it tells a history
+  shortened along the way (0.71.0). With `-progress`:
+  ```
+      0.0 s  history 1000 -> 150 moves (worker 0): 5000 moves given
+  ```
+  The same line, without the time, comes under the table of `-moves`.
+  With `-progress-json`, the object has `"given":true`:
+  ```
+  {"seconds":0.0005,"history":{"from":1000,"to":150,"made":0,"expected":5000,"worker":0,"given":true}}
+  ```
+  For the library, `SearchOptions.HistoryChanged` is called with
+  `HistoryChange.Given` set, no move made, and the moves given for those
+  expected.
+
+  **A profile with `history-share`, run with `-iterations`, gives other
+  schedules than it did.** Without the setting, which is the default,
+  nothing changes: the schedules are those of 0.71.0, seed for seed.
+
+  Measured before the release on generated problems, with the moves
+  given, from 150 to 50,000 of them, paired seeds and a rule of decision
+  written first. Given 500 moves or more, a history of a few tens to a
+  few hundred moves gave better schedules than one of a thousand far more
+  often than worse; given 150, the shortest history tried lost on some
+  large problems. The rule asked of a default that it be worse nowhere,
+  and every setting tried was worse somewhere: the default profile stays
+  without a share. It is a setting to try on your own problems.
+
+- **The tests on macOS run once a week**, or when asked by hand, and no
+  longer on every change (`.github/workflows/ci.yml`): GitHub is short of
+  machines, and a change or a release waited for one far longer than for
+  all the other checks together.
+
 ## [0.71.0] - 2026-12-28 "C-3PO" 🗣️
 
 The search tells when it shortens its history.

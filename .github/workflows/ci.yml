@@ -61,12 +61,13 @@ jobs:
 
   # The same tests on macOS, whose sh is bash 3.2, of 2006: a script that
   # dash and later versions of bash read may not parse there (issue #81),
-  # and the tests of the scripts run them through sh.
-  #
-  # On Intel: the jobs that ask for an Apple silicon machine (macos-latest)
-  # wait for one that does not come, and are cancelled after a quarter of an
-  # hour (December 2026).
+  # and the tests of the scripts run them through sh. Once a week, or when
+  # asked by hand: the machines are few, and a change waited for one far
+  # longer than for all the other checks together. On Intel: the jobs that
+  # ask for an Apple silicon one (macos-latest) wait for a machine that does
+  # not come, and are cancelled after a quarter of an hour (December 2026).
   macos:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,7 +79,7 @@ jobs:
       - name: Tests on macOS
         run: go test -timeout 20m ./...
         env:
-          DEEP_FEW: ${{ github.event_name == 'pull_request' && '3' || '1' }}
+          DEEP_FEW: 1
 
   # The race detector slows the program down several times over: it runs
   # apart, beside the tests above, and leaves out the comparisons with an

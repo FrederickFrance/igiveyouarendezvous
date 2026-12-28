@@ -59,7 +59,7 @@ type profileFile struct {
 //	long-start: true # start as if every meeting lasted the longest one
 //	grow-start: true # start with half of the candidates, then half of the rest
 //	compound: 0.05  # a share: a candidate left out comes in where another gives way
-//	history-share: 0.03 # a share of the moves of a search with a time limit bounds its history
+//	history-share: 0.03 # a share of the moves of a search bounds its history
 func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	doc, err := parse(data)
 	if err != nil {

@@ -131,9 +131,11 @@ type SearchOptions struct {
 	// Profile.HistoryShare and HistoryChange): once at most for each
 	// search a worker makes — a coarse grid then a fine one are two, and
 	// so are two combinations of links — and never without a share, nor
-	// for a search that is given its moves or that keeps the history of
-	// its profile. It changes nothing in the search. Calls are serialised
-	// with those of Progress, and block the worker: keep them short.
+	// for a search that keeps the history of its profile. A search that
+	// is given its moves tells it before its first move, another when it
+	// has counted the moves it will make. It changes nothing in the
+	// search. Calls are serialised with those of Progress, and block the
+	// worker: keep them short.
 	HistoryChanged func(HistoryChange)
 	// Profile is how the search searches (see Profile); nil is
 	// DefaultProfile. Retime, Exact, Kempe and CutFrom, when they are set,
@@ -268,6 +270,12 @@ type SearchOptions struct {
 	// search of a combination of groups hands them to the progress of the
 	// next (see searchLinked).
 	spent func(moves int)
+	// turns says that the moves given are those of a turn before the
+	// changes of a replanning (see beforeChanges, which sets it with
+	// bests), not those the search was given: such a search keeps the
+	// history of its profile, whatever the share (see
+	// Profile.HistoryShare).
+	turns bool
 }
 
 // Progress describes the best schedule found so far by Search.
@@ -1155,10 +1163,12 @@ type searcher struct {
 	// there is nothing to tell (see paceHistory).
 	paced time.Time
 	pace  time.Duration
-	// shortened, when set, is told that paceHistory made the history
-	// again: the moves made, those expected in all, and the lengths before
-	// and after (see SearchOptions.HistoryChanged).
-	shortened func(made, expected, from, to int)
+	// shortened, when set, is told that the history is made shorter, by
+	// startHistory for a run given its moves or by paceHistory along the
+	// way: whether the moves were given, those made, those expected in
+	// all, and the lengths before and after (see
+	// SearchOptions.HistoryChanged).
+	shortened func(given bool, made, expected, from, to int)
 }
 
 // tellHistories has each searcher tell a history it makes again to told,
@@ -1173,11 +1183,11 @@ func tellHistories(searchers []*searcher, told func(HistoryChange), mu *sync.Mut
 	}
 
 	for _, s := range searchers {
-		s.shortened = func(made, expected, from, to int) {
+		s.shortened = func(given bool, made, expected, from, to int) {
 			mu.Lock()
 			defer mu.Unlock()
 
-			told(HistoryChange{Elapsed: elapsed(), Worker: s.worker, Made: made, Expected: expected, From: from, To: to})
+			told(HistoryChange{Elapsed: elapsed(), Worker: s.worker, Made: made, Expected: expected, Given: given, From: from, To: to})
 		}
 	}
 }
