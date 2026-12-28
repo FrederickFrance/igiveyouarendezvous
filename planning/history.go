@@ -11,8 +11,23 @@ import (
 
 const (
 	// minSharedHistory is the shortest history a share of the moves gives
-	// to a profile whose History is no shorter.
-	minSharedHistory = 10
+	// to a profile whose History is no shorter: with ten moves only, a
+	// search accepts little more than what is no worse than its current
+	// schedule, and stops in the first hollow.
+	minSharedHistory = 100
+	// historyShare is the share of the default profile (see
+	// Profile.HistoryShare): a search of some thirty thousand moves or more
+	// keeps the thousand of lahcHistory, and a shorter one no longer spends
+	// much of its time comparing with where it started from. Late
+	// acceptance has its history go with the time there is (Burke & Bykov,
+	// 2017).
+	//
+	// References:
+	//
+	//   - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
+	//     heuristic. European Journal of Operational Research, 258(1),
+	//     70–78. https://doi.org/10.1016/j.ejor.2016.07.012
+	historyShare = 0.03
 	// pacing is the part of the time of a search, one in so many, after
 	// which the search tells how many moves it will make, and the moves it
 	// must have made by then.
@@ -33,8 +48,8 @@ type HistoryChange struct {
 	Worker int
 	// Made is the number of moves this search of the worker had made, and
 	// Expected the number it then counted it would make in all, at the
-	// pace of those: To is the share of Expected, ten moves at least and
-	// From at most.
+	// pace of those: To is the share of Expected, a hundred moves at
+	// least and From at most.
 	Made, Expected int
 	// Given tells that the search was given its moves, and knew them from
 	// the start: Made is then nought and Expected the moves given, those
@@ -49,8 +64,9 @@ type HistoryChange struct {
 }
 
 // sharedHistory is the length of the history of a search that makes that
-// many moves, for a profile with a share: the share of them, ten at
-// least, and never more than its History, which the share only shortens.
+// many moves, for a profile with a share: the share of them, a
+// hundred at least, and never more than its History, which the share only
+// shortens.
 func (pr Profile) sharedHistory(moves float64) int {
 	return int(min(max(math.Round(moves*pr.HistoryShare), minSharedHistory), float64(pr.History)))
 }

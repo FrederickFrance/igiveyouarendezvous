@@ -7,6 +7,44 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.74.0] - 2026-12-28 "Goldilocks" 🐻
+
+The history of the search is neither too long nor too short: a share of the
+moves it makes, for everybody.
+
+### Changed
+
+- **A search compares with a schedule less far behind** (`history-share:
+  0.03` in the default profile). It keeps a move when the schedule is no
+  worse than it was so many moves ago: a thousand until now, whatever the
+  search. A search of a few seconds on a large problem makes a few thousand
+  moves, and spent much of them comparing with where it started from. It
+  now goes back three hundredths of the moves it makes, a hundred at least
+  and a thousand at most: a search of some thirty thousand moves or more is
+  what it was.
+
+  The setting was there since 0.69.0, for those who asked for it. It is the
+  default since a measurement whose rules were written first, on schedules
+  drawn with other seeds than those that chose it: with a time limit from a
+  few seconds to half a minute, better schedules on about half of the
+  problems, and worse on none. It had been so for a search given its moves
+  (`-iterations`) too.
+
+  **The same seed gives other schedules than 0.73.0** when the search
+  makes fewer moves than that. `history-share: 0` in a profile file gives
+  the search there was before.
+
+- **A share gives a history of a hundred moves at least**, instead of ten:
+  with so few, a short search on some problems stopped in the first dead
+  end. A profile with a `history` of its own under a hundred keeps it.
+
+- **`-progress`, `-progress-json` and `-moves` tell a history shortened**
+  without being asked for a profile: a line such as `history 1000 -> 350
+  moves`, or an object without `scores` in the JSON of the progress.
+
+For the library: `DefaultProfile` has a `HistoryShare` of 0.03, and
+`SearchOptions.HistoryChanged` is called for it.
+
 ## [0.73.0] - 2026-12-28 "Evelyn Wang" 🥯
 
 A meeting may have times of its own: of two trains, each step is at the

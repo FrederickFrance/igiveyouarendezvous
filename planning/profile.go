@@ -58,8 +58,8 @@ type Profile struct {
 	// the current one.
 	History int
 	// HistoryShare, when positive, bounds the history of a search by a
-	// share of the moves it makes, ten moves at least and never more than
-	// History. Nought, the default, is no share.
+	// share of the moves it makes, a hundred moves at least and never more
+	// than History. Nought is no share; three hundredths is the default.
 	//
 	// A search that is given a number of moves knows them: its history
 	// is their share from its first move, and nothing depends on the
@@ -141,21 +141,22 @@ type Profile struct {
 // DefaultProfile returns the profile of the search when none is given.
 func DefaultProfile() Profile {
 	return Profile{
-		Name:      "default",
-		Retime:    -1,
-		Wave:      -1,
-		Exact:     0,
-		Kempe:     DefaultKempe,
-		Swap:      swapShare,
-		Reassign:  reassignShare,
-		Chain:     robinShare,
-		Recompose: recomposeEvery,
-		CutFrom:   DefaultCutFrom,
-		History:   lahcHistory,
-		Stall:     stallMoves,
-		Shake:     kickMoves,
-		Noise:     noiseRate,
-		Ruin:      maxRuin,
+		Name:         "default",
+		Retime:       -1,
+		Wave:         -1,
+		Exact:        0,
+		Kempe:        DefaultKempe,
+		Swap:         swapShare,
+		Reassign:     reassignShare,
+		Chain:        robinShare,
+		Recompose:    recomposeEvery,
+		CutFrom:      DefaultCutFrom,
+		History:      lahcHistory,
+		HistoryShare: historyShare,
+		Stall:        stallMoves,
+		Shake:        kickMoves,
+		Noise:        noiseRate,
+		Ruin:         maxRuin,
 	}
 }
 

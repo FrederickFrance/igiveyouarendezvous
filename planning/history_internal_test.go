@@ -28,23 +28,22 @@ func sharing(t *testing.T, p *Problem, o Options, share float64) *searcher {
 }
 
 // The share of the moves only shortens the history: it is the share of
-// the moves the search will make, ten at least, and the history of the
+// the moves the search will make, a hundred at least, and the history of the
 // profile at most, which a search long enough keeps.
 func TestTheShareOnlyShortensTheHistory(t *testing.T) {
 	t.Parallel()
 
-	require.Zero(t, DefaultProfile().HistoryShare, "the default profile has no share")
-
 	usual := DefaultProfile()
-	usual.HistoryShare = 0.03
+	require.InDelta(t, 0.03, usual.HistoryShare, 0, "the default profile has a share")
 	require.Equal(t, 1000, usual.History)
 
 	for moves, want := range map[float64]int{
-		0:             10, // nothing to take a share of: ten at least
-		100:           10, // 3 moves
-		333:           10,
-		350:           11, // 10.5, rounded
-		2000:          60,
+		0:             100, // nothing to take a share of: a hundred at least
+		100:           100, // 3 moves
+		2000:          100, // 60
+		3333:          100, // 99.99, rounded
+		3400:          102,
+		5010:          150, // 150.3, rounded
 		30_000:        900,
 		33_300:        999,
 		33_400:        1000, // 1002: the history of the profile at most
@@ -61,7 +60,7 @@ func TestTheShareOnlyShortensTheHistory(t *testing.T) {
 	require.Equal(t, 30_000, long.sharedHistory(300_000))
 	require.Equal(t, 50_000, long.sharedHistory(1_000_000))
 
-	// A history shorter than ten moves stays what the profile says.
+	// A history shorter than a hundred moves stays what the profile says.
 	short := DefaultProfile()
 	short.History = 4
 
@@ -94,7 +93,7 @@ func TestARunGivenItsMovesHasTheirShareFromTheStart(t *testing.T) {
 		ctx   context.Context //nolint:containedctx // a case of the table
 		moves int
 		want  int
-	}{{t.Context(), 100, 10}, {t.Context(), 750, 23}, {t.Context(), 2000, 60}, {ctx, 2000, 60}, {t.Context(), 40_000, 1000}} {
+	}{{t.Context(), 100, 100}, {t.Context(), 750, 100}, {t.Context(), 5000, 150}, {ctx, 5000, 150}, {t.Context(), 40_000, 1000}} {
 		var told [][4]int
 
 		s := sharing(t, p, o, 0.03)
@@ -220,9 +219,10 @@ func TestTheLengthIsTheShareOfTheMovesTold(t *testing.T) {
 	require.Equal(t, 580, length)
 	require.Equal(t, pr.sharedHistory(float64(expected)), length)
 
-	// Ten moves at least, and never more than the history of the profile.
-	_, length = pr.paced(21, 500*time.Millisecond, time.Second)
-	require.Equal(t, 13, length)
+	// A hundred moves at least, and never more than the history of the
+	// profile.
+	_, length = pr.paced(200, 500*time.Millisecond, time.Second)
+	require.Equal(t, 120, length)
 
 	_, length = pr.paced(21, time.Second, time.Second)
 	require.Equal(t, minSharedHistory, length)
@@ -349,13 +349,13 @@ func TestARunDoesNotTakeThePaceOfTheRunBefore(t *testing.T) {
 	s.startHistory(ctx, SearchOptions{})
 	require.Positive(t, s.pace)
 
-	s.startHistory(t.Context(), SearchOptions{Iterations: 100})
+	s.startHistory(t.Context(), SearchOptions{Iterations: 2000})
 	require.Zero(t, s.pace)
-	require.Len(t, s.history, 10, "a tenth of its hundred moves")
+	require.Len(t, s.history, 200, "a tenth of its two thousand moves")
 
 	// As if four minutes of the hour of the first run had passed: nothing
 	// is told to the second.
 	s.paced = time.Now().Add(-4 * time.Minute)
 	s.paceHistory(101)
-	require.Len(t, s.history, 10)
+	require.Len(t, s.history, 200)
 }

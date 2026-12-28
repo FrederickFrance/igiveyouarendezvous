@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	// lahcHistory is the length of the late acceptance history: a move is
-	// accepted when it is not worse than the solution of lahcHistory
+	// lahcHistory is the length of the late acceptance history at most (see
+	// historyShare): a move is accepted when it is not worse than the solution of lahcHistory
 	// iterations ago, which lets the search leave local optima (Burke &
 	// Bykov, 2017).
 	//
@@ -293,7 +293,7 @@ type Progress struct {
 
 // Search plans the period with a local search in pure Go: a greedy
 // construction, then moves accepted when the schedule is not worse than the
-// current one or than the one of a thousand moves ago (late acceptance hill
+// current one or than the one of so many moves ago (late acceptance hill
 // climbing; Burke & Bykov, 2017). A move re-times a whole day, or takes one
 // interview out and puts it back with its neighbours pushed apart (a wave),
 // or removes some candidates, at random or among related ones, and inserts

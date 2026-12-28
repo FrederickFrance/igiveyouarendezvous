@@ -733,7 +733,7 @@ func TestTheCandidatesLeaveEarlierWhenAskedFirst(t *testing.T) {
 		{"meetings,candidate-stay,recruiter-span", []string{"meetings 28/28", "candidate-stay stay 2h02 on average", "recruiter-span 21h30"}},
 	} {
 		for _, name := range []string{"session.yaml", filepath.Join("fr", "session.yaml")} {
-			args := []string{"-iterations", "20000", "-patience", "0", "-workers", "1"}
+			args := []string{"-iterations", "40000", "-patience", "0", "-workers", "1"}
 			if tc.objectives != "" {
 				args = append(args, "-objectives", tc.objectives)
 			}

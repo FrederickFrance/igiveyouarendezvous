@@ -67,7 +67,7 @@ func TestASearchGivenItsMovesTakesItsShareFromTheStart(t *testing.T) {
 		require.Empty(t, told, "the history it has: nothing told")
 		require.True(t, same(none, whole), "seed %d", seed)
 
-		short, told := search(0.03)
+		short, told := search(0.06)
 		require.Len(t, told, 1, "once, for the one search of the one worker")
 
 		h := told[0]
@@ -76,16 +76,16 @@ func TestASearchGivenItsMovesTakesItsShareFromTheStart(t *testing.T) {
 		require.Zero(t, h.Made, "known from the start")
 		require.Equal(t, moves, h.Expected)
 		require.Equal(t, 1000, h.From)
-		require.Equal(t, 60, h.To, "three hundredths of two thousand moves")
-		require.True(t, explained(h, 0.03))
+		require.Equal(t, 120, h.To, "six hundredths of two thousand moves")
+		require.True(t, explained(h, 0.06))
 
-		again, _ := search(0.03)
+		again, _ := search(0.06)
 		require.True(t, same(short, again), "seed %d: the same seed, the same schedule", seed)
 
 		differs = differs || !same(none, short)
 	}
 
-	require.True(t, differs, "a history of sixty moves searches as one of a thousand does")
+	require.True(t, differs, "a history of a hundred and twenty moves searches as one of a thousand does")
 
 	// Several workers, as the program has by default: each is given the
 	// moves, each has their share from the start and tells it, and the
@@ -93,7 +93,7 @@ func TestASearchGivenItsMovesTakesItsShareFromTheStart(t *testing.T) {
 	p, o := planning.Crowd(rand.New(rand.NewPCG(7, 69)), 40)
 
 	pr := planning.DefaultProfile()
-	pr.HistoryShare = 0.03
+	pr.HistoryShare = 0.06
 
 	three := func() (*planning.Schedule, []planning.HistoryChange) {
 		var told []planning.HistoryChange
@@ -118,7 +118,7 @@ func TestASearchGivenItsMovesTakesItsShareFromTheStart(t *testing.T) {
 		require.True(t, h.Given)
 		require.Zero(t, h.Made)
 		require.Equal(t, moves, h.Expected, "each worker is given the moves")
-		require.Equal(t, 60, h.To)
+		require.Equal(t, 120, h.To)
 	}
 
 	require.ElementsMatch(t, []int{0, 1, 2}, workers)
@@ -137,7 +137,7 @@ func TestTheTurnsBeforeTheChangesKeepTheHistoryOfTheProfile(t *testing.T) {
 	t.Parallel()
 
 	const (
-		share = 0.03
+		share = 0.1
 		moves = 3000
 	)
 
@@ -177,7 +177,7 @@ func TestEachSearchGivenItsMovesTakesTheShareOfItsOwn(t *testing.T) {
 	t.Parallel()
 
 	const (
-		share = 0.03
+		share = 0.1
 		moves = 3000
 	)
 
@@ -207,7 +207,7 @@ func TestEachSearchGivenItsMovesTakesTheShareOfItsOwn(t *testing.T) {
 			require.True(t, h.Given, name)
 			require.Zero(t, h.Made, name)
 			require.Equal(t, moves/2, h.Expected, name)
-			require.Equal(t, 45, h.To, "%s: three hundredths of fifteen hundred moves", name)
+			require.Equal(t, 150, h.To, "%s: a tenth of fifteen hundred moves", name)
 		}
 
 		require.LessOrEqual(t, told[0].Elapsed, told[1].Elapsed, name)
@@ -240,8 +240,8 @@ func TestASearchWhoseHistoryIsShortenedKeepsTheRules(t *testing.T) {
 // The searches that make several runs, or that end early, keep the rules
 // with a history made again as short as it gets: the phases of a fine
 // grid, the combinations of links, the long and the growing starts,
-// several workers, a patience, a history of the profile shorter than ten
-// moves, a share of all the moves — with a time limit that has passed
+// several workers, a patience, a history of the profile shorter than a
+// hundred moves, a share of all the moves — with a time limit that has passed
 // already, one too short for a move, and one long enough for the history
 // to be made again. Nothing is timed here but the limits.
 func TestTheSearchesOfSeveralRunsKeepTheRulesWithAShortHistory(t *testing.T) {
@@ -348,10 +348,10 @@ func TestTheShareOfTheHistoryIsAShare(t *testing.T) {
 }
 
 // explained tells whether the length a history was made again at is the
-// share of the moves its search expected, ten at least and the length it
+// share of the moves its search expected, a hundred at least and the length it
 // had at most: to the move.
 func explained(h planning.HistoryChange, share float64) bool {
-	return h.To == int(min(max(math.Round(float64(h.Expected)*share), 10), float64(h.From)))
+	return h.To == int(min(max(math.Round(float64(h.Expected)*share), 100), float64(h.From)))
 }
 
 // The search tells when it makes its history again, shorter: once for
@@ -426,7 +426,7 @@ func TestTheSearchTellsWhenItShortensItsHistory(t *testing.T) {
 
 		require.False(t, h.Given, "counted at a pace")
 		require.Equal(t, 1000, h.From)
-		require.Equal(t, 10, h.To, "a ten-thousandth of the moves: ten at least")
+		require.Equal(t, 100, h.To, "a ten-thousandth of the moves: a hundred at least")
 		require.GreaterOrEqual(t, h.Made, 20, "twenty moves at least tell a pace")
 		require.GreaterOrEqual(t, h.Expected, h.Made, "the moves expected in all are no fewer than those made")
 		require.True(t, explained(h, share), "%+v", h)
@@ -434,11 +434,31 @@ func TestTheSearchTellsWhenItShortensItsHistory(t *testing.T) {
 		require.Less(t, h.Elapsed, limit)
 	}
 
-	// With the default profile, which has no share, nothing is made
-	// again, and nothing told.
-	ctx, cancel = context.WithTimeout(t.Context(), 300*time.Millisecond)
+	// The default profile has a share, and tells the same: three
+	// hundredths of the moves.
+	usual := []planning.HistoryChange{}
+
+	ctx, cancel = context.WithTimeout(t.Context(), limit)
 	_, err = planning.Search(ctx, p, o, planning.SearchOptions{
 		Seed: 3, Workers: 1,
+		HistoryChanged: func(h planning.HistoryChange) { usual = append(usual, h) },
+	})
+
+	cancel()
+
+	require.NoError(t, err)
+
+	for _, h := range usual { // none on a machine fast enough for thirty thousand moves
+		require.True(t, explained(h, 0.03), "%+v", h)
+	}
+
+	// Without a share nothing is made again, and nothing told.
+	none := planning.DefaultProfile()
+	none.HistoryShare = 0
+
+	ctx, cancel = context.WithTimeout(t.Context(), 300*time.Millisecond)
+	_, err = planning.Search(ctx, p, o, planning.SearchOptions{
+		Seed: 3, Workers: 1, Profile: &none,
 		HistoryChanged: func(h planning.HistoryChange) { require.Fail(t, "a history told as made again", "%+v", h) },
 	})
 
@@ -464,24 +484,38 @@ func TestEachSearchOfAWorkerTellsItsOwnMoves(t *testing.T) {
 	p.Recruiters[0].Desks = 2
 	o.MinGap = planning.Gap{Duration: 2 * time.Minute}
 
-	const (
-		share = 0.02
-		limit = 2 * time.Second
-	)
+	const share = 0.02
 
 	short := planning.DefaultProfile()
 	short.HistoryShare = share
 
 	var told []planning.HistoryChange
 
-	ctx, cancel := context.WithTimeout(t.Context(), limit)
-	defer cancel()
+	limit := 2 * time.Second
 
-	_, err := planning.Search(ctx, p, o, planning.SearchOptions{
-		Seed: 3, Workers: 1, Profile: &short,
-		HistoryChanged: func(h planning.HistoryChange) { told = append(told, h) },
-	})
-	require.NoError(t, err)
+	// A machine that is busy, or that looks for data races, may be too slow
+	// for the fine grid to make the moves its pace is counted on: it has
+	// more time then.
+	for {
+		told = nil
+
+		ctx, cancel := context.WithTimeout(t.Context(), limit)
+		_, err := planning.Search(ctx, p, o, planning.SearchOptions{
+			Seed: 3, Workers: 1, Profile: &short,
+			HistoryChanged: func(h planning.HistoryChange) { told = append(told, h) },
+		})
+
+		cancel()
+
+		require.NoError(t, err)
+
+		if len(told) == 2 || limit > 20*time.Second {
+			break
+		}
+
+		limit *= 4
+	}
+
 	require.Len(t, told, 2, "the coarse grid, then the fine one")
 	require.Less(t, told[0].Elapsed, limit/2, "the coarse grid has the first half of the time")
 	require.Greater(t, told[1].Elapsed, limit/2, "the fine grid starts when half of the time has passed")

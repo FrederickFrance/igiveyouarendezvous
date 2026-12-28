@@ -37,6 +37,15 @@ candidates:
 			continue
 		}
 
+		// A history made again, shorter, has a line of its own, without
+		// scores, when the machine is slow enough for the share of the
+		// moves to shorten it.
+		if !strings.Contains(line, `"scores"`) {
+			require.Contains(t, line, `"history"`)
+
+			continue
+		}
+
 		var pl progressLine
 		require.NoError(t, json.Unmarshal([]byte(line), &pl), "the line is JSON: %s", line)
 		lines = append(lines, pl)

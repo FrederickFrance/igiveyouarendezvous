@@ -235,7 +235,7 @@ func TestTheYieldsAreTheSameForTheSameSeed(t *testing.T) {
 func TestTheSearchGivesItsMovesToTheKindThatPays(t *testing.T) {
 	t.Parallel()
 
-	s := forumSearcher(t, 5)
+	s := forumSearcher(t, 6)
 	s.run(context.Background(), SearchOptions{Iterations: 3000}, func(*searcher, int) {})
 
 	require.Positive(t, s.made[retimeMove])

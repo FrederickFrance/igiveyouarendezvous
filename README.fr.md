@@ -172,8 +172,9 @@ replacés enfreignent une règle qui porte sur plusieurs candidats
 (`break-spread`, un invité `continuous`), les derniers replacés sont
 ressortis jusqu'à ce qu'elle tienne, au lieu de jeter tout le mouvement. Un
 mouvement est accepté quand le nouveau
-planning n'est pas pire que le courant, ou que celui d'il y a 1 000
-mouvements (*late acceptance hill climbing*) : accepter de temps en temps un
+planning n'est pas pire que le courant, ou que celui d'il y a un
+certain nombre de mouvements (*late acceptance hill climbing*) : 3 % de ceux
+que fera la recherche, entre 100 et 1 000. Accepter de temps en temps un
 planning un peu moins bon sort la recherche des impasses. Un mouvement qui a
 dû ressortir des candidats n'est accepté qu'au premier titre.
 
@@ -1513,7 +1514,7 @@ average (morning 10:32, afternoon 15:32)`.
   long-start: false # true : partir comme si toute rencontre durait la plus longue
   grow-start: false # true : partir de la moitié des candidats, puis de la moitié du reste
   compound: 0       # une part, de 0 à 1, de ce que laissent les coups ci-dessus : un candidat écarté entre là où un autre lui cède la place
-  history-share: 0  # une part, de 0 à 1, des coups d'une recherche : son historique n'est pas plus long ; 0 : pas de part
+  history-share: 0.03 # une part, de 0 à 1, des coups d'une recherche : son historique n'est pas plus long ; 0 : pas de part
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
   passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
@@ -1582,7 +1583,7 @@ average (morning 10:32, afternoon 15:32)`.
   moins bon qu'il ne l'était `history` coups plus tôt, et mille coups,
   c'est long pour une recherche qui en fait quelques milliers : elle se
   compare à son point de départ pendant une bonne part de son temps. Avec
-  le réglage, l'historique est la part des coups, dix coups au moins, et
+  le réglage, l'historique est la part des coups, cent coups au moins, et
   jamais plus que `history` : une recherche qui fait assez de coups
   continue comme elle le ferait sans lui.
   Avec `-iterations`, la recherche connaît ses coups, et son historique
@@ -1608,19 +1609,14 @@ average (morning 10:32, afternoon 15:32)`.
   de combien, dépendent alors du rythme que la recherche mesure : deux
   exécutions de même graine, sur la même machine aussi, ne font pas les
   mêmes coups dans une recherche que la part raccourcit.
-  Mesuré à graines appariées, avec des règles de décision écrites avant.
-  Avec une limite de temps, de quelques secondes à une demi-minute, le
-  réglage a donné de meilleurs plannings sur la moitié des problèmes ou
-  plus à chaque limite, de moins bons sur aucun aux plus longues, et de
-  moins bons sur quelques-uns à la plus courte. Avec les coups donnés,
-  de 150 à 50 000 : pour 500 coups donnés ou plus, un historique de
-  quelques dizaines à quelques centaines de coups a donné de meilleurs
-  plannings qu'un historique de mille bien plus souvent que de moins
-  bons ; pour 150, le plus court des historiques essayés a perdu sur
-  quelques gros problèmes. La règle demandait d'un défaut qu'il ne soit
-  moins bon nulle part, et chaque réglage essayé l'a été quelque part.
-  C'est un réglage à essayer sur vos propres problèmes, les gros d'abord,
-  et il ne fait pas partie du profil par défaut.
+  Il fait partie du profil par défaut depuis la 0.74.0. Il a été mesuré à
+  graines appariées, avec des règles de décision écrites avant, avec une
+  limite de temps de quelques secondes à une demi-minute, et avec les
+  coups donnés, de quelques centaines à quinze mille environ : face à un
+  historique de mille coups, il a donné de meilleurs plannings sur
+  environ la moitié des problèmes, sur un tiers de ceux qui ont d'autres
+  objectifs en tête, et de moins bons sur aucun. `history-share: 0` rend la
+  recherche d'avant.
   `-progress`, `-progress-json` et `-moves` disent quand un historique est
   raccourci, et à combien de coups (voir *Suivre* plus haut) : une
   exécution qui n'en affiche rien a gardé `history`.
@@ -2013,8 +2009,8 @@ et ça nomme les erreurs qu'un modèle commet sur ce format.
 
 La recherche assemble des méthodes de la littérature, listées ici selon la
 norme APA 7 et citées dans la documentation du code là où chacune sert :
-accepter un mouvement qui n'est pas pire que le planning d'il y a mille
-mouvements (Burke & Bykov, 2017) ; retirer quelques candidats et les
+accepter un mouvement qui n'est pas pire que le planning d'il y a un certain
+nombre de mouvements (Burke & Bykov, 2017) ; retirer quelques candidats et les
 remettre (Schrimpf et al., 2000), choisis parmi des candidats liés, comme
 ceux qui partagent un recruteur ou une plage horaire (Shaw, 1998), ou un
 morceau du planning d'un candidat qui a beaucoup d'entretiens, son début, sa
