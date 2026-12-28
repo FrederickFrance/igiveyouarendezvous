@@ -114,6 +114,8 @@ candidates:
 			require.Equal(t, 1000, h.History.From, line)
 			require.Equal(t, 10, h.History.To, line)
 			require.GreaterOrEqual(t, h.History.Made, 20, line) // twenty moves at least: all of them on a slow machine
+			require.False(t, h.History.Given, line)
+			require.NotContains(t, line, "given", "no key that says nothing")
 			require.GreaterOrEqual(t, h.History.Expected, h.History.Made, line)
 			require.Zero(t, h.History.Worker, line)
 			require.Positive(t, h.Seconds, line)
@@ -154,10 +156,34 @@ candidates:
 
 	require.NotEqual(t, lines[0], lines[1], "each search tells its own moves")
 
+	// Given its moves, the search knows them from the start: it tells
+	// the moves it was given, before its first move, and nothing of a
+	// pace.
+	given := regexp.MustCompile(`history 1000 -> 10 moves \(worker 0\): 2000 moves given`)
+
+	counted := search("1m", "-iterations", "2000", "-moves", "-progress", "-move-profile-file", short)
+	require.Len(t, given.FindAllString(counted, -1), 2, "as it comes, and under the table: %s", counted)
+	require.NotContains(t, counted, "at that pace")
+	require.Equal(t, []string{given.FindString(counted)}, under(counted))
+
+	var first historyLine
+
+	for line := range strings.Lines(search("1m", "-iterations", "2000", "-progress-json", "-move-profile-file", short)) {
+		if strings.Contains(line, `"history"`) {
+			require.Zero(t, first.History.To, "told once")
+			require.NoError(t, json.Unmarshal([]byte(line), &first), line)
+		}
+	}
+
+	require.Equal(t, historyChanged{From: 1000, To: 10, Made: 0, Expected: 2000, Worker: 0, Given: true}, first.History)
+
 	// Without a share nothing is made again, and nothing told.
 	none := search("1s", "-moves", "-progress")
 	require.NotContains(t, none, "history")
 	require.Empty(t, under(none))
+
+	none = search("1m", "-iterations", "2000", "-moves", "-progress")
+	require.NotContains(t, none, "history")
 }
 
 // The lines the program writes for a history made again say what the
@@ -172,6 +198,19 @@ func TestTheLinesOfAHistoryMadeAgain(t *testing.T) {
 	line, err := historyJSON(h)
 	require.NoError(t, err)
 	require.JSONEq(t, `{"seconds":1.5,"history":{"from":1000,"to":438,"made":731,"expected":14600,"worker":2}}`, line)
+	require.NotContains(t, line, "given")
+
+	// Given its moves, the search made none when it tells: they are given,
+	// not expected at a pace, and the object says so.
+	g := planning.HistoryChange{Worker: 1, Made: 0, Expected: 5000, Given: true, From: 1000, To: 150}
+	require.Equal(t, "history 1000 -> 150 moves (worker 1): 5000 moves given", historyText(g))
+
+	line, err = historyJSON(g)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"seconds":0,"history":{"from":1000,"to":150,"made":0,"expected":5000,"worker":1,"given":true}}`, line)
+
+	one := planning.HistoryChange{Expected: 1, Given: true, From: 1000, To: 10}
+	require.Equal(t, "history 1000 -> 10 moves (worker 0): 1 move given", historyText(one))
 }
 
 // The demo draws its curves from the reports of the progress, which have

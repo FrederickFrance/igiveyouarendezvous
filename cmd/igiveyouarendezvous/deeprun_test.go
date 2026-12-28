@@ -329,3 +329,35 @@ func TestTheDeepWorkflowPlaysThePartsOfTheScript(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, parts.Timeout, minutes, "minutes for a part, against those of go test")
 }
+
+// The tests on macOS run once a week, or when asked by hand, and never hold
+// a change or a release: GitHub is short of machines, and a job none takes
+// is cancelled, which fails a run whose tests all pass. The other jobs run
+// on every change.
+func TestTheTestsOnMacOSAreWeekly(t *testing.T) {
+	t.Parallel()
+
+	text, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "ci.yml"))
+	require.NoError(t, err)
+
+	var workflow struct {
+		On struct {
+			Schedule []struct {
+				Cron string `yaml:"cron"`
+			} `yaml:"schedule"`
+		} `yaml:"on"`
+		Jobs map[string]struct {
+			If string `yaml:"if"`
+		} `yaml:"jobs"`
+	}
+
+	require.NoError(t, yaml.Unmarshal(text, &workflow))
+	require.Len(t, workflow.On.Schedule, 1, "the weekly run")
+	require.Contains(t, workflow.Jobs, "macos")
+	require.Equal(t, "${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}", workflow.Jobs["macos"].If)
+
+	for _, name := range []string{"test", "race", "wasm", "lint"} {
+		require.Contains(t, workflow.Jobs, name)
+		require.Empty(t, workflow.Jobs[name].If, name)
+	}
+}

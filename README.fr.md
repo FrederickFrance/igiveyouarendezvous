@@ -1420,7 +1420,11 @@ average (morning 10:32, afternoon 15:32)`.
   de mille coups à 350, la part des 17 498 coups qu'il compte faire au
   rythme des 875 qu'il a faits. Les
   coups sont ceux de la recherche qui raccourcit, et le temps celui de
-  toute la recherche, comme pour une amélioration. Un programme qui lit
+  toute la recherche, comme pour une amélioration. Une recherche à qui
+  ses coups sont donnés (`-iterations 5000`) le dit avant le premier :
+  `history 1000 -> 100 moves (worker 0): 5000 moves given`, avec
+  `"made":0`, `"expected":5000` et `"given":true` dans l'objet. Un
+  programme qui lit
   ces lignes prend celles qui ont `scores` pour les améliorations, comme
   le fait la démo.
   Les deux vont sur la sortie d'erreur, donc le planning de la sortie
@@ -1474,7 +1478,7 @@ average (morning 10:32, afternoon 15:32)`.
   long-start: false # true : partir comme si toute rencontre durait la plus longue
   grow-start: false # true : partir de la moitié des candidats, puis de la moitié du reste
   compound: 0       # une part, de 0 à 1, de ce que laissent les coups ci-dessus : un candidat écarté entre là où un autre lui cède la place
-  history-share: 0  # une part, de 0 à 1, des coups d'une recherche à limite de temps : son historique n'est pas plus long ; 0 : pas de part
+  history-share: 0  # une part, de 0 à 1, des coups d'une recherche : son historique n'est pas plus long ; 0 : pas de part
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
   passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
@@ -1539,33 +1543,49 @@ average (morning 10:32, afternoon 15:32)`.
   propres problèmes, et il ne fait pas partie du profil par défaut.
 
   `history-share` borne l'historique de l'acceptation par une part des
-  coups d'une recherche qui a une limite de temps et pas de `-iterations`.
-  Un coup est gardé quand le planning n'est pas moins bon qu'il ne l'était
-  `history` coups plus tôt, et mille coups, c'est long pour une recherche
-  qui en fait quelques milliers : elle se compare à son point de départ
-  pendant une bonne part de son temps. Avec le réglage, la recherche
-  commence avec `history` puis, au vingtième de son temps et après vingt
-  coups au moins, compte les coups qu'elle fera au rythme de ceux qu'elle
-  a faits ; quand cette part fait moins de `history` coups, l'historique
-  est refait à cette longueur, dix coups au moins, à partir du planning
-  qu'elle a. Une recherche qui fera assez de coups garde `history`, et
-  continue comme elle le ferait sans le réglage. Le temps est ce que
-  `-timeout` laisse une fois le premier planning construit, une minute
-  quand il n'est pas donné, que `-patience` arrête la recherche plus tôt
-  ou non.
-  Mesurée avant d'entrer dans le profil par défaut, à graines appariées,
-  pour des limites de quelques secondes à une demi-minute, elle a donné de
-  meilleurs plannings sur la moitié des problèmes ou plus à chaque limite,
-  de moins bons sur aucun aux plus longues, et de moins bons sur
-  quelques-uns à la plus courte : là où la recherche fait trop peu de
-  coups, et là où elle aboutit de toute façon dans son temps. C'est un
-  réglage à essayer sur vos propres problèmes, les gros d'abord, et il ne
-  fait pas partie du profil par défaut.
-  Le moment où l'historique est raccourci, et de combien, dépendent du
-  rythme que la recherche mesure : deux exécutions de même graine, sur la
-  même machine aussi, ne font pas les mêmes coups dans une recherche que
-  la part raccourcit. Avec `-iterations`, le réglage ne fait rien :
-  l'historique est `history`.
+  coups d'une recherche. Un coup est gardé quand le planning n'est pas
+  moins bon qu'il ne l'était `history` coups plus tôt, et mille coups,
+  c'est long pour une recherche qui en fait quelques milliers : elle se
+  compare à son point de départ pendant une bonne part de son temps. Avec
+  le réglage, l'historique est la part des coups, dix coups au moins, et
+  jamais plus que `history` : une recherche qui fait assez de coups
+  continue comme elle le ferait sans lui.
+  Avec `-iterations`, la recherche connaît ses coups, et son historique
+  en est la part dès le premier : `history-share: 0.03` et
+  `-iterations 5000` font un historique de 150 coups. Rien n'est mesuré,
+  et la même graine donne le même planning sur toute machine, tant que ni
+  `-timeout` ni `-patience` n'arrêtent la recherche avant ses coups (la
+  part est celle des coups donnés, faits ou non). Chaque recherche a la
+  part de ses propres coups : la grille plus grossière et la plus fine la
+  moitié chacune, chaque combinaison de `one-of` les siens. Les tours
+  avant les changements d'une replanification (`changes`,
+  `changed-agendas`), dont les coups leur sont propres, gardent
+  `history`, et la recherche qui les suit a la part des coups qu'ils ont
+  laissés.
+  Avec une limite de temps et pas de `-iterations`, la recherche commence
+  avec `history` puis, au vingtième de son temps et après vingt coups au
+  moins, compte les coups qu'elle fera au rythme de ceux qu'elle a
+  faits ; quand cette part fait moins de `history` coups, l'historique
+  est refait à cette longueur, à partir du planning qu'elle a. Le temps
+  est ce que `-timeout` laisse une fois le premier planning construit,
+  une minute quand il n'est pas donné, que `-patience` arrête la
+  recherche plus tôt ou non. Le moment où l'historique est raccourci, et
+  de combien, dépendent alors du rythme que la recherche mesure : deux
+  exécutions de même graine, sur la même machine aussi, ne font pas les
+  mêmes coups dans une recherche que la part raccourcit.
+  Mesuré à graines appariées, avec des règles de décision écrites avant.
+  Avec une limite de temps, de quelques secondes à une demi-minute, le
+  réglage a donné de meilleurs plannings sur la moitié des problèmes ou
+  plus à chaque limite, de moins bons sur aucun aux plus longues, et de
+  moins bons sur quelques-uns à la plus courte. Avec les coups donnés,
+  de 150 à 50 000 : pour 500 coups donnés ou plus, un historique de
+  quelques dizaines à quelques centaines de coups a donné de meilleurs
+  plannings qu'un historique de mille bien plus souvent que de moins
+  bons ; pour 150, le plus court des historiques essayés a perdu sur
+  quelques gros problèmes. La règle demandait d'un défaut qu'il ne soit
+  moins bon nulle part, et chaque réglage essayé l'a été quelque part.
+  C'est un réglage à essayer sur vos propres problèmes, les gros d'abord,
+  et il ne fait pas partie du profil par défaut.
   `-progress`, `-progress-json` et `-moves` disent quand un historique est
   raccourci, et à combien de coups (voir *Suivre* plus haut) : une
   exécution qui n'en affiche rien a gardé `history`.
@@ -1752,7 +1772,9 @@ et `Options.NotBefore` le premier jour des nouveaux entretiens.
   `HistoryChanged` est appelé quand une recherche raccourcit son
   historique (`Profile.HistoryShare`), avec un `HistoryChange` : quand,
   quel worker, les coups que sa recherche avait faits, ceux qu'elle compte
-  alors faire en tout, et les longueurs avant et après.
+  alors faire en tout, et les longueurs avant et après ; pour une
+  recherche à qui ses coups sont donnés (`Given`), avant le premier, avec
+  les coups donnés pour ceux qu'elle compte faire.
 - **Chercher autrement** : `Profile` est la façon dont la recherche cherche
   (`DefaultProfile`, `Profiles`, `ProfileNamed`) ; `config.ReadProfile`
   en lit un dans un fichier, comme `-move-profile-file`.

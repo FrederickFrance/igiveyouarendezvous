@@ -72,38 +72,72 @@ func TestTheShareOnlyShortensTheHistory(t *testing.T) {
 	require.InDelta(t, 50, expectedMoves(100, 2*time.Second, time.Second), 1e-9)
 }
 
-// A run that is given its moves keeps the history of the profile, with a
-// time limit too, and so does one that is given a patience and no time
-// limit: the share is for a time limit alone.
-func TestARunGivenItsMovesKeepsTheHistoryOfTheProfile(t *testing.T) {
+// A run that is given its moves has their share for its history from the
+// start, with a time limit too — the moves decide, and no pace is waited
+// for — and tells it once. A turn before the changes of a replanning,
+// whose moves are not those the search was given, keeps the history of
+// the profile, and so does a run that is given a patience and no time
+// limit, or no share.
+//
+// The share was once for a time limit alone: a run given its moves kept
+// the history of the profile.
+func TestARunGivenItsMovesHasTheirShareFromTheStart(t *testing.T) {
 	t.Parallel()
 
 	p, o := crowd(rand.New(rand.NewPCG(3, 69)), 40)
 	nobody := func(*searcher, int) {}
 
-	for _, moves := range []int{100, 2000} {
-		s := sharing(t, p, o, 0.03)
-		s.run(t.Context(), SearchOptions{Iterations: moves}, nobody)
-
-		require.Len(t, s.history, 1000, "%d moves", moves)
-		require.Zero(t, s.pace)
-		require.Equal(t, moves, s.moves)
-	}
-
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 
-	s := sharing(t, p, o, 0.03)
-	s.run(ctx, SearchOptions{Iterations: 2000}, nobody)
-	require.Len(t, s.history, 1000)
-	require.Zero(t, s.pace, "a run that is given its moves waits for no pace")
+	for _, c := range []struct {
+		ctx   context.Context //nolint:containedctx // a case of the table
+		moves int
+		want  int
+	}{{t.Context(), 100, 10}, {t.Context(), 750, 23}, {t.Context(), 2000, 60}, {ctx, 2000, 60}, {t.Context(), 40_000, 1000}} {
+		var told [][4]int
 
-	s = sharing(t, p, o, 0.03)
+		s := sharing(t, p, o, 0.03)
+		s.shortened = func(given bool, made, expected, from, to int) {
+			require.True(t, given, "the moves are given, not counted at a pace")
+
+			told = append(told, [4]int{made, expected, from, to})
+		}
+		s.run(c.ctx, SearchOptions{Iterations: c.moves}, nobody)
+
+		require.Len(t, s.history, c.want, "%d moves", c.moves)
+		require.Zero(t, s.pace, "a run that is given its moves waits for no pace")
+		require.Equal(t, c.moves, s.moves)
+
+		if c.want == 1000 {
+			require.Empty(t, told, "the history of the profile: nothing to tell")
+
+			continue
+		}
+
+		require.Equal(t, [][4]int{{0, c.moves, 1000, c.want}}, told, "%d moves", c.moves)
+	}
+
+	// The moves of a turn are its own: the history of the profile, with a
+	// time limit too, which a turn has when the search has one.
+	for _, turn := range []context.Context{t.Context(), ctx} {
+		s := sharing(t, p, o, 0.03)
+		s.shortened = func(bool, int, int, int, int) { require.Fail(t, "a turn tells nothing") }
+		s.run(turn, SearchOptions{Iterations: 500, turns: true}, nobody)
+		require.Len(t, s.history, 1000)
+		require.Zero(t, s.pace, "a turn waits for no pace")
+	}
+
+	s := sharing(t, p, o, 0.03)
 	s.run(t.Context(), SearchOptions{Patience: 30 * time.Millisecond}, nobody)
 	require.Len(t, s.history, 1000)
 	require.Zero(t, s.pace)
 
-	// Without a share, a time limit sets nothing either.
+	// Without a share, neither the moves nor a time limit set anything.
+	s = sharing(t, p, o, 0)
+	s.run(t.Context(), SearchOptions{Iterations: 2000}, nobody)
+	require.Len(t, s.history, 1000)
+
 	limited, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer stop()
 
@@ -138,7 +172,11 @@ func TestTheHistoryOfATimeLimitIsSetOnceTheRunKnowsItsPace(t *testing.T) {
 
 		s := sharing(t, p, o, share)
 		s.prof.History = maxHistory
-		s.shortened = func(made, expected, from, to int) { told = append(told, [4]int{made, expected, from, to}) }
+		s.shortened = func(given bool, made, expected, from, to int) {
+			require.False(t, given, "counted at a pace, not given")
+
+			told = append(told, [4]int{made, expected, from, to})
+		}
 		s.run(ctx, SearchOptions{}, func(*searcher, int) {})
 
 		cancel()
@@ -211,7 +249,11 @@ func TestTheHistoryIsPacedOnce(t *testing.T) {
 
 	var told [][4]int
 
-	s.shortened = func(made, expected, from, to int) { told = append(told, [4]int{made, expected, from, to}) }
+	s.shortened = func(given bool, made, expected, from, to int) {
+		require.False(t, given)
+
+		told = append(told, [4]int{made, expected, from, to})
+	}
 
 	require.Len(t, s.history, 1000)
 	require.InDelta(t, float64(time.Hour/pacing), float64(s.pace), float64(time.Second), "a twentieth of the time")
@@ -278,7 +320,7 @@ func TestARunLongEnoughKeepsTheHistoryItHas(t *testing.T) {
 	s.history[3] = []int{9}
 	s.current.score = []int{7}
 	s.paced = time.Now().Add(-4 * time.Minute)
-	s.shortened = func(int, int, int, int) { require.Fail(t, "a history that is kept is told as made again") }
+	s.shortened = func(bool, int, int, int, int) { require.Fail(t, "a history that is kept is told as made again") }
 
 	s.paceHistory(100_001)
 
@@ -290,7 +332,8 @@ func TestARunLongEnoughKeepsTheHistoryItHas(t *testing.T) {
 
 // A run does not take the pace of the run before: a searcher whose first
 // run had a time limit, and ended before a twentieth of it, makes another
-// that is given its moves, and that one waits for no pace.
+// that is given its moves, and that one waits for no pace: its history is
+// the share of its moves, set at the start.
 func TestARunDoesNotTakeThePaceOfTheRunBefore(t *testing.T) {
 	t.Parallel()
 
@@ -308,11 +351,11 @@ func TestARunDoesNotTakeThePaceOfTheRunBefore(t *testing.T) {
 
 	s.startHistory(t.Context(), SearchOptions{Iterations: 100})
 	require.Zero(t, s.pace)
-	require.Len(t, s.history, 1000)
+	require.Len(t, s.history, 10, "a tenth of its hundred moves")
 
 	// As if four minutes of the hour of the first run had passed: nothing
 	// is told to the second.
 	s.paced = time.Now().Add(-4 * time.Minute)
 	s.paceHistory(101)
-	require.Len(t, s.history, 1000)
+	require.Len(t, s.history, 10)
 }

@@ -1352,7 +1352,10 @@ half-days, the output says when the candidates of each leave: `leave at
   thousand moves to 350, the share of the 17,498 moves it expects to make
   at the pace of the 875 it made. The
   moves are those of the search that shortens, and the time is that of
-  the whole search, as it is for an improvement. A program that reads
+  the whole search, as it is for an improvement. A search that is given
+  its moves (`-iterations 5000`) tells before its first: `history 1000 ->
+  100 moves (worker 0): 5000 moves given`, with `"made":0`,
+  `"expected":5000` and `"given":true` in the object. A program that reads
   these lines takes those that have `scores` for the improvements, as the
   demo does.
   Both go to the standard error output, so the schedule on the standard
@@ -1405,7 +1408,7 @@ half-days, the output says when the candidates of each leave: `leave at
   long-start: false # true: start as if every meeting lasted the longest one
   grow-start: false # true: start with half of the candidates, then half of the rest
   compound: 0       # a share, from 0 to 1, of what the moves above leave: a candidate left out comes in where another gives way
-  history-share: 0  # a share, from 0 to 1, of the moves of a search with a time limit: its history is no longer; 0: no share
+  history-share: 0  # a share, from 0 to 1, of the moves of a search: its history is no longer; 0: no share
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
   profile. With `-moves`, which shows what each kind of move did, it is the
@@ -1462,29 +1465,44 @@ half-days, the output says when the candidates of each leave: `leave at
   problems, and no part of the default profile.
 
   `history-share` bounds the history of the acceptance by a share of the
-  moves of a search that has a time limit and no `-iterations`. A move is
-  kept when the schedule is no worse than it was `history` moves ago, and
-  a thousand moves are long for a search that makes a few thousand: it
-  compares with where it started from for much of its time. With the
-  setting, the search starts with `history` and, a twentieth of its time
-  in and twenty moves at least, counts the moves it will make at the pace
-  of those it made; when the share of them is less than `history`, the
-  history is made again that long, ten moves at least, from the schedule
-  it has. A search that will make enough moves keeps `history`, and goes
-  on as it would without the setting. The time is what `-timeout` leaves
-  once the first schedule is built, a minute when it is not given, whether
-  `-patience` ends the search sooner or not.
-  Measured before it was given a place in the default profile, with paired
-  seeds, at time limits from a few seconds to half a minute, it gave
-  better schedules on half of the problems or more at each limit, worse on
-  none at the longer ones, and worse on some at the shortest: where the
-  search makes too few moves, and where it settles in its time anyway. It
-  is a setting to try on your own problems, large ones first, and no part
-  of the default profile.
-  When the history is shortened, and by how much, depend on the pace the
-  search measures: two runs with the same seed, on the same machine too,
-  do not make the same moves in a search the share shortens. With
-  `-iterations` the setting does nothing: the history is `history`.
+  moves of a search. A move is kept when the schedule is no worse than it
+  was `history` moves ago, and a thousand moves are long for a search that
+  makes a few thousand: it compares with where it started from for much
+  of its time. With the setting the history is the share of the moves,
+  ten moves at least, and never more than `history`: a search that makes
+  enough moves goes on as it would without it.
+  With `-iterations` the search knows its moves, and its history is their
+  share from the first: `history-share: 0.03` and `-iterations 5000` are
+  a history of 150 moves. Nothing is measured, and the same seed gives
+  the same schedule on every machine, as long as neither `-timeout` nor
+  `-patience` ends the search before its moves (the share is that of the
+  moves given, made or not). Each search has the share of its own moves:
+  the coarser grid and the finer one half of them each, each combination
+  of `one-of` its part. The turns before the changes of a replanning
+  (`changes`, `changed-agendas`), whose moves are their own, keep
+  `history`, and the search that follows them has the share of the moves
+  they left.
+  With a time limit and no `-iterations`, the search starts with
+  `history` and, a twentieth of its time in and twenty moves at least,
+  counts the moves it will make at the pace of those it made; when the
+  share of them is less than `history`, the history is made again that
+  long, from the schedule it has. The time is what `-timeout` leaves once
+  the first schedule is built, a minute when it is not given, whether
+  `-patience` ends the search sooner or not. When the history is
+  shortened, and by how much, then depend on the pace the search
+  measures: two runs with the same seed, on the same machine too, do not
+  make the same moves in a search the share shortens.
+  Measured with paired seeds and rules of decision written first. With a
+  time limit, from a few seconds to half a minute, it gave better
+  schedules on half of the problems or more at each limit, worse on none
+  at the longer ones, and worse on some at the shortest. With the moves
+  given, from 150 to 50,000 of them: given 500 moves or more, a history
+  of a few tens to a few hundred moves gave better schedules than one of
+  a thousand far more often than worse; given 150, the shortest history
+  tried lost on some large problems. The rule asked of a default that it
+  be worse nowhere, and every setting tried was worse somewhere. It is a
+  setting to try on your own problems, large ones first, and no part of
+  the default profile.
   `-progress`, `-progress-json` and `-moves` tell when a history is
   shortened, and to how many moves (see *Following* above): a run that
   prints nothing of it kept `history`.
@@ -1667,7 +1685,9 @@ meetings, and `Options.NotBefore` the first day of new interviews.
   move did (`MoveCount`), as `-moves` prints it. `HistoryChanged` is
   called when a search shortens its history (`Profile.HistoryShare`), with
   a `HistoryChange`: when, which worker, the moves its search had made,
-  those it then expects to make in all, and the lengths before and after.
+  those it then expects to make in all, and the lengths before and after;
+  for a search that is given its moves (`Given`), before its first, with
+  the moves given for those expected.
 - **Searching another way**: `Profile` is how the search searches
   (`DefaultProfile`, `Profiles`, `ProfileNamed`); `config.ReadProfile`
   reads one from a file, as `-move-profile-file` does.

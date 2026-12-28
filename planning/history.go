@@ -36,6 +36,14 @@ type HistoryChange struct {
 	// pace of those: To is the share of Expected, ten moves at least and
 	// From at most.
 	Made, Expected int
+	// Given tells that the search was given its moves, and knew them from
+	// the start: Made is then nought and Expected the moves given, those
+	// of this search — half of them for each of two grids, its part for a
+	// combination of links, what the turns have left for the search that
+	// follows them in a replanning. They are the moves it may make: a
+	// time limit or a patience that ends it sooner changes nothing to its
+	// history.
+	Given bool
 	// From and To are the lengths of the history before and after.
 	From, To int
 }
@@ -48,16 +56,39 @@ func (pr Profile) sharedHistory(moves float64) int {
 }
 
 // startHistory makes the history of a run that starts, from the current
-// schedule: History moves long. With a share of the moves, a time limit
-// and no number of moves, it notes when the run will tell how many moves
-// it makes (see paceHistory); a run that is given its moves, or no time
-// limit, keeps History to its end.
+// schedule. Without a share of the moves it is History moves long. With
+// one, a run that is given its moves knows how many it makes: its history
+// is their share from the start, and it tells so (see
+// SearchOptions.HistoryChanged); a run with a time limit and no number of
+// moves starts with History, and notes when it will tell how many moves
+// it makes (see paceHistory). A turn before the changes of a replanning,
+// whose moves are its own and not those the search was given, keeps
+// History, with a time limit too, and so does a run with neither moves
+// nor a time limit.
 func (s *searcher) startHistory(ctx context.Context, so SearchOptions) {
 	s.resetHistory(s.prof.History)
 
 	s.pace = 0
 
-	if deadline, ok := ctx.Deadline(); ok && s.prof.HistoryShare > 0 && so.Iterations == 0 {
+	if s.prof.HistoryShare <= 0 || so.turns {
+		return
+	}
+
+	if so.Iterations > 0 {
+		if length := s.prof.sharedHistory(float64(so.Iterations)); length != len(s.history) {
+			from := len(s.history)
+
+			s.resetHistory(length)
+
+			if s.shortened != nil {
+				s.shortened(true, 0, so.Iterations, from, length)
+			}
+		}
+
+		return
+	}
+
+	if deadline, ok := ctx.Deadline(); ok {
 		s.paced = time.Now()
 		s.pace = deadline.Sub(s.paced) / pacing
 	}
@@ -96,7 +127,7 @@ func (s *searcher) paceHistory(it int) {
 		s.resetHistory(length)
 
 		if s.shortened != nil {
-			s.shortened(it-1, expected, from, length)
+			s.shortened(false, it-1, expected, from, length)
 		}
 	}
 

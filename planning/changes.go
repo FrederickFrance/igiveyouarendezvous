@@ -501,6 +501,7 @@ func beforeChanges(ctx context.Context, p *Problem, o Options, so SearchOptions,
 	)
 
 	turn := so
+	turn.turns = true
 	turn.Progress = nil
 	turn.bests = func(pr Progress) {
 		scores, err := Evaluate(p, o, pr.Schedule)

@@ -148,18 +148,19 @@ type historyLine struct {
 // all — the search that shortens, a phase or a combination counting for
 // itself.
 type historyChanged struct {
-	From     int `json:"from"`
-	To       int `json:"to"`
-	Made     int `json:"made"`
-	Expected int `json:"expected"`
-	Worker   int `json:"worker"`
+	From     int  `json:"from"`
+	To       int  `json:"to"`
+	Made     int  `json:"made"`
+	Expected int  `json:"expected"`
+	Worker   int  `json:"worker"`
+	Given    bool `json:"given,omitempty"` // the moves expected are those the search was given
 }
 
 // historyJSON returns the JSON line of a history made again.
 func historyJSON(h planning.HistoryChange) (string, error) {
 	data, err := json.Marshal(historyLine{
 		Seconds: h.Elapsed.Seconds(),
-		History: historyChanged{From: h.From, To: h.To, Made: h.Made, Expected: h.Expected, Worker: h.Worker},
+		History: historyChanged{From: h.From, To: h.To, Made: h.Made, Expected: h.Expected, Worker: h.Worker, Given: h.Given},
 	})
 	if err != nil {
 		return "", fmt.Errorf("the history could not be written as JSON: %w", err)
@@ -169,7 +170,18 @@ func historyJSON(h planning.HistoryChange) (string, error) {
 }
 
 // historyText tells a history made again in a line: the length it had and
-// its new one, whose search it is, and what made the search shorten it.
+// its new one, whose search it is, and what made the search shorten it —
+// the moves it was given, known from the start, or those it expects at
+// the pace of the moves it made.
 func historyText(h planning.HistoryChange) string {
+	if h.Given {
+		moves := "moves"
+		if h.Expected == 1 {
+			moves = "move"
+		}
+
+		return fmt.Sprintf("history %d -> %d moves (worker %d): %d %s given", h.From, h.To, h.Worker, h.Expected, moves)
+	}
+
 	return fmt.Sprintf("history %d -> %d moves (worker %d): %d moves made, some %d expected at that pace", h.From, h.To, h.Worker, h.Made, h.Expected)
 }

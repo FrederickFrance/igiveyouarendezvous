@@ -57,22 +57,31 @@ type Profile struct {
 	// when it is no worse than the schedule of History moves ago, or than
 	// the current one.
 	History int
-	// HistoryShare, when positive, bounds the history of a search with a
-	// time limit and no number of moves by a share of the moves it will
-	// make: the search starts with History and, when a twentieth of the
-	// time it has left has passed and twenty moves are made, counts the
-	// moves it will make at the pace of those it made; when that share of
-	// them is less than History, the history is made again that long, ten
-	// moves at least, from the current schedule. A search long enough
-	// keeps History, and so does one that is given a number of moves, or
-	// a patience and no time limit: they go as they would without a
-	// share. Nought, the default, is no share. Each search a worker makes
-	// with a time limit counts for itself, from the time left when it
-	// starts: a phase of a fine grid, a combination of links. The turns
-	// before the changes of a replanning are given their moves, and keep
-	// History. The length depends on the pace measured: two searches with
-	// one seed that the share shortens do not make the same moves.
-	// SearchOptions.HistoryChanged is told each history made again.
+	// HistoryShare, when positive, bounds the history of a search by a
+	// share of the moves it makes, ten moves at least and never more than
+	// History. Nought, the default, is no share.
+	//
+	// A search that is given a number of moves knows them: its history
+	// is their share from its first move, and nothing depends on the
+	// machine — one seed, one schedule, as long as neither a time limit
+	// nor a patience ends the search before its moves. The share is that
+	// of the moves given, made or not.
+	//
+	// A search with a time limit and no number of moves starts with
+	// History and, when a twentieth of the time it has left has passed
+	// and twenty moves are made, counts the moves it will make at the
+	// pace of those it made; when that share of them is less than
+	// History, the history is made again that long, from the current
+	// schedule. A search long enough keeps History. The length then
+	// depends on the pace measured: two searches with one seed that the
+	// share shortens do not make the same moves.
+	//
+	// Each search a worker makes counts for itself, with the moves or
+	// the time it is given: a phase of a fine grid, a combination of
+	// links. The turns before the changes of a replanning, whose moves
+	// are their own, keep History, and so does a search with a patience
+	// and neither moves nor a time limit.
+	// SearchOptions.HistoryChanged is told each history made shorter.
 	HistoryShare float64
 	// Stall is the moves without a new best schedule after which the search
 	// shakes the current one, with Shake moves kept whatever they cost.
