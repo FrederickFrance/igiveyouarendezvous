@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -94,6 +95,38 @@ func TestWrittenPlansFollowTheSchema(t *testing.T) {
 }
 
 // What the code rejects, the schema rejects too, so that editors tell.
+// The code reads a setting with nothing after its colon as a setting left
+// out; the schema flags it, so that an editor shows the hotel that is
+// still to be written. The README says both.
+func TestTheSchemaFlagsASettingWithNothingAfterItsColon(t *testing.T) {
+	t.Parallel()
+
+	problem := compileSchema(t, "problem.schema.json")
+
+	const file = "duration: 1h\n%s\nrecruiters:\n  Us:\n    ends-at: Hotel\n%s\ncandidates:\n  Museum:\n    meet: [Us]\n%s\n"
+
+	require.NoError(t, problem.Validate(asJSON(t, fmt.Appendf(nil, file, "", "", ""))))
+
+	for _, text := range [][3]string{
+		{"max-gap:", "", ""},
+		{"step: ~", "", ""},
+		{"", "    starts-at:", ""},
+		{"", "    starts-at: ~", ""},
+		{"", "    desks:", ""},
+		{"", "", "    priority:"},
+		{"", "", "    place: ~"},
+	} {
+		data := fmt.Appendf(nil, file, text[0], text[1], text[2])
+
+		_, err := Parse(data)
+		require.NoError(t, err, "%q", text)
+		require.Error(t, problem.Validate(asJSON(t, data)), "%q", text)
+	}
+
+	// A name with nothing after its colon is somebody: nothing to flag.
+	require.NoError(t, problem.Validate(asJSON(t, fmt.Appendf(nil, file, "", "  Guide:", ""))))
+}
+
 func TestTheSchemaRejectsWhatTheCodeRejects(t *testing.T) {
 	t.Parallel()
 

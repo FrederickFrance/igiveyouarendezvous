@@ -126,6 +126,15 @@ type SearchOptions struct {
 	// links (see Problem.Links) it is still called once, with the moves of
 	// the searches of all the combinations together.
 	Moves func([]MoveCount)
+	// HistoryChanged, when set, is called each time a search makes its
+	// history again, shorter, for the share of the moves it has (see
+	// Profile.HistoryShare and HistoryChange): once at most for each
+	// search a worker makes — a coarse grid then a fine one are two, and
+	// so are two combinations of links — and never without a share, nor
+	// for a search that is given its moves or that keeps the history of
+	// its profile. It changes nothing in the search. Calls are serialised
+	// with those of Progress, and block the worker: keep them short.
+	HistoryChanged func(HistoryChange)
 	// Profile is how the search searches (see Profile); nil is
 	// DefaultProfile. Retime, Exact, Kempe and CutFrom, when they are set,
 	// go over its settings of the same names.
@@ -578,6 +587,8 @@ func search(ctx context.Context, p *Problem, o Options, so SearchOptions, before
 	}
 
 	onBest := func(s *searcher, iterations int) { tell(s, iterations, false) }
+
+	tellHistories(searchers, so.HistoryChanged, &mu, func() time.Duration { return before.elapsed + clock().Sub(start) })
 
 	// The turns before the changes are told each new best of each worker,
 	// whichever came first: what they make of them must not depend on the
@@ -1144,6 +1155,31 @@ type searcher struct {
 	// there is nothing to tell (see paceHistory).
 	paced time.Time
 	pace  time.Duration
+	// shortened, when set, is told that paceHistory made the history
+	// again: the moves made, those expected in all, and the lengths before
+	// and after (see SearchOptions.HistoryChanged).
+	shortened func(made, expected, from, to int)
+}
+
+// tellHistories has each searcher tell a history it makes again to told,
+// if there is one to tell (see SearchOptions.HistoryChanged): one call at
+// a time, under mu as the reports of the progress are, with the time
+// elapsed of the whole search, as theirs. The moves are those of the
+// search that shortens, which its length was counted from: the phases
+// before are not added.
+func tellHistories(searchers []*searcher, told func(HistoryChange), mu *sync.Mutex, elapsed func() time.Duration) {
+	if told == nil {
+		return
+	}
+
+	for _, s := range searchers {
+		s.shortened = func(made, expected, from, to int) {
+			mu.Lock()
+			defer mu.Unlock()
+
+			told(HistoryChange{Elapsed: elapsed(), Worker: s.worker, Made: made, Expected: expected, From: from, To: to})
+		}
+	}
 }
 
 type change struct {

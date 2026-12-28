@@ -241,6 +241,17 @@ func searchLinked(ctx context.Context, p *Problem, o Options, so SearchOptions) 
 		}
 	}
 
+	// The time of a history made again is that of the whole search too,
+	// the combinations before counted; its moves are those of the
+	// combination, which its length was counted from.
+	if changed := so.HistoryChanged; changed != nil {
+		so.HistoryChanged = func(h HistoryChange) {
+			h.Elapsed += elapsed
+
+			changed(h)
+		}
+	}
+
 	if count != nil {
 		so.Moves = func(c []MoveCount) {
 			if counts == nil {

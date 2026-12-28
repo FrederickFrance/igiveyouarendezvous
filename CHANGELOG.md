@@ -7,6 +7,72 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.71.0] - 2026-12-28 "C-3PO" 🗣️
+
+The search tells when it shortens its history.
+
+### Added
+
+- **The search tells when it shortens its history** (`history-share`, a
+  setting of the profiles of the moves, off by default). With the
+  setting, a search that has a time limit counts, a twentieth of its time
+  in, the moves it will make, and shortens its history when a thousand
+  moves are too long for them: whether it did, when and to what length
+  was known to the search alone, and a run that kept its history looked
+  like one that had not. Now it tells, once for each search a worker
+  makes — two when the pause of the candidates makes the grid finer (the
+  coarser grid, then the finer one), one for each combination of
+  `one-of`:
+  - `-progress` prints a line among the improvements, with
+    `history-share: 0.02`:
+    ```
+        0.1 s  history 1000 -> 350 moves (worker 1): 875 moves made, some 17498 expected at that pace
+    ```
+  - `-progress-json` prints an object that has no `scores`:
+    ```
+    {"seconds":0.1,"history":{"from":1000,"to":350,"made":875,"expected":17498,"worker":1}}
+    ```
+    **A program that reads these lines takes those that have `scores`
+    for the improvements**: the demo does. A file without
+    `history-share` prints the lines it printed;
+  - `-moves` prints the same lines under its table, without the time;
+  - the library calls `SearchOptions.HistoryChanged` with a
+    `HistoryChange`: when, which worker (they count from nought), the
+    moves its search had made, those it then expects to make in all, and
+    the lengths before and after.
+
+  The moves told are those of the search that shortens, of which the
+  length is the share, to the move: it is now counted from the whole
+  number of moves that is told. The time is that of the whole search, as
+  it is for the progress.
+  Nothing is told when nothing is shortened: without the setting, with
+  `-iterations`, or when the search will make moves enough for the
+  history it has. Nothing else changes in the search: the schedules are
+  those of 0.70.0, seed for seed where the moves are given.
+
+### Fixed
+
+- **`~` is no name in an entry of `meet` or of `meetings`.** `place: ~`
+  and `choice: ~` in an entry of `meet`, and `name: ~` in one of
+  `meetings`, were read as a place, a choice and a meeting named "~"
+  (and `null` as one named "null"). They are refused, as the same keys
+  with nothing after their colon already were, with the message that
+  says what is expected. A name written between quotes, `"~"`, stays a
+  name.
+
+### Changed
+
+- **The README says what a setting with nothing after its colon is: a
+  setting left out**, `~` too, as the files have always been read, for
+  `starts-at` and `ends-at` as for the other settings of the file, of a
+  recruiter and of a candidate. And what is not one: a name,
+  `recruiters:` and `candidates:` themselves, a date (`starts-at:
+  {2027-12-14: ~}` stays refused: a date left out says it already), and
+  what is written inside an entry of `meet`, `meetings` or `choose`, a
+  rank apart. Tests now keep it, and one more keeps the requests a
+  schedule leaves — not planned, impossible, out of reach of a journey —
+  told once each when a recruiter has several desks.
+
 ## [0.70.0] - 2026-12-26 "Edna Mode" 🧵
 
 A guest asked by name is placed where it counts for the shares of the

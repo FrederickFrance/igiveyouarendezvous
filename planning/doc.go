@@ -121,7 +121,9 @@
 //
 // # Following, stopping, resuming
 //
-// [SearchOptions.Progress] is called with every better schedule found.
+// [SearchOptions.Progress] is called with every better schedule found, and
+// [SearchOptions.HistoryChanged] when a search shortens the history it accepts by
+// ([Profile.HistoryShare]).
 // Canceling the context of [Search] stops it, and it then returns the best
 // schedule found so far. [SearchOptions.Start] resumes from an earlier
 // schedule, even after the problem changed: the plans of its fixed

@@ -197,6 +197,10 @@ candidates:
 
 	_, err = Parse([]byte("recruiters: {Ada: }\ncandidates:\n  Ana: {meetings: [{name: [x], with: [Ada]}]}\n"))
 	require.ErrorContains(t, err, "the name of a meeting tells it apart in a plan, such as jury 2")
+
+	// "~" is no name: it was once the name of the meeting, as written.
+	_, err = Parse([]byte("recruiters: {Ada: }\ncandidates:\n  Ana: {meetings: [{name: ~, with: [Ada]}]}\n"))
+	require.ErrorContains(t, err, "the name of a meeting tells it apart in a plan, such as jury 2")
 }
 
 // A plan that names the rehearsal, and not the interview at nine: Host and

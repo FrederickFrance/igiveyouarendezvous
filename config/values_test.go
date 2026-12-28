@@ -199,6 +199,9 @@ func TestMeets(t *testing.T) {
 		"[R1, [R2, [R3]]]":       "a list of two or more of whom one is met",
 		"{R1: {choice: }}":       "line 1: R1: choice names the choice",
 		"{R1: {choice: [a]}}":    "choice names the choice",
+		"{R1: {choice: ~}}":      "line 1: R1: choice names the choice",                // once a choice named "~"
+		"{R1: {place: ~}}":       "line 1: R1: place names where the candidate is met", // once a place named "~"
+		"{R1: {place: }}":        "line 1: R1: place names where the candidate is met",
 		"R1":                     "the recruiters to meet are expected",
 	} {
 		_, err := decodeYAML[Meets](t, text)

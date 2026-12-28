@@ -744,7 +744,13 @@ Le programme place des « candidats » qui doivent rencontrer des
 entrent dans ce moule : les noms des clés restent, seul leur sens change.
 
 La plupart des clés ci-dessous ne servent qu'à un usage ; absentes, elles ne
-changent rien pour les autres.
+changent rien pour les autres. Un réglage sans rien après ses deux-points, ou
+avec `~`, est un réglage absent, qu'il soit du fichier, d'un recruteur ou d'un
+candidat (un éditeur qui lit le schéma du fichier le signale). Ce n'est vrai
+ni d'un nom (`Ada:` est un recruteur avec les réglages du fichier), ni de
+`recruiters:` et `candidates:` eux-mêmes (vides, et non manquants), ni d'une
+date, ni, rang mis à part, à l'intérieur d'une entrée de `meet`, `meetings` ou
+`choose`, où une valeur est attendue.
 
 ### Recrutement
 
@@ -1397,8 +1403,28 @@ average (morning 10:32, afternoon 15:32)`.
   petite part qu'obtient un candidat, avec l'unité `"percent"`, et
   `recruiter-fair-share` la plus petite part qu'obtient un recruteur ;
   `recruiter-load` est un seul score aussi, le temps du recruteur le plus
-  chargé, en minutes. Les deux vont sur la sortie d'erreur, donc le
-  planning de la sortie standard reste propre.
+  chargé, en minutes.
+  Quand une recherche raccourcit son historique (`history-share`, plus
+  bas), les deux le disent, une fois par recherche de chaque worker : deux
+  quand la pause des candidats rend la grille plus fine (la grille plus
+  grossière, puis la plus fine), une par combinaison de `one-of`. Avec
+  `history-share: 0.02`, `-progress` affiche
+  ```
+      0.1 s  history 1000 -> 350 moves (worker 1): 875 moves made, some 17498 expected at that pace
+  ```
+  et `-progress-json` un objet sans `scores`,
+  ```
+  {"seconds":0.1,"history":{"from":1000,"to":350,"made":875,"expected":17498,"worker":1}}
+  ```
+  L'historique du deuxième worker (ils se comptent à partir de `0`) passe
+  de mille coups à 350, la part des 17 498 coups qu'il compte faire au
+  rythme des 875 qu'il a faits. Les
+  coups sont ceux de la recherche qui raccourcit, et le temps celui de
+  toute la recherche, comme pour une amélioration. Un programme qui lit
+  ces lignes prend celles qui ont `scores` pour les améliorations, comme
+  le fait la démo.
+  Les deux vont sur la sortie d'erreur, donc le planning de la sortie
+  standard reste propre.
 - **Mesurer les mouvements** : `-moves` affiche, une fois la recherche
   finie, ce qu'a fait chaque sorte de mouvement essayée, en additionnant
   les workers : combien ont été essayés (`tried`), faits (ils ont changé le
@@ -1419,6 +1445,8 @@ average (morning 10:32, afternoon 15:32)`.
   ruin             5010       5010       3327          8          1
   ```
   Cela va aussi sur la sortie d'erreur, et ne change rien à la recherche.
+  Sous le tableau vient une ligne par historique raccourci
+  (`history-share`), comme l'affiche `-progress`, sans le temps.
 - **Profils des mouvements** : un profil, c'est la façon dont la recherche
   cherche — quels mouvements elle tire, à quelle fréquence, comment elle
   accepte, secoue et reconstruit —, jamais ce que le planning doit
@@ -1538,6 +1566,9 @@ average (morning 10:32, afternoon 15:32)`.
   même machine aussi, ne font pas les mêmes coups dans une recherche que
   la part raccourcit. Avec `-iterations`, le réglage ne fait rien :
   l'historique est `history`.
+  `-progress`, `-progress-json` et `-moves` disent quand un historique est
+  raccourci, et à combien de coups (voir *Suivre* plus haut) : une
+  exécution qui n'en affiche rien a gardé `history`.
 - **Arrêter** : Ctrl+C arrête le calcul et affiche le meilleur planning trouvé
   jusque-là, comme si le timeout était atteint, et écrit ses fichiers ; le
   code de sortie, 130, dit à un script que la recherche a été écourtée. Un
@@ -1718,6 +1749,10 @@ et `Options.NotBefore` le premier jour des nouveaux entretiens.
   scores, `pr.Schedule` est le planning lui-même, à afficher ou à garder.
   `Moves` est appelé une fois la recherche finie, avec ce qu'a fait chaque
   sorte de mouvement (`MoveCount`), comme l'affiche `-moves`.
+  `HistoryChanged` est appelé quand une recherche raccourcit son
+  historique (`Profile.HistoryShare`), avec un `HistoryChange` : quand,
+  quel worker, les coups que sa recherche avait faits, ceux qu'elle compte
+  alors faire en tout, et les longueurs avant et après.
 - **Chercher autrement** : `Profile` est la façon dont la recherche cherche
   (`DefaultProfile`, `Profiles`, `ProfileNamed`) ; `config.ReadProfile`
   en lit un dans un fichier, comme `-move-profile-file`.

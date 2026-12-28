@@ -653,7 +653,13 @@ function showRelease(text) {
 function onLine(line) {
   if (line.startsWith("{")) {
     try {
-      onProgress(JSON.parse(line));
+      const report = JSON.parse(line);
+
+      // A line without scores is no report of the progress (a history
+      // made again, with a profile that asks for it): nothing to draw.
+      if (Array.isArray(report.scores)) {
+        onProgress(report);
+      }
 
       return;
     } catch {

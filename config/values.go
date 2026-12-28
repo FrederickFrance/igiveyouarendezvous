@@ -540,11 +540,11 @@ func readMeet(key, value *yaml.Node) (Meet, error) {
 					return meet, fmt.Errorf("line %d: %s: optional is true or false", v.Line, key.Value)
 				}
 			case "choice":
-				if meet.Choice = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || meet.Choice == "" {
+				if meet.Choice = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || v.ShortTag() == "!!null" || meet.Choice == "" {
 					return meet, fmt.Errorf("line %d: %s: choice names the choice, the same for the recruiters of whom the candidate meets one", v.Line, key.Value)
 				}
 			case "place":
-				if meet.Place = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || meet.Place == "" {
+				if meet.Place = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || v.ShortTag() == "!!null" || meet.Place == "" {
 					return meet, fmt.Errorf("line %d: %s: place names where the candidate is met with this one of a choice, such as Old town", v.Line, key.Value)
 				}
 			default:
@@ -948,7 +948,7 @@ func (m *Meeting) unmarshal(n *yaml.Node) error {
 				return fmt.Errorf("line %d: the rank of a meeting is 1, 2... or X for any time", v.Line)
 			}
 		case "name":
-			if v.Kind != yaml.ScalarNode || NormalizeName(v.Value) == "" {
+			if v.Kind != yaml.ScalarNode || v.ShortTag() == "!!null" || NormalizeName(v.Value) == "" {
 				return fmt.Errorf("line %d: the name of a meeting tells it apart in a plan, such as jury 2", v.Line)
 			}
 

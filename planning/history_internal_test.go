@@ -115,12 +115,15 @@ func TestARunGivenItsMovesKeepsTheHistoryOfTheProfile(t *testing.T) {
 
 // With a time limit and no number of moves, the run starts with the
 // history of the profile and sets it once, when a twentieth of its time
-// has passed: to the share of the moves it will make at the pace of those
-// it made. The moves it made in the end tell whether the estimate held:
-// within a factor of three, the pace of a search being what it is. The
-// history of the profile is long here, for the share to be the length. A
-// machine too slow for the run to make enough moves in the first limit —
-// under the race detector — is given a longer one.
+// has passed: to the share of the moves it then expects to make, at the
+// pace of those it made, which is what it tells. The history of the
+// profile is long here, for the share to be the length. A machine too
+// slow for the run to make enough moves in the first limit — under the
+// race detector — is given a longer one.
+//
+// The length was once compared with the moves made in the end, within a
+// factor of three: on a busy machine the pace of the first twentieth is
+// not that of the whole, and the test failed there, the code being right.
 func TestTheHistoryOfATimeLimitIsSetOnceTheRunKnowsItsPace(t *testing.T) {
 	t.Parallel()
 
@@ -131,8 +134,11 @@ func TestTheHistoryOfATimeLimitIsSetOnceTheRunKnowsItsPace(t *testing.T) {
 	for _, limit := range []time.Duration{600 * time.Millisecond, 4 * time.Second} {
 		ctx, cancel := context.WithTimeout(t.Context(), limit)
 
+		var told [][4]int
+
 		s := sharing(t, p, o, share)
 		s.prof.History = maxHistory
+		s.shortened = func(made, expected, from, to int) { told = append(told, [4]int{made, expected, from, to}) }
 		s.run(ctx, SearchOptions{}, func(*searcher, int) {})
 
 		cancel()
@@ -142,15 +148,49 @@ func TestTheHistoryOfATimeLimitIsSetOnceTheRunKnowsItsPace(t *testing.T) {
 		}
 
 		require.Zero(t, s.pace, "the length was never set")
+		require.Len(t, told, 1, "set once, and told")
 
-		want := max(float64(s.moves)*share, minSharedHistory)
-		require.Greater(t, float64(len(s.history)), want/3, "%d moves, a history of %d", s.moves, len(s.history))
-		require.Less(t, float64(len(s.history)), want*3, "%d moves, a history of %d", s.moves, len(s.history))
+		made, expected, from, to := told[0][0], told[0][1], told[0][2], told[0][3]
+		require.Equal(t, maxHistory, from)
+		require.GreaterOrEqual(t, made, pacing, "twenty moves at least tell a pace")
+		require.GreaterOrEqual(t, expected, made)
+		require.LessOrEqual(t, made, s.moves)
+		require.Equal(t, s.prof.sharedHistory(float64(expected)), to, "the share of the %d moves expected", expected)
+		require.Len(t, s.history, to, "%d moves made in the end", s.moves)
 
 		return
 	}
 
 	require.Fail(t, "too few moves, even in four seconds, for the test to tell anything")
+}
+
+// The length of a history made again is the share of the moves the search
+// tells it expects, a whole number, to the move: 141 moves in 73 ms are
+// the pace of 1931.5 in a second, told as 1932, and three tenths of 1932
+// are 580.
+//
+// The share was once taken of the moves before they were rounded, 579
+// here: one line in ten of those told did not add up.
+func TestTheLengthIsTheShareOfTheMovesTold(t *testing.T) {
+	t.Parallel()
+
+	pr := DefaultProfile()
+	pr.HistoryShare = 0.3
+
+	expected, length := pr.paced(141, 73*time.Millisecond, time.Second)
+	require.Equal(t, 1932, expected)
+	require.Equal(t, 580, length)
+	require.Equal(t, pr.sharedHistory(float64(expected)), length)
+
+	// Ten moves at least, and never more than the history of the profile.
+	_, length = pr.paced(21, 500*time.Millisecond, time.Second)
+	require.Equal(t, 13, length)
+
+	_, length = pr.paced(21, time.Second, time.Second)
+	require.Equal(t, minSharedHistory, length)
+
+	_, length = pr.paced(5000, 50*time.Millisecond, time.Second)
+	require.Equal(t, pr.History, length)
 }
 
 // paceHistory, step by step: nothing before the part of the time has
@@ -168,6 +208,10 @@ func TestTheHistoryIsPacedOnce(t *testing.T) {
 	s.construct()
 	s.current = s.snapshot()
 	s.startHistory(ctx, SearchOptions{})
+
+	var told [][4]int
+
+	s.shortened = func(made, expected, from, to int) { told = append(told, [4]int{made, expected, from, to}) }
 
 	require.Len(t, s.history, 1000)
 	require.InDelta(t, float64(time.Hour/pacing), float64(s.pace), float64(time.Second), "a twentieth of the time")
@@ -189,11 +233,19 @@ func TestTheHistoryIsPacedOnce(t *testing.T) {
 
 	s.paceHistory(pacing)
 	require.Len(t, s.history, 1000, "twenty moves do not tell a pace")
+	require.Empty(t, told, "nothing is told before the history is made again")
 
 	s.current.score = []int{7}
 	s.paceHistory(101)
 	require.Len(t, s.history, 150)
 	require.Zero(t, s.pace)
+
+	// Told once: a hundred moves made, some fifteen hundred in all, and a
+	// history of a hundred and fifty where it was a thousand.
+	require.Len(t, told, 1)
+	require.Equal(t, 100, told[0][0])
+	require.InDelta(t, 1500, told[0][1], 2)
+	require.Equal(t, [2]int{1000, 150}, [2]int{told[0][2], told[0][3]})
 
 	for _, score := range s.history {
 		require.Equal(t, []int{7}, score, "the history starts again from the current schedule")
@@ -202,6 +254,7 @@ func TestTheHistoryIsPacedOnce(t *testing.T) {
 	s.paced = time.Now().Add(-30 * time.Minute)
 	s.paceHistory(102)
 	require.Len(t, s.history, 150, "set once")
+	require.Len(t, told, 1, "and told once")
 }
 
 // A run that will make enough moves keeps the history it has, as it is:
@@ -225,6 +278,7 @@ func TestARunLongEnoughKeepsTheHistoryItHas(t *testing.T) {
 	s.history[3] = []int{9}
 	s.current.score = []int{7}
 	s.paced = time.Now().Add(-4 * time.Minute)
+	s.shortened = func(int, int, int, int) { require.Fail(t, "a history that is kept is told as made again") }
 
 	s.paceHistory(100_001)
 
