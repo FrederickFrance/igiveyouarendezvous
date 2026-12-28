@@ -73,6 +73,12 @@ The search tells when it shortens its history.
   schedule leaves — not planned, impossible, out of reach of a journey —
   told once each when a recruiter has several desks.
 
+- **The tests on macOS run on an Intel machine** of GitHub
+  (`macos-26-intel`). The jobs that ask for an Apple silicon one have been
+  cancelled after a quarter of an hour in the queue, for want of machines,
+  since November 2026; the same tests run on the same macOS, whose sh is
+  the point of them.
+
 ## [0.70.0] - 2026-12-26 "Edna Mode" 🧵
 
 A guest asked by name is placed where it counts for the shares of the

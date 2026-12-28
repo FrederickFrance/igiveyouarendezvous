@@ -62,8 +62,12 @@ jobs:
   # The same tests on macOS, whose sh is bash 3.2, of 2006: a script that
   # dash and later versions of bash read may not parse there (issue #81),
   # and the tests of the scripts run them through sh.
+  #
+  # On Intel: the jobs that ask for an Apple silicon machine (macos-latest)
+  # wait for one that does not come, and are cancelled after a quarter of an
+  # hour (December 2026).
   macos:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
