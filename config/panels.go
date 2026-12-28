@@ -109,7 +109,7 @@ func (ps Panels) juries(recruiters map[string]int, dates []string) (map[string]j
 func (j jury) request(c int, m Meet, choices map[string]int) (planning.Request, error) {
 	req := planning.Request{
 		Candidate: c, Recruiter: j.members[0], With: j.members[1:], Rank: m.Rank, Duration: m.Duration,
-		Optional: m.Optional, Availability: j.availability, Choice: choiceNumber(choices, m.Choice),
+		Optional: m.Optional, Availability: j.availability, Choice: choiceNumber(choices, m.Choice), PanelName: j.name,
 	}
 
 	if len(req.With) == 0 {
@@ -117,6 +117,8 @@ func (j jury) request(c int, m Meet, choices map[string]int) (planning.Request, 
 	}
 
 	switch {
+	case m.Availability.IsSet():
+		return req, fmt.Errorf("%s: a panel sits at its own times, given in panels", j.name)
 	case m.Place != "":
 		return req, fmt.Errorf("%s: a panel sits at its own place, given in panels", j.name)
 	case j.place != "" && req.Choice == 0:
@@ -236,6 +238,8 @@ func (k crew) requests(c, number int, m Meet) ([]planning.Request, error) {
 		return nil, fmt.Errorf("%s: a team is not one of a choice", k.name)
 	case m.Place != "":
 		return nil, fmt.Errorf("%s: a team has no place of its own: give the candidate one", k.name)
+	case m.Availability.IsSet():
+		return nil, fmt.Errorf("%s: a team has no times of its own: give them to the candidate, or to its members", k.name)
 	}
 
 	out := make([]planning.Request, len(k.members))

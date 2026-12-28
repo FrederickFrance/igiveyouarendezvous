@@ -472,6 +472,10 @@
                         "place": {
                           "description": "For one of a choice: where the candidate is met when this recruiter is the one chosen, in place of the candidate's place, for the journeys before and after (lunch at the bistro in the old town or at the market).",
                           "$ref": "#/$defs/name"
+                        },
+                        "availability": {
+                          "description": "The only times this meeting may be held, every day or by date, within those of the candidate and of the recruiter: the hours of one train among two, each written on the step it is the hour of. Not for a team nor for a panel.",
+                          "$ref": "#/$defs/availability"
                         }
                       }
                     }

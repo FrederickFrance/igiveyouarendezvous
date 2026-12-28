@@ -402,29 +402,57 @@ func decode(doc *yaml.Node) (*File, error) {
 	return &f, nil
 }
 
-// Dates lists, in order, the dates found in the availabilities.
+// Dates lists, in order, the dates found in the availabilities: those of
+// the people, and those of the meetings that have times of their own.
 func (f *File) Dates() []string {
-	var dates []string
+	people, meetings := f.datesGiven()
 
-	add := func(a Availability) {
+	dates := slices.Concat(people, meetings)
+	slices.Sort(dates)
+
+	return slices.Compact(dates)
+}
+
+// GivenByDate tells whose availabilities the file gives by date: some
+// people's, and some meetings' (an entry of meet with times of its own).
+// With a period that holds none of the dates, the ones are absent and the
+// others are not held.
+func (f *File) GivenByDate() (people, meetings bool) {
+	p, m := f.datesGiven()
+
+	return len(p) > 0, len(m) > 0
+}
+
+// datesGiven lists the dates of the availabilities of the people, and those
+// of the meetings.
+func (f *File) datesGiven() (people, meetings []string) {
+	add := func(dates *[]string, a Availability) {
 		for d := range a.Dates {
-			if !slices.Contains(dates, d) {
-				dates = append(dates, d)
+			if !slices.Contains(*dates, d) {
+				*dates = append(*dates, d)
 			}
 		}
 	}
 
 	for _, r := range f.Recruiters {
-		add(r.Value.Availability)
+		add(&people, r.Value.Availability)
 	}
 
 	for _, c := range f.Candidates {
-		add(c.Value.Availability)
+		add(&people, c.Value.Availability)
+
+		for _, m := range c.Value.Meet { // the times a meeting has of its own
+			add(&meetings, m.Availability)
+		}
 	}
 
-	slices.Sort(dates)
+	for _, g := range f.Organisations {
+		for _, m := range g.Value.Meet {
+			add(&meetings, m.Availability)
+		}
+	}
 
-	return dates
+	return people, meetings
 }
 
 // Period returns the dates from from to to, both included (DateLayout):
@@ -647,7 +675,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 		var number int // the meetings made, a team being one
 
-		if p.Requests, number, err = meets(p, c, e, recruiters, juries, teams); err != nil {
+		if p.Requests, number, err = meets(p, c, e, recruiters, juries, teams, dates); err != nil {
 			return nil, o, err
 		}
 
@@ -660,7 +688,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		}
 	}
 
-	if err := f.organisations(p, candidates, recruiters, juries, teams, first); err != nil {
+	if err := f.organisations(p, candidates, recruiters, juries, teams, first, dates); err != nil {
 		return nil, o, err
 	}
 
@@ -802,16 +830,20 @@ func (f *File) met() []string {
 // available whenever the day (key day) allows, which may then be an
 // oversight. It is nil when they are as many as those with one, or more: the
 // day is then the rule, on purpose. A meeting (together: true) is not a
-// person: it is left out.
+// person: it is left out. So is a recruiter whose every meeting gives its
+// own times (an entry of meet with an availability): a train whose steps
+// each say their hour has hours enough.
 func (f *File) WithoutAvailability() []string {
 	var without []string
 
 	given := 0
+	timed := f.timedByTheirMeetings()
 
 	for _, e := range f.Recruiters {
-		if e.Value.Availability.IsSet() {
+		switch {
+		case e.Value.Availability.IsSet():
 			given++
-		} else {
+		case !timed[e.Name]:
 			without = append(without, e.Name)
 		}
 	}
@@ -820,7 +852,7 @@ func (f *File) WithoutAvailability() []string {
 		switch {
 		case e.Value.Availability.IsSet():
 			given++
-		case !e.Value.Together:
+		case !e.Value.Together && !f.timedByTheirEntries(e):
 			without = append(without, e.Name)
 		}
 	}
@@ -832,14 +864,88 @@ func (f *File) WithoutAvailability() []string {
 	return without
 }
 
+// timedByTheirEntries tells whether every meeting of candidate e gives its
+// own times: entries of meet, each with an availability, and nothing else —
+// neither meetings nor choose, nor an organisation whose meetings they may
+// hold, which are held at any time the people allow.
+func (f *File) timedByTheirEntries(e Entry[Candidate]) bool {
+	c := e.Value
+	if len(c.Meet) == 0 || len(c.Meetings) > 0 || len(c.Choose.meets()) > 0 ||
+		slices.ContainsFunc(c.Meet, func(m Meet) bool { return !m.Availability.IsSet() }) {
+		return false
+	}
+
+	return !slices.ContainsFunc(f.Organisations, func(g Entry[Organisation]) bool {
+		return slices.ContainsFunc(g.Value.Members, func(name string) bool { return NormalizeName(name) == e.Name })
+	})
+}
+
+// timedByTheirMeetings tells the recruiters whose every meeting gives its
+// own times: named in an entry of meet with an availability, and nowhere
+// without one — not in another entry of meet, in meetings or in choose,
+// nor as a member of a team or of a panel, which are met at any time the
+// people allow.
+func (f *File) timedByTheirMeetings() map[string]bool {
+	timed, free := map[string]bool{}, map[string]bool{}
+
+	entries := func(meet Meets) {
+		for _, m := range meet {
+			if name := NormalizeName(m.Recruiter); m.Availability.IsSet() {
+				timed[name] = true
+			} else {
+				free[name] = true
+			}
+		}
+	}
+
+	for _, c := range f.Candidates {
+		entries(c.Value.Meet)
+		entries(c.Value.Choose.meets())
+
+		for _, m := range c.Value.Meetings {
+			for _, name := range m.With {
+				free[NormalizeName(name)] = true
+			}
+		}
+	}
+
+	for _, g := range f.Organisations {
+		entries(g.Value.Meet)
+	}
+
+	for _, t := range f.Teams {
+		for _, name := range t.Value.Members {
+			free[NormalizeName(name)] = true
+		}
+	}
+
+	for _, members := range f.Panels.Unnamed {
+		for _, name := range members {
+			free[NormalizeName(name)] = true
+		}
+	}
+
+	for _, e := range f.Panels.Named {
+		for _, name := range e.Value.Members {
+			free[NormalizeName(name)] = true
+		}
+	}
+
+	for name := range free {
+		delete(timed, name)
+	}
+
+	return timed
+}
+
 // meets adds the requests of meet of candidate c (entry e) to those of p and
 // returns them, with the number of meetings it made: the teams, met as one,
 // numbered from 1 (see crew.requests); the panels by name; and the
 // recruiters, each once.
 func meets(p *planning.Problem, c int, e Entry[Candidate], recruiters map[string]int, juries map[string]jury,
-	teams map[string]crew,
+	teams map[string]crew, dates []string,
 ) ([]planning.Request, int, error) {
-	requests, number, _, err := meetsOf(p, c, "candidate "+e.Name, e.Line, e.Value.Meet, recruiters, juries, teams)
+	requests, number, _, err := meetsOf(p, c, "candidate "+e.Name, e.Line, e.Value.Meet, recruiters, juries, teams, dates)
 
 	return requests, number, err
 }
@@ -847,9 +953,10 @@ func meets(p *planning.Problem, c int, e Entry[Candidate], recruiters map[string
 // meetsOf is meets for the list meet of who, written at line, on behalf of
 // candidate c: a candidate, or an organisation whose meetings are copied to
 // each of its delegates. It also returns, for each request it adds, the
-// entry of meet it comes from.
+// entry of meet it comes from. The times an entry gives itself are those
+// of its request, over the period of dates (see on).
 func meetsOf(p *planning.Problem, c int, who string, line int, meet Meets, recruiters map[string]int, juries map[string]jury,
-	teams map[string]crew,
+	teams map[string]crew, dates []string,
 ) ([]planning.Request, int, []int, error) {
 	requests := p.Requests
 	met := map[int]bool{}
@@ -906,6 +1013,16 @@ func meetsOf(p *planning.Problem, c int, who string, line int, meet Meets, recru
 		}
 
 		req.Choice = choiceNumber(choices, m.Choice)
+
+		spans, set, err := on(m.Availability, dates)
+		if err != nil {
+			return nil, 0, nil, fmt.Errorf("line %d: %s: %s: %w", line, who, p.Recruiters[h].Name, err)
+		}
+
+		if set { // given, and kept given when no time of it is in the period
+			req.Availability = spans
+		}
+
 		requests = append(requests, req)
 		from(j)
 	}
@@ -1069,8 +1186,11 @@ func groups(key string, names [][]string, recruiters map[string]int) ([][]int, e
 // candidate c and all the recruiters they need are available, those of
 // meet and those of their meetings, one of each choice being enough and a
 // guest not being needed (for the objective "urgency"); 0 when none of them
-// has an availability by date. It does not check that they are free at the
-// same time.
+// has an availability by date. A meeting that has times of its own (an
+// entry of meet with an availability) is there on the dates of those times
+// only: the candidate who meets somebody on one date is the one who can
+// only come on that date. It does not check that they are free at the same
+// time.
 func (f *File) daysLeft(c Candidate, date string) int {
 	return f.daysLeftOf([]Availability{c.Availability}, append(slices.Clone(c.Meet), c.Choose.meets()...), c.Meetings, date)
 }
@@ -1080,17 +1200,28 @@ func (f *File) daysLeft(c Candidate, date string) int {
 // meetings.
 func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting, date string) int {
 	// Each group is somebody to have: the candidate (one of the people), a
-	// recruiter, or the recruiters of one choice, any of whom will do.
-	groups := [][]Availability{slices.Clone(people)}
+	// recruiter, or the recruiters of one choice, any of whom will do. One
+	// of them is there on a date when all its availabilities give some
+	// time: the recruiter's, and the times of the meeting when it has some.
+	type one []Availability
+
+	groups := [][]one{{}}
+	for _, a := range people {
+		groups[0] = append(groups[0], one{a})
+	}
+
 	choice := map[string]int{} // the group of each choice, by its key
 
-	add := func(name, key string) {
+	add := func(name, key string, own Availability) {
 		i := slices.IndexFunc(f.Recruiters, func(e Entry[Recruiter]) bool { return e.Name == NormalizeName(name) })
 		if i < 0 {
 			return
 		}
 
-		a := f.Recruiters[i].Value.Availability
+		a := one{f.Recruiters[i].Value.Availability}
+		if own.IsSet() {
+			a = append(a, own)
+		}
 
 		if k, ok := choice[key]; ok && key != "" {
 			groups[k] = append(groups[k], a)
@@ -1102,7 +1233,7 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 			choice[key] = len(groups)
 		}
 
-		groups = append(groups, []Availability{a})
+		groups = append(groups, []one{a})
 	}
 
 	for _, m := range meet {
@@ -1112,7 +1243,7 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 		}
 
 		if !m.Optional { // a guest comes if they can: the candidate is complete without
-			add(m.Recruiter, key)
+			add(m.Recruiter, key, m.Availability)
 		}
 	}
 
@@ -1123,12 +1254,14 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 				key = fmt.Sprintf("meeting %d choice %d", k, m.Choice[j])
 			}
 
-			add(name, key)
+			add(name, key, Availability{})
 		}
 	}
 
-	if date == "" || !slices.ContainsFunc(groups, func(g []Availability) bool {
-		return slices.ContainsFunc(g, func(a Availability) bool { return a.Dates != nil })
+	dated := func(a Availability) bool { return a.Dates != nil }
+
+	if date == "" || !slices.ContainsFunc(groups, func(g []one) bool {
+		return slices.ContainsFunc(g, func(a one) bool { return slices.ContainsFunc(a, dated) })
 	}) {
 		return 0
 	}
@@ -1136,9 +1269,11 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 	days := 0
 
 	for _, d := range f.Dates() {
-		if d >= date && f.working(d) && !slices.ContainsFunc(groups, func(g []Availability) bool {
-			return !slices.ContainsFunc(g, func(a Availability) bool { return f.available(a, d) })
-		}) {
+		there := func(a one) bool {
+			return !slices.ContainsFunc(a, func(a Availability) bool { return !f.available(a, d) })
+		}
+
+		if d >= date && f.working(d) && !slices.ContainsFunc(groups, func(g []one) bool { return !slices.ContainsFunc(g, there) }) {
 			days++
 		}
 	}

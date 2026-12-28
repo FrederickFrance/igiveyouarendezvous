@@ -7,6 +7,120 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.73.0] - 2026-12-28 "Evelyn Wang" 🥯
+
+A meeting may have times of its own: of two trains, each step is at the
+hour of its train.
+
+### Added
+
+- **An entry of `meet` may have an `availability`**: the only times that
+  one meeting may be held, every day or by date, written as any other
+  availability, within those of the candidate and of the recruiter.
+  ```yaml
+  On the platform:
+    meet:
+      Us: {}
+      Train of 08:45: {choice: train, availability: 08:30-08:40}
+      Train of 10:45: {choice: train, availability: 10:30-10:40}
+    together: true
+  ```
+  The alternatives of a choice were held at the hours of their recruiter
+  and of the candidate, so a train had to carry the hours of all its
+  steps, and each step those of both trains. The hour of a step is now
+  written once, on the step it is the hour of. It is not for the
+  alternatives of a choice only: any entry of `meet` written between
+  braces may have one, that of a candidate or of an organisation — a visit
+  that a guide gives in the morning only. A panel met by its name and a team may not, and the file
+  is refused with the reason: a panel sits at its own times, given in
+  `panels`, and a team has those of its members. `availability:` with
+  nothing after its colon is refused too, and two spans between braces
+  get the hint a person gets: write them between quotes.
+
+  A meeting whose times are by date counts for `urgency` as a person whose
+  availability is: the candidate who meets somebody on one date only can
+  only come on that date. With a period that holds none of its dates, the
+  note that said the people by date were absent says the meeting is not
+  held.
+
+  For package `planning` the key is nothing new: it is
+  `Request.Availability`, that the sittings of a panel already used.
+  Package `config` gains `Meet.Availability` and `File.GivenByDate`.
+
+- **`-check` tells a meeting its own times cannot hold**: within the hours
+  of the day and outside the breaks, no stretch of them is as long as the
+  meeting — an hour mistyped, a stretch too short, one that a break cuts.
+  Such a meeting is never held, and `-check` said nothing: the search took
+  the other alternative, or left the candidate out.
+  ```
+    On the platform
+      meets Train of 08:45 at times given to this meeting that cannot hold it: 5 min in a row at most within the hours of the day, and it lasts 10 min — it is never held
+  ```
+  The length is that of the whole interview: a candidate met by everybody
+  at once (`together`) has one, as long as its longest part, and it is
+  within the times of every meeting it holds. So a train that gives half
+  an hour to a visit that lasts an hour because of somebody else is told,
+  and so are two meetings of one visit whose times are never the same for
+  long enough, once, of both. The meeting of an organisation is told when
+  none of its delegates can hold it, once, of the organisation. The people
+  are not counted, and neither are times that are all on closed days; and
+  when a visit gathers several choices, an alternative is checked against
+  the meetings that are always held, not against those of the other
+  choices.
+
+  The times of a meeting are written as those of a person, and their slips
+  are told the same way: a date outside the period, a date that `closed`
+  lists or a day of the week without interviews, times by date that list
+  no day, or days off only.
+
+- **An example of two trains to choose from**, `example/trains.yaml`
+  (`example/fr/trains.yaml` in French), commented line by line, and in the
+  demo: a day in the next town, a museum that only the first train reaches
+  in time, and the program to tell which train the day needs. "One train
+  or the other", in the README, is written with it, and "The times of a
+  meeting" is the key's entry in the reference.
+
+### Changed
+
+- **`-check` tells a sitting shorter than the defences it is for.** The
+  sittings of a panel met by its name are times of the same kind, and
+  were never looked at: a file without the new key may have a doubt it
+  did not have. It is told once, of the panel, by its name, for all the
+  candidates it was to hear:
+  ```
+    Jury Wednesday (Farid + Gina + Hugo)
+      sits at times that cannot hold its meetings with Léa and 8 others: 30 min in a row at most within the hours of the day and outside the breaks, and each lasts 1h — none is ever held
+  ```
+  For the library, `Request.PanelName` is new: the name of a panel met by
+  its name, which the search makes nothing of.
+
+- **The note on the people without availability leaves out those whose
+  every meeting gives its own times.** A train whose steps each say their
+  hour has hours enough: `note: no availability for …` no longer names it,
+  nor a candidate whose entries of `meet` all have their times and who
+  has nothing else to hold. It still names whoever is met once without
+  times — in another entry of `meet`, in `meetings`, in `choose`, in a
+  team or in a panel.
+
+- **The weekly deep run plays in eight parts instead of four**
+  (`.github/workflows/deep.yml`): one of the four drew more problems too
+  large for the exhaustive search than the others, and was stopped by the
+  clock before the end. No test had failed (issue #97).
+
+- **The dependencies are up to date**: `golang.org/x/text` 0.45.0, which
+  composes the names, and in the workflows `golangci-lint-action` 10.0.0,
+  `osv-scanner-action` 2.8.0 and `upload-pages-artifact` 5.0.1.
+
+### Fixed
+
+- **An alias is read in an entry of `meet`** (`Guide: {duration: *short}`,
+  `Guide: *rank`), as it is for a person: it was refused as if nothing
+  were written.
+
+No schedule changes for a file without the new key: they are those of
+0.72.0, seed for seed. The error of an unknown key in an entry of
+`meet` names the new key among those it knows.
+
 ## [0.72.0] - 2026-12-28 "Count von Count" 🧛
 
 A search that is given its moves counts them: its history is their share

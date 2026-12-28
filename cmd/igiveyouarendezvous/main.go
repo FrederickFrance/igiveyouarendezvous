@@ -493,8 +493,16 @@ func loadProblem(o *options, stdin io.Reader, stderr io.Writer) (*config.File, *
 	}
 
 	if len(given) > 0 && !slices.ContainsFunc(dates, func(d string) bool { return slices.Contains(given, d) }) {
-		fmt.Fprintf(stderr, "note: no availability is given in %s: the people with availabilities by date are absent\n",
-			strings.Join(slices.Compact([]string{o.from, o.to}), " to "))
+		absent := "the people with availabilities by date are absent"
+
+		switch people, meetings := f.GivenByDate(); {
+		case people && meetings:
+			absent += ", and the meetings with times by date are not held"
+		case meetings:
+			absent = "the meetings with times by date are not held"
+		}
+
+		fmt.Fprintf(stderr, "note: no availability is given in %s: %s\n", strings.Join(slices.Compact([]string{o.from, o.to}), " to "), absent)
 	}
 
 	if o.notBefore != "" {

@@ -19,6 +19,7 @@ const examples = [
   { file: "roleplay.yaml", en: "Role-playing games", fr: "Des parties de jeu de rôle" },
   { file: "tour.yaml", en: "A tour of shoots in five cities", fr: "Une tournée de tournages dans cinq villes" },
   { file: "trip.yaml", en: "Two days away, by train", fr: "Deux jours de voyage en train" },
+  { file: "trains.yaml", en: "One train or the other", fr: "Un train ou l'autre" },
   { file: "mentoring.yaml", en: "Student project mentoring", fr: "Mentorat de projets étudiants" },
 ];
 

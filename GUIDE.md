@@ -71,6 +71,7 @@ hours:
 | Shoots in several cities, with the journeys | A tour of shoots in five cities |
 | A colloquium, games | A colloquium; Role-playing games |
 | An outing or a trip: visits, trains, a guest | Two days away, by train |
+| Two trains to choose from, and the day that decides | One train or the other |
 
 Three writing rules, which the program checks:
 
@@ -111,6 +112,7 @@ purposes:
 | `optional: true` | a guest: welcome if they can come, the meeting takes place without them | a friend who joins a visit |
 | `required: true` | what must be planned, without counting as an achievement | the hotel and the trains of a trip |
 | `choice` | one or the other: the candidate meets only one of those with the same `choice` | one assessor among three, one restaurant out of two |
+| `availability`, in an entry of `meet` | the only times that meeting is held | the hour of each of two trains, on each of their steps |
 
 Every key is in the [README](README.md#the-problem-file).
 

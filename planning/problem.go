@@ -328,11 +328,17 @@ type Request struct {
 	// jury, each of them busy for the time. Someone the candidate also
 	// meets on their own account, in the same interview, is there once.
 	With []int
+	// PanelName is the name the problem file gives the panel this request
+	// is with (Recruiter, and With), when it has one: a jury met by its
+	// name, at its own sittings (Availability), which may be one person
+	// alone. The search makes nothing of it; a doubt names the panel by
+	// it (see Problem.Doubts).
+	PanelName string
 	// Availability, when given, lists the only times this request may be
 	// held, on top of the availabilities of the candidate and the
 	// recruiter: the sittings of a jury, a visit open on some days only.
-	// The interview that holds it is then within them, and so are the
-	// others of its alternative (see Alternative).
+	// The interview that holds it is then within them, and one that holds
+	// several requests is within the times of each.
 	Availability []Interval
 	// Place, for an alternative of a Choice, is where the candidate is met
 	// when this alternative is the one held, in place of Candidate.Place:

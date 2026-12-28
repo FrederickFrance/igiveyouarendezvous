@@ -29,26 +29,73 @@ func (f *File) Doubts(dates []string) []planning.Doubt {
 	var out []planning.Doubt
 
 	for _, r := range f.Recruiters {
-		out = append(out, daysOffDoubt(r.Name, r.Value.Availability)...)
-		out = append(out, f.droppedDoubts(r.Name, r.Value.Availability, dates)...)
+		out = append(out, daysOffDoubt(person(r.Name), r.Value.Availability)...)
+		out = append(out, f.droppedDoubts(person(r.Name), r.Value.Availability, dates)...)
 		out = append(out, f.baseDoubts(r.Name, "starts-at", r.Value.StartsAt, dates)...)
 		out = append(out, f.baseDoubts(r.Name, "ends-at", r.Value.EndsAt, dates)...)
 	}
 
+	// A meeting that has times of its own (an entry of meet with an
+	// availability) has them written as those of a person are, with the
+	// same slips, told of who wrote the entry: the candidate, or the
+	// organisation, whose line is copied to each of its delegates.
+	entries := func(name string, meet Meets) {
+		for _, m := range meet {
+			out = append(out, daysOffDoubt(meetingWith(name, m.Recruiter), m.Availability)...)
+			out = append(out, f.droppedDoubts(meetingWith(name, m.Recruiter), m.Availability, dates)...)
+		}
+	}
+
 	for _, c := range f.Candidates {
-		out = append(out, daysOffDoubt(c.Name, c.Value.Availability)...)
-		out = append(out, f.droppedDoubts(c.Name, c.Value.Availability, dates)...)
+		out = append(out, daysOffDoubt(person(c.Name), c.Value.Availability)...)
+		out = append(out, f.droppedDoubts(person(c.Name), c.Value.Availability, dates)...)
+		entries(c.Name, c.Value.Meet)
+	}
+
+	for _, g := range f.Organisations {
+		entries(g.Name, g.Value.Meet)
 	}
 
 	// A jury met by its name sits at times of its own, written as those of
 	// a person are.
 	for _, panel := range f.Panels.Named {
-		out = append(out, daysOffDoubt(panel.Name, panel.Value.Availability)...)
+		out = append(out, daysOffDoubt(person(panel.Name), panel.Value.Availability)...)
 	}
 
 	out = append(out, f.closedDoubt(dates)...)
 
 	return append(out, f.deadDefaultDoubt()...)
+}
+
+// whose is what an availability by date is the availability of, with the
+// words of a doubt that are not the same for a person and for a meeting: a
+// person is there or away, a meeting is held or is not.
+type whose struct {
+	about string // what the doubt is told of
+	the   string // "the availability", and of which meeting
+	never string // what a file that gives no time makes of it
+	there string // what the days to list are
+	every string // when the key is to be left out
+	free  string // what the dates read and dropped give
+}
+
+// person is whose for somebody: a recruiter, a candidate, a panel.
+func person(name string) whose {
+	return whose{
+		about: name, the: "the availability", never: "they are never there", there: "they are there",
+		every: "they are there every day", free: "free on",
+	}
+}
+
+// meetingWith is whose for the meeting of name (a candidate, or an
+// organisation) with a recruiter, that has times of its own.
+func meetingWith(name, recruiter string) whose {
+	recruiter = NormalizeName(recruiter)
+
+	return whose{
+		about: name, the: "the availability of the meeting with " + recruiter, never: "it is never held",
+		there: "it may be held", every: "it may be held every day", free: "meets " + recruiter + " on",
+	}
 }
 
 // daysOffDoubt reports an availability by date that lists days off only,
@@ -57,16 +104,16 @@ func (f *File) Doubts(dates []string) []planning.Doubt {
 // not listed, and so never there at all. The correction is to list the
 // days they are there. An availability by date that lists no day at all,
 // {}, is the same slip with nothing left of it, and is told too.
-func daysOffDoubt(name string, a Availability) []planning.Doubt {
+func daysOffDoubt(w whose, a Availability) []planning.Doubt {
 	if a.Dates == nil {
 		return nil
 	}
 
 	if len(a.Dates) == 0 {
 		return []planning.Doubt{{
-			About: name,
-			Text: "the availability is written by date and lists no day, so they are never there — list the days " +
-				"they are there, with their hours, or leave the key out when they are there every day",
+			About: w.about,
+			Text: w.the + " is written by date and lists no day, so " + w.never + " — list the days " +
+				w.there + ", with their hours, or leave the key out when " + w.every,
 		}}
 	}
 
@@ -77,9 +124,9 @@ func daysOffDoubt(name string, a Availability) []planning.Doubt {
 	}
 
 	return []planning.Doubt{{
-		About: name,
-		Text: "the availability lists only days off, with none: by date, the days that are not listed are days off " +
-			"too, so they are never there — list the days they are there, with their hours, and leave the days off out",
+		About: w.about,
+		Text: w.the + " lists only days off, with none: by date, the days that are not listed are days off " +
+			"too, so " + w.never + " — list the days " + w.there + ", with their hours, and leave the days off out",
 	}}
 }
 
@@ -173,7 +220,8 @@ func (f *File) places() []string {
 	return out
 }
 
-// droppedDoubts reports the dated availabilities of one person that the
+// droppedDoubts reports the dated availabilities of one person, or of one
+// meeting that has times of its own, that the
 // program never sees: the hours are read, found to be on a day that has no
 // interviews, and dropped. The file then says something that has no effect,
 // which is a slip of the pen in one direction or the other — the hours are
@@ -186,7 +234,7 @@ func (f *File) places() []string {
 // The three causes are kept apart because the correction differs: a day of
 // the week that weekdays does not list, a date listed in closed, and a date
 // outside the period altogether.
-func (f *File) droppedDoubts(name string, a Availability, dates []string) []planning.Doubt {
+func (f *File) droppedDoubts(w whose, a Availability, dates []string) []planning.Doubt {
 	if a.Dates == nil || len(dates) == 0 {
 		return nil
 	}
@@ -210,25 +258,25 @@ func (f *File) droppedDoubts(name string, a Availability, dates []string) []plan
 
 	if len(weekday) > 0 {
 		out = append(out, planning.Doubt{
-			About: name,
-			Text: fmt.Sprintf("free on %s, %s: %s — %s, or move the hours to an open day",
-				listDays(weekday), noInterviews(len(weekday)), f.whyClosed(), howToOpen(weekday)),
+			About: w.about,
+			Text: fmt.Sprintf("%s %s, %s: %s — %s, or move the hours to an open day",
+				w.free, listDays(weekday), noInterviews(len(weekday)), f.whyClosed(), howToOpen(weekday)),
 		})
 	}
 
 	if len(closed) > 0 {
 		out = append(out, planning.Doubt{
-			About: name,
-			Text: fmt.Sprintf("free on %s, %s: closed lists the date — take it out of closed, "+
-				"or move the hours to an open day", listDays(closed), noInterviews(len(closed))),
+			About: w.about,
+			Text: fmt.Sprintf("%s %s, %s: closed lists the date — take it out of closed, "+
+				"or move the hours to an open day", w.free, listDays(closed), noInterviews(len(closed))),
 		})
 	}
 
 	if len(outside) > 0 {
 		out = append(out, planning.Doubt{
-			About: name,
-			Text: fmt.Sprintf("free on %s, outside the period %s to %s: the hours are read and dropped — "+
-				"correct the date, or widen from and to", listDays(outside), dates[0], dates[len(dates)-1]),
+			About: w.about,
+			Text: fmt.Sprintf("%s %s, outside the period %s to %s: the hours are read and dropped — "+
+				"correct the date, or widen from and to", w.free, listDays(outside), dates[0], dates[len(dates)-1]),
 		})
 	}
 

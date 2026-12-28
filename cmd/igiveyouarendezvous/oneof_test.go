@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// twoTrains is a morning with two trains to the next town, as the README
-// writes it, with the key that makes the train one choice for the whole
-// schedule.
+// twoTrains is a morning with two trains to the next town, written with
+// the hours on the trains, and the key that makes the train one choice for
+// the whole schedule.
 const twoTrains = `from: 2027-12-14
 day: 08:00-19:00
 max-gap: unlimited

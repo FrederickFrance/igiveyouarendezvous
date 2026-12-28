@@ -24,7 +24,7 @@ type Organisation struct {
 // the number of the shared meeting of each copy (planning.Request.Shared),
 // and their days left from first, when known.
 func (f *File) organisations(p *planning.Problem, candidates, recruiters map[string]int, juries map[string]jury,
-	teams map[string]crew, first string,
+	teams map[string]crew, first string, dates []string,
 ) error {
 	shared := 0
 
@@ -67,7 +67,7 @@ func (f *File) organisations(p *planning.Problem, candidates, recruiters map[str
 		for _, c := range org.Members {
 			before := len(p.Requests)
 
-			requests, _, entry, err := meetsOf(p, c, "organisation "+e.Name, e.Line, e.Value.Meet, recruiters, juries, teams)
+			requests, _, entry, err := meetsOf(p, c, "organisation "+e.Name, e.Line, e.Value.Meet, recruiters, juries, teams, dates)
 			if err != nil {
 				return err
 			}

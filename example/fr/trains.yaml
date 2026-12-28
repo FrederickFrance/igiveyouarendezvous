@@ -1,0 +1,129 @@
+# yaml-language-server: $schema=../../schema/problem.schema.json
+#
+# Un train ou l'autre : une journée dans la ville voisine, avec deux trains
+# pour s'y rendre, et le programme pour dire lequel il faut à la journée.
+# Le modèle est celui de l'exemple du voyage : Nous est un « recruteur »,
+# et chaque lieu aussi, chaque train et la ville elle-même ; chaque visite
+# et chaque étape d'un train est un « candidat ».
+#
+# Deux clés portent le choix, et chacune fait une chose :
+#
+#   - choice, dans meet, met en concurrence les recruteurs qui portent le
+#     même nom de choix : une étape d'un train rencontre l'un des deux
+#     trains. Une alternative peut avoir ses propres disponibilités, les
+#     seuls moments où cette rencontre se tient : le quai du premier train
+#     est à 08:30, celui du second à 10:30, chaque heure écrite une fois,
+#     sur l'étape dont c'est l'heure.
+#   - one-of fait le choix une fois pour toute la journée. Sans lui, chaque
+#     étape choisirait pour elle-même, et rien n'empêcherait le quai d'être
+#     celui du premier train et le trajet celui du second. Un de ses
+#     groupes, c'est un train et tout ce qui va avec : ici les heures où
+#     nous sommes dans la ville voisine, qui ne sont pas les mêmes après
+#     chacun.
+#
+# Le musée ferme à 13:00 et demande une heure et demie : seul le premier
+# train nous y amène à temps, donc le programme le prend, et le dit en
+# planifiant ses trois étapes. Fermez le musée à 11:00 et aucun train ne
+# nous y amène à temps : il est laissé de côté, et le programme prend le
+# train suivant, pour une journée plus courte.
+
+day: 08:00-19:00
+max-gap: unlimited
+
+# Les visites d'abord. Puis le moins de temps du premier rendez-vous au
+# dernier, compté pour nous et pour tout ce que la journée contient, les
+# trains et la ville compris : le train suivant, quand aucune visite ne
+# demande le premier.
+objectives: [meetings, recruiter-span]
+
+one-of:
+  - [[Train de 08:45, Dans la ville voisine dès 09:45], [Train de 10:45, Dans la ville voisine dès 11:45]]
+
+recruiters:
+  Nous:
+    availability: 08:15-18:00
+  # Un train n'a pas d'heures ici : chacune de ses étapes donne la sienne,
+  # plus bas.
+  Train de 08:45:
+  Train de 10:45:
+  Train du retour:
+  # Être dans la ville voisine, de la descente d'un train ou de l'autre au
+  # quai du train du retour. Chaque visite sur place rencontre l'un des
+  # deux.
+  Dans la ville voisine dès 09:45:
+    availability: 09:45-16:30
+  Dans la ville voisine dès 11:45:
+    availability: 11:45-16:30
+  # Les lieux, à leurs heures d'ouverture.
+  Musée:
+    availability: 09:00-13:00
+  Marché:
+    availability: 09:00-14:00
+  Restaurant:
+    availability: 12:00-14:30
+  Jardin:
+    availability: 09:00-18:00
+
+candidates:
+  # Un train, c'est trois étapes : le quai, à son heure ; le trajet ; la
+  # descente. Chacune est requise : la journée s'écroule sans elle, et elle
+  # ne compte pas comme une réussite. Chacune rencontre Nous et l'un des
+  # deux trains, à l'heure que ce train a pour l'étape.
+  Sur le quai:
+    meet:
+      Nous: {}
+      Train de 08:45: {choice: train, availability: 08:30-08:40}
+      Train de 10:45: {choice: train, availability: 10:30-10:40}
+    together: true
+    duration: 10m
+    required: true
+  Le trajet:
+    meet:
+      Nous: {}
+      Train de 08:45: {choice: train, availability: 08:45-09:35}
+      Train de 10:45: {choice: train, availability: 10:45-11:35}
+    together: true
+    duration: 50m
+    required: true
+  Descente du train:
+    meet:
+      Nous: {}
+      Train de 08:45: {choice: train, availability: 09:40-09:45}
+      Train de 10:45: {choice: train, availability: 11:40-11:45}
+    together: true
+    duration: 5m
+    required: true
+
+  # Les visites : Nous, le lieu, et la ville aux heures où l'un des trains
+  # nous y amène. « sur place » est un choix pour chaque visite ; one-of en
+  # fait le même pour toutes, et le même que le train.
+  Le musée:
+    meet: {Nous: {}, Musée: {}, Dans la ville voisine dès 09:45: {choice: sur place}, Dans la ville voisine dès 11:45: {choice: sur place}}
+    together: true
+    duration: 1h30
+  Le marché:
+    meet: {Nous: {}, Marché: {}, Dans la ville voisine dès 09:45: {choice: sur place}, Dans la ville voisine dès 11:45: {choice: sur place}}
+    together: true
+    duration: 45m
+  Le déjeuner:
+    meet: {Nous: {}, Restaurant: {}, Dans la ville voisine dès 09:45: {choice: sur place}, Dans la ville voisine dès 11:45: {choice: sur place}}
+    together: true
+    duration: 1h
+  Le jardin:
+    meet: {Nous: {}, Jardin: {}, Dans la ville voisine dès 09:45: {choice: sur place}, Dans la ville voisine dès 11:45: {choice: sur place}}
+    together: true
+    duration: 1h
+
+  # Un seul train pour rentrer, et pas de choix : ses deux étapes donnent
+  # leurs heures de la même façon, qui ne vaut pas que pour les
+  # alternatives d'un choix.
+  Sur le quai, pour rentrer:
+    meet: {Nous: {}, Train du retour: {availability: 16:30-16:40}}
+    together: true
+    duration: 10m
+    required: true
+  Le trajet du retour:
+    meet: {Nous: {}, Train du retour: {availability: 16:45-17:35}}
+    together: true
+    duration: 50m
+    required: true
