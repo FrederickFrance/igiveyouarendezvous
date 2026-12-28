@@ -14,10 +14,11 @@ import (
 	"github.com/FrederickFrance/igiveyouarendezvous/planning"
 )
 
-// twoTrains is a morning with two trains to the next town, as the README
-// writes it: each step of a train is a candidate that meets one train of
-// the two, at the hours of that train, and the visit meets the town at the
-// hours one of them gets there.
+// twoTrains is a morning with two trains to the next town, written with
+// the hours on the trains: each step of a train is a candidate that meets
+// one train of the two, at the hours of that train, and the visit meets
+// the town at the hours one of them gets there. (The README now writes the
+// hour of a step on the step: see meettimes_test.go.)
 const twoTrains = `
 from: 2027-12-14
 day: 08:00-19:00

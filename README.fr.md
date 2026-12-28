@@ -339,7 +339,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.min-meetings` | aucune | le moins de rencontres tenues avec lui que demande `recruiter-shortfall`, comptées de la même façon |
 | `recruiters.<nom>.desks` | `1` | combien d'entretiens il tient à la fois, chacun à un bureau, avec un candidat à lui : une entreprise venue à plusieurs représentants (voir [Recrutement](#recrutement)) |
 | `recruiter-min-gap` | `0` | le `min-gap` de chaque recruteur qui n'a pas le sien, comme `10m` de battement pour tout le monde |
-| `candidates.<nom>.meet` | obligatoire sans `meetings` | les recruteurs à rencontrer, un entretien chacun, dans n'importe quel ordre, ou avec leurs rangs et les durées des rencontres (voir plus bas) |
+| `candidates.<nom>.meet` | obligatoire sans `meetings` | les recruteurs à rencontrer, un entretien chacun, dans n'importe quel ordre, ou avec leurs rangs, les durées des rencontres et les moments où elles peuvent se tenir (voir plus bas) |
 | `candidates.<nom>.choose` | aucune | des entretiens à choisir parmi des recruteurs, ceux qui arrangent le planning, avec les notes que le candidat leur donne : `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (voir [Recrutement](#recrutement)) |
 | `candidates.<nom>.meetings` | aucune | des rencontres avec plusieurs recruteurs à la fois, chacune telle quelle ; un recruteur peut revenir dans plusieurs (voir plus bas) |
 | `candidates.<nom>.availability` | `day` | plages du candidat, chaque jour ou par date |
@@ -372,7 +372,8 @@ candidates:
 
 Une personne sans disponibilité est disponible dès que `day` le permet.
 Quand la plupart des autres en ont une, c'est peut-être un oubli : la commande
-les liste dans une note. Une personne dont la disponibilité est donnée par date est
+les liste dans une note, sauf celles dont chaque rencontre donne ses propres
+heures (voir « Les heures d'une rencontre »). Une personne dont la disponibilité est donnée par date est
 absente les autres jours. Il faut alors une période, `from` et `to` dans le fichier ou
 `-from` et `-to` : sans, la commande refuse de tourner, et liste les dates
 trouvées dans le fichier. Sans aucune date, un fichier sans période planifie
@@ -489,6 +490,27 @@ place du `duration` du candidat, ou sinon de celui du recruteur : `meet:
 {Alice: 15m, Bob: 6m}`, ou avec un rang, `{Alice: {rank: 1, duration: 15m}}`.
 Un nombre seul est un rang : une durée s'écrit avec son unité (`15m`,
 `1h30`). Un entretien commun dure autant que sa plus longue rencontre.
+
+**Les heures d'une rencontre.** Une rencontre peut avoir ses propres
+disponibilités, les seuls moments où elle peut se tenir, dans la limite de
+celles du candidat et du recruteur : `meet: {Guide: {availability:
+09:00-12:00}}`, chaque jour ou par date, écrites comme celles d'une
+personne. Une visite qu'un guide ne fait que le matin, un train pris à son
+heure : les heures s'écrivent une seule fois, sur la rencontre qu'elles
+concernent. Avec un choix, chaque alternative a les siennes ([un train ou
+l'autre](example/fr/trains.yaml)). La clé s'écrit dans une entrée de `meet`
+entre accolades, celle d'un candidat ou d'une organisation : un jury
+rencontré par son nom siège à ses propres heures, données dans `panels`, et
+une équipe a celles de ses membres. Une rencontre dont les heures sont
+données par date compte pour `urgency` comme une personne dont la
+disponibilité l'est : le candidat qui ne rencontre quelqu'un qu'à une date
+ne peut venir qu'à cette date (voir `urgency`, plus bas). `-check` signale
+une rencontre qui ne tient pas dans ses propres heures, dans les heures de
+la journée et hors des pauses. Il ne compte pas les personnes, ni des
+heures qui tombent toutes sur des jours fermés ; et quand une visite réunit
+plusieurs choix, une alternative est comparée aux rencontres toujours
+tenues, pas aux alternatives des autres choix. Son silence ne prouve pas
+qu'une rencontre peut se tenir.
 
 **Groupes communs.** Un candidat qui doit rencontrer des recruteurs d'un même
 groupe **peut** les voir en un seul entretien commun, ou séparément. Un
@@ -1002,34 +1024,43 @@ ou les groupes de recruteurs, le planning n'en rencontre qu'un au plus.
 
 ```yaml
 one-of:
-  - [[Train de 09:20, Dans la ville voisine dès 10:20], [Train de 10:20, Dans la ville voisine dès 11:20]]
+  - [[Train de 08:45, Dans la ville voisine dès 09:45], [Train de 10:45, Dans la ville voisine dès 11:45]]
 
 recruiters:
-  Train de 09:20:
-    availability: 09:05-09:15, 09:20-10:15, 10:20-10:25 # son quai, son trajet, son arrivée
-  Train de 10:20:
-    availability: 10:05-10:15, 10:20-11:15, 11:20-11:25
-  Dans la ville voisine dès 10:20:
-    availability: 10:20-16:55
-  Dans la ville voisine dès 11:20:
-    availability: 11:20-16:55
+  Train de 08:45:
+  Train de 10:45:
+  Dans la ville voisine dès 09:45:
+    availability: 09:45-16:30
+  Dans la ville voisine dès 11:45:
+    availability: 11:45-16:30
 
 candidates:
   Sur le quai:
-    meet: {Nous: {}, Train de 09:20: {choice: train}, Train de 10:20: {choice: train}}
+    meet:
+      Nous: {}
+      Train de 08:45: {choice: train, availability: 08:30-08:40} # son quai
+      Train de 10:45: {choice: train, availability: 10:30-10:40}
     together: true
     duration: 10m
     required: true
-    availability: 09:05-09:15, 10:05-10:15 # le quai de l'un, ou de l'autre
   Le marché:
-    meet: {Nous: {}, Dans la ville voisine dès 10:20: {choice: sur place}, Dans la ville voisine dès 11:20: {choice: sur place}, Marché: {}}
+    meet: {Nous: {}, Dans la ville voisine dès 09:45: {choice: sur place}, Dans la ville voisine dès 11:45: {choice: sur place}, Marché: {}}
     together: true
 ```
 
-Chaque étape d'un train est un candidat qui rencontre un train des deux,
-aux heures de ce train, et chaque visite rencontre la ville aux heures où
-l'un d'eux y arrive. Qui prend une étape du premier train ne prend alors
-aucune étape du second, ni aucune visite à ses heures. Un choix est une
+Chaque étape d'un train est un candidat qui rencontre l'un des deux trains,
+à l'heure que ce train a pour l'étape, et chaque visite rencontre la ville
+aux heures où l'un d'eux y arrive. Une entrée de `meet` peut avoir ses
+propres disponibilités (`availability`), comme celle-ci : les seuls moments
+où cette rencontre se tient, chaque jour ou par date, dans la limite de
+celles du candidat et du recruteur, si bien que l'heure d'une étape s'écrit
+une fois, sur l'étape dont c'est l'heure. Toute entrée peut en avoir, sauf
+celle d'un jury, qui a les siennes, et celle d'une équipe, qui a celles de
+ses membres (voir « Les heures d'une rencontre »).
+[La journée entière](example/fr/trains.yaml) est un exemple, commenté ligne
+par ligne.
+Qui prend une étape du premier train ne prend alors aucune étape du second,
+ni aucune visite à ses heures. Un choix est une
 liste de deux recruteurs ou plus, ou de groupes de recruteurs (`[Premier
 train, Train suivant]`), et la clé est une liste de choix. Le programme
 planifie chaque combinaison, avec une part égale du temps ou des coups, et
@@ -1157,7 +1188,11 @@ seulement lesquels, pour que le candidat qui ne peut venir qu'à une date ne
 soit pas sacrifié à celui qui en a d'autres.
 Les jours restants ne comptent que les dates (on ne vérifie pas que tout le
 monde est libre en même temps ce jour-là), et la commande les affiche en
-`last day`, `2 days left`…
+`last day`, `2 days left`… Une rencontre dont les heures propres sont
+données par date n'est là qu'à ses dates, comme une personne. Les dates
+comptées sont celles que le fichier écrit : un candidat dont une
+alternative est par date et une autre libre tous les jours est quand même
+compté sur elles ; et les séances d'un jury ne sont pas regardées.
 
 `fair-share` répartit les rencontres entre les candidats, **les moins bien
 servis d'abord** : la part des rencontres qu'il a demandées qu'obtient un
@@ -1915,8 +1950,8 @@ nouveaux chaque semaine, cherche une centaine de gros problèmes, jusqu'à
 deux cents candidats, et dix de mille candidats et plus, où aucun meilleur
 planning n'est connu mais où chaque règle doit tenir, et ouvre une issue qui
 nomme la graine de celui qui échoue : `DEEP_FROM=<graine> DEEP_SEEDS=1 go test -run <test> ./planning/`
-le rejoue. Il tourne en quatre parties côte à côte, chacune sur sa machine
-avec un quart des problèmes, et un dernier job fait le rapport de toutes ;
+le rejoue. Il tourne en huit parties côte à côte, chacune sur sa machine
+avec un huitième des problèmes, et un dernier job fait le rapport de toutes ;
 une recherche exhaustive qui prend plus de cinq minutes sur un problème est
 abandonnée, et le problème compté dans le rapport à côté des meilleurs
 plannings que la recherche a manqués : ni l'un ni l'autre ne fait échouer

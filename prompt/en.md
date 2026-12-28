@@ -184,7 +184,12 @@ Interviews:
   "one of", "any of", "whoever is free": asking for all of them would make
   the candidate meet each one. In the mapping form, give the alternatives
   the same `choice: <name>` and the same rank; when they are at different
-  places (lunch at the bistro or at the market), give each its `place:`.
+  places (lunch at the bistro or at the market), give each its `place:`,
+  and when they are at different hours (one train or the next), give each
+  its `availability:`, the only times that meeting may be held (any entry
+  of `meet` between braces may have one, every day or by date, but that of
+  a team or of a panel met by its name; two spans between braces go
+  between quotes: `{availability: "09:00-10:00, 14:00-15:00"}`).
 
 Meetings, recordings and shoots:
 
@@ -271,14 +276,15 @@ Meetings, recordings and shoots:
   to give back, is still a candidate of its own.
 - **One train or the other: `one-of`.** A choice (`choice`) is made by
   each candidate for itself, and does not tie a departure to its arrival.
-  Give each train a recruiter whose availability is its steps (`Train of
-  09:20: {availability: 09:05-09:15, 09:20-10:15, 10:20-10:25}`), each
-  step a choice between the trains with the hours of both (`meet: {Us: {},
-  Train of 09:20: {choice: train}, Train of 10:20: {choice: train}}`,
-  `availability: 09:05-09:15, 10:05-10:15`), each town a presence for each
-  train, and write at the top `one-of: [[[Train of 09:20, In the next town
-  from 10:20], [Train of 10:20, In the next town from 11:20]]]`: of these
-  two groups, the schedule then meets one, and nobody of the other.
+  Give each train a recruiter without availability, each step a choice
+  between the trains, each with the hour it has for that step (`meet: {Us:
+  {}, Train of 08:45: {choice: train, availability: 08:30-08:40}, Train of
+  10:45: {choice: train, availability: 10:30-10:40}}`: an entry of `meet`
+  may have an `availability` of its own, the only times that meeting is
+  held), each town a presence for each train, and write at the top
+  `one-of: [[[Train of 08:45, In the next town from 09:45], [Train of
+  10:45, In the next town from 11:45]]]`: of these two groups, the schedule
+  then meets one, and nobody of the other.
 
 Outings and trips (the group is a recruiter, every place a recruiter
 too, every visit a candidate):

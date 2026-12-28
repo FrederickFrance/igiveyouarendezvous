@@ -74,6 +74,7 @@ dates et les horaires :
 | Des tournages dans plusieurs villes, avec les trajets | Une tournée de tournages dans cinq villes |
 | Un colloque, des parties de jeu | Un colloque ; Des parties de jeu de rôle |
 | Une sortie ou un voyage : des visites, des trains, un invité | Deux jours de voyage en train |
+| Deux trains possibles, et la journée qui décide | Un train ou l'autre |
 
 Trois règles d'écriture, que le programme vérifie :
 
@@ -114,6 +115,7 @@ d'autres choses :
 | `optional: true` | un invité : bienvenu s'il peut venir, la rencontre a lieu sans lui | une amie qui se joint à une visite |
 | `required: true` | ce qui doit être planifié, sans compter comme une réussite | l'hôtel et les trains d'un voyage |
 | `choice` | l'un ou l'autre : le candidat voit un seul de ceux qui portent le même `choice` | un évaluateur parmi trois, un restaurant parmi deux |
+| `availability`, dans une entrée de `meet` | les seuls moments où cette rencontre se tient | l'heure de chacun des deux trains, sur chacune de leurs étapes |
 
 Toutes les clés sont dans le [README](README.fr.md#le-fichier-problème).
 

@@ -323,7 +323,7 @@ candidates:
 | `recruiters.<name>.min-meetings` | none | the fewest meetings held with them that `recruiter-shortfall` asks for, counted the same way |
 | `recruiters.<name>.desks` | `1` | how many interviews they hold at once, each at a desk of its own with a candidate of its own: a company with several representatives (see [Recruiting](#recruiting)) |
 | `recruiter-min-gap` | `0` | the `min-gap` of every recruiter without one of their own, such as `10m` of break for everybody |
-| `candidates.<name>.meet` | mandatory without `meetings` | the recruiters to meet, one interview each, in any order, or with their ranks and the lengths of the meetings (see below) |
+| `candidates.<name>.meet` | mandatory without `meetings` | the recruiters to meet, one interview each, in any order, or with their ranks, the lengths of the meetings and the times they may be held (see below) |
 | `candidates.<name>.choose` | none | interviews to choose among recruiters, whichever suit the schedule, with the scores the candidate gives them: `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (see [Recruiting](#recruiting)) |
 | `candidates.<name>.meetings` | none | meetings with several recruiters at once, each held as given; a recruiter may come back in several (see below) |
 | `candidates.<name>.availability` | `day` | time spans of the candidate, every day or by date |
@@ -356,7 +356,8 @@ candidates:
 
 A person without availability is available whenever `day` allows. When
 most of the others have one, it may be an oversight: the command lists them
-in a note.
+in a note, except those whose every meeting gives its own times (see "The
+times of a meeting").
 A person whose availability is given by date is absent on the other dates.
 A period is then needed, `from` and `to` in the file or `-from` and `-to`:
 without one, the command refuses to run, and lists the dates found in the
@@ -469,6 +470,25 @@ the candidate's `duration`, or else the recruiter's: `meet: {Alice: 15m,
 Bob: 6m}`, or with a rank, `{Alice: {rank: 1, duration: 15m}}`. A bare
 number is a rank: a length needs its unit (`15m`, `1h30`). A joint
 interview lasts as long as its longest meeting.
+
+**The times of a meeting.** A meeting may have times of its own, the only
+ones it may be held at, within those of the candidate and of the recruiter:
+`meet: {Guide: {availability: 09:00-12:00}}`, every day or by date, written
+as the availability of a person is. A visit that a guide gives in the
+morning only, a train met at its hour: the times are written once, on the
+meeting they are the times of. With a choice, each alternative has its own
+([one train or the other](example/trains.yaml)). The key goes in an entry
+of `meet` written between braces, that of a candidate or of an
+organisation: a panel met by its name sits at its own times, given in
+`panels`, and a team has those of its members. A meeting whose times are by
+date counts for `urgency` as a person whose availability is: the candidate
+who meets somebody on one date only can only come on that date (see
+`urgency`, below). `-check` tells a meeting that does not fit in its own
+times, within the hours of the day and outside the breaks. It does not
+count the people, nor times that are all on closed days; and when a visit
+gathers several choices, an alternative is checked against the meetings
+that are always held, not against the alternatives of the other choices.
+Its silence is no proof that a meeting can be held.
 
 **Joint groups.** A candidate who must meet recruiters of a same group
 **may** meet them in one joint interview, or in separate ones. A recruiter
@@ -953,34 +973,41 @@ or of the groups of recruiters, the schedule meets one at most.
 
 ```yaml
 one-of:
-  - [[Train of 09:20, In the next town from 10:20], [Train of 10:20, In the next town from 11:20]]
+  - [[Train of 08:45, In the next town from 09:45], [Train of 10:45, In the next town from 11:45]]
 
 recruiters:
-  Train of 09:20:
-    availability: 09:05-09:15, 09:20-10:15, 10:20-10:25 # its platform, its ride, its arrival
-  Train of 10:20:
-    availability: 10:05-10:15, 10:20-11:15, 11:20-11:25
-  In the next town from 10:20:
-    availability: 10:20-16:55
-  In the next town from 11:20:
-    availability: 11:20-16:55
+  Train of 08:45:
+  Train of 10:45:
+  In the next town from 09:45:
+    availability: 09:45-16:30
+  In the next town from 11:45:
+    availability: 11:45-16:30
 
 candidates:
   On the platform:
-    meet: {Us: {}, Train of 09:20: {choice: train}, Train of 10:20: {choice: train}}
+    meet:
+      Us: {}
+      Train of 08:45: {choice: train, availability: 08:30-08:40} # its platform
+      Train of 10:45: {choice: train, availability: 10:30-10:40}
     together: true
     duration: 10m
     required: true
-    availability: 09:05-09:15, 10:05-10:15 # the platform of the one, or of the other
   The market:
-    meet: {Us: {}, In the next town from 10:20: {choice: there}, In the next town from 11:20: {choice: there}, Market: {}}
+    meet: {Us: {}, In the next town from 09:45: {choice: there}, In the next town from 11:45: {choice: there}, Market: {}}
     together: true
 ```
 
 Each step of a train is a candidate that meets one train of the two, at the
-hours of that train, and each visit meets the town at the hours one of them
-gets there. Whoever takes a step of the first train then takes no step of
-the second, and no visit at its hours. A choice is a list of two recruiters
+hour that train has for the step, and each visit meets the town at the
+hours one of them gets there. An entry of `meet` may have an `availability`
+of its own, as this one has: the only times that meeting is held, every day
+or by date, within those of the candidate and of the recruiter, so that
+the hour of a step is written once, on the step it is the hour of. Any
+entry may have one, except that of a panel, which has its own, and that of
+a team, which has those of its members (see "The times of a meeting").
+[The whole day](example/trains.yaml) is an example, commented line by line.
+Whoever takes a step of the first train then takes no step of the second,
+and no visit at its hours. A choice is a list of two recruiters
 or more, or of groups of them (`[Early train, Late train]`), and the key is
 a list of choices. The program plans each combination, with an equal share
 of the time or of the moves, and keeps the best schedule. The bounds it
@@ -1104,7 +1131,11 @@ possible, and `urgency` only chooses which ones, so that the candidate who
 can only come on one date is not sacrificed for one who has others. The days
 left are counted on the dates only (whether everybody is free at the same
 time that day is not checked), and the command shows them as `last day`,
-`2 days left`…
+`2 days left`… A meeting whose own times are by date is there on its dates
+only, as a person is. The dates counted are those the file writes: a
+candidate one of whose alternatives is by date, and another free every day,
+is counted on them all the same; and the sittings of a panel are not looked
+at.
 
 `fair-share` shares the meetings out between the candidates, **the worst
 served first**: the share of the meetings a candidate asked for that they
@@ -1819,8 +1850,8 @@ problems, new ones each week, searches a hundred big ones, of up to two
 hundred candidates, and ten of a thousand and more, where no best schedule
 is known but every rule must hold, and opens an issue naming the seed of
 any that fails: `DEEP_FROM=<seed> DEEP_SEEDS=1 go test -run <test> ./planning/`
-plays it again. It runs in four parts side by side, each on its machine
-with a quarter of the problems, and a last job reports for them all; an
+plays it again. It runs in eight parts side by side, each on its machine
+with an eighth of the problems, and a last job reports for them all; an
 exhaustive search that takes more than five minutes on one problem is
 given up, and the problem counted in the report beside the best schedules
 the search missed: neither fails the run. A version tag (`git tag v0.1.0

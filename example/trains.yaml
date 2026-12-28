@@ -1,0 +1,124 @@
+# yaml-language-server: $schema=../schema/problem.schema.json
+#
+# One train or the other: a day in the next town, with two trains to get
+# there, and the program to tell which one the day needs. The model is that
+# of the example of the trip: Us is a "recruiter", and so is every place,
+# each train and the town itself; every visit and every step of a train is
+# a "candidate".
+#
+# Two keys carry the choice, and each does one thing:
+#
+#   - choice, in meet, makes alternatives of the recruiters that name the
+#     same one: a step of a train meets one train of the two. An
+#     alternative may have an availability of its own, the only times that
+#     meeting is held: the platform of the first train is at 08:30, that of
+#     the second at 10:30, each written once, on the step it is the hour
+#     of.
+#   - one-of makes the choice once for the whole day. Without it, every
+#     step would choose for itself, and nothing would keep the platform
+#     from being that of the first train and the ride that of the second.
+#     A group of it is a train and all that goes with it: here the hours we
+#     are in the next town, which are not the same after each.
+#
+# The museum closes at 13:00 and takes an hour and a half: only the first
+# train gets us there in time, so the program takes it, and says so by
+# planning its three steps. Close the museum at 11:00 and no train gets us
+# there in time: it is left out, and the program takes the later train,
+# for a shorter day.
+
+day: 08:00-19:00
+max-gap: unlimited
+
+# The visits first. Then the least time from the first appointment to the
+# last, counted for us and for all that the day holds, the trains and the
+# town among them: the later train, when no visit needs the earlier one.
+objectives: [meetings, recruiter-span]
+
+one-of:
+  - [[Train of 08:45, In the next town from 09:45], [Train of 10:45, In the next town from 11:45]]
+
+recruiters:
+  Us:
+    availability: 08:15-18:00
+  # A train has no hours here: each of its steps gives its own, below.
+  Train of 08:45:
+  Train of 10:45:
+  Train home:
+  # Being in the next town, from getting off one train or the other to the
+  # platform of the train home. Every visit there meets one of the two.
+  In the next town from 09:45:
+    availability: 09:45-16:30
+  In the next town from 11:45:
+    availability: 11:45-16:30
+  # The places, at their opening hours.
+  Museum:
+    availability: 09:00-13:00
+  Market:
+    availability: 09:00-14:00
+  Restaurant:
+    availability: 12:00-14:30
+  Garden:
+    availability: 09:00-18:00
+
+candidates:
+  # A train is three steps: the platform, at its hour; the ride; getting
+  # off. Each is required: the day falls apart without it, and it does not
+  # count as an achievement. Each meets Us and one train of the two, at the
+  # hour that train has for the step.
+  On the platform:
+    meet:
+      Us: {}
+      Train of 08:45: {choice: train, availability: 08:30-08:40}
+      Train of 10:45: {choice: train, availability: 10:30-10:40}
+    together: true
+    duration: 10m
+    required: true
+  The ride:
+    meet:
+      Us: {}
+      Train of 08:45: {choice: train, availability: 08:45-09:35}
+      Train of 10:45: {choice: train, availability: 10:45-11:35}
+    together: true
+    duration: 50m
+    required: true
+  Off the train:
+    meet:
+      Us: {}
+      Train of 08:45: {choice: train, availability: 09:40-09:45}
+      Train of 10:45: {choice: train, availability: 11:40-11:45}
+    together: true
+    duration: 5m
+    required: true
+
+  # The visits: Us, the place, and the town at the hours one of the trains
+  # gets us there. "there" is one choice for each visit; one-of makes it
+  # the same for all of them, and the same as the train.
+  The museum:
+    meet: {Us: {}, Museum: {}, In the next town from 09:45: {choice: there}, In the next town from 11:45: {choice: there}}
+    together: true
+    duration: 1h30
+  The market:
+    meet: {Us: {}, Market: {}, In the next town from 09:45: {choice: there}, In the next town from 11:45: {choice: there}}
+    together: true
+    duration: 45m
+  Lunch:
+    meet: {Us: {}, Restaurant: {}, In the next town from 09:45: {choice: there}, In the next town from 11:45: {choice: there}}
+    together: true
+    duration: 1h
+  The garden:
+    meet: {Us: {}, Garden: {}, In the next town from 09:45: {choice: there}, In the next town from 11:45: {choice: there}}
+    together: true
+    duration: 1h
+
+  # One train home, and no choice: its two steps give their hours the
+  # same way, which is not for the alternatives of a choice only.
+  On the platform, to go home:
+    meet: {Us: {}, Train home: {availability: 16:30-16:40}}
+    together: true
+    duration: 10m
+    required: true
+  The ride home:
+    meet: {Us: {}, Train home: {availability: 16:45-17:35}}
+    together: true
+    duration: 50m
+    required: true

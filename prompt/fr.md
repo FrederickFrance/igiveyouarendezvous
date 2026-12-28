@@ -200,7 +200,13 @@ Entretiens :
   les demander tous ferait voir chacun d'eux au candidat. Dans la forme en
   mapping, donnez aux alternatives le même `choice: <nom>` et le même rang ;
   quand elles sont en des lieux différents (déjeuner au bistro ou au
-  marché), donnez à chacune son `place:`.
+  marché), donnez à chacune son `place:`, et quand elles sont à des heures
+  différentes (un train ou le suivant), donnez à chacune son
+  `availability:`, les seuls moments où cette rencontre peut avoir lieu
+  (toute entrée de `meet` entre accolades peut en avoir une, chaque jour ou
+  par date, sauf celle d'une équipe ou d'un jury rencontré par son nom ;
+  deux plages entre accolades s'écrivent entre guillemets :
+  `{availability: "09:00-10:00, 14:00-15:00"}`).
 
 Réunions, enregistrements et tournages :
 
@@ -294,15 +300,16 @@ Réunions, enregistrements et tournages :
   un candidat à part.
 - **Un train ou l'autre : `one-of`.** Un choix (`choice`) est fait par
   chaque candidat pour lui-même, et ne relie pas un départ à son arrivée.
-  Donnez à chaque train un recruteur dont la disponibilité est ses étapes
-  (`Train de 09:20: {availability: 09:05-09:15, 09:20-10:15,
-  10:20-10:25}`), à chaque étape un choix entre les trains avec les heures
-  des deux (`meet: {Nous: {}, Train de 09:20: {choice: train}, Train de
-  10:20: {choice: train}}`, `availability: 09:05-09:15, 10:05-10:15`), à
-  chaque ville une présence par train, et écrivez en tête `one-of: [[[Train
-  de 09:20, Dans la ville voisine dès 10:20], [Train de 10:20, Dans la
-  ville voisine dès 11:20]]]` : de ces deux groupes, le planning en
-  rencontre alors un, et personne de l'autre.
+  Donnez à chaque train un recruteur sans disponibilité, à chaque étape un
+  choix entre les trains, chacun avec l'heure qu'il a pour cette étape
+  (`meet: {Nous: {}, Train de 08:45: {choice: train, availability:
+  08:30-08:40}, Train de 10:45: {choice: train, availability:
+  10:30-10:40}}` : une entrée de `meet` peut avoir ses propres
+  disponibilités, `availability`, les seuls moments où cette rencontre se
+  tient), à chaque ville une présence par train, et écrivez en tête
+  `one-of: [[[Train de 08:45, Dans la ville voisine dès 09:45], [Train de
+  10:45, Dans la ville voisine dès 11:45]]]` : de ces deux groupes, le
+  planning en rencontre alors un, et personne de l'autre.
 
 Sorties et voyages (le groupe est un recruteur, chaque lieu aussi, chaque
 visite un candidat) :

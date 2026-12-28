@@ -291,7 +291,7 @@ func TestTheDeepWorkflowPlaysThePartsOfTheScript(t *testing.T) {
 	const unlessCancelled = "${{ !cancelled() }}"
 
 	parts := workflow.Jobs["deep"]
-	require.GreaterOrEqual(t, len(parts.Strategy.Matrix.Part), 2, "several parts")
+	require.GreaterOrEqual(t, len(parts.Strategy.Matrix.Part), 8, "four parts were not enough: one ran out of time (issue #97)")
 	require.NotNil(t, parts.Strategy.FailFast)
 	require.False(t, *parts.Strategy.FailFast, "a part that fails does not stop the others")
 

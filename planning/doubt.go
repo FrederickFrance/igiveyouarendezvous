@@ -882,7 +882,317 @@ func (p *Problem) availabilityDoubts(o Options) []Doubt {
 		out = append(out, p.roomDoubt(c, o)...)
 	}
 
+	return append(out, p.timesDoubts(o)...)
+}
+
+// timesDoubts reports the meetings whose own times (Request.Availability)
+// never hold them, whoever comes: within the hours of the day and outside
+// the breaks, no stretch of them is as long as the meeting. Such a meeting
+// is never held — the alternative of a choice that the candidate never
+// has, a train whose hour was mistyped, a sitting shorter than a defence —
+// and nothing else says so: the search simply takes the other, or leaves
+// the candidate out.
+//
+// The people are not counted: a jury that sits when this candidate is
+// away is a jury for the others, and no slip. Nor are times that are all
+// on closed days, or none at all (the file then gave dates outside the
+// period it is planned over, or "none"): nothing there was mistyped, as
+// far as the problem tells. The file knows more (see config.File.Doubts).
+//
+// The length is that of the interview the meeting is held in. For a
+// candidate met by everybody at once (Candidate.Together) it is the one
+// interview they have, as long as its longest part: the part that is
+// always held, with the shortest alternative of each choice, for a meeting
+// that is always held; that part and its own for an alternative or a
+// guest. That interview is within the times of every meeting it holds, so
+// the times of those that are always held are taken together: two of them
+// that never meet for long enough are told once, of both.
+//
+// The times of an entry of meet are told of the candidate, who wrote them.
+// Those of a meeting of an organisation are one line of the file, copied
+// to each delegate, and the meeting is held when one delegate holds their
+// copy: it is told when no copy can be held, once, of the organisation,
+// with the length of the shortest. Those of a panel are its sittings, the
+// same for everybody it hears: they are told once, of the panel, by its
+// name when it has one, for all the meetings of one length.
+func (p *Problem) timesDoubts(o Options) []Doubt {
+	var out []Doubt
+
+	hours := "within the hours of the day"
+	if len(o.Breaks) > 0 {
+		hours += " and outside the breaks"
+	}
+
+	type sitting struct {
+		panel        string
+		named        bool
+		room, length time.Duration
+	}
+
+	var (
+		at       = p.ownTimes(o)
+		sittings []sitting
+		heard    = map[sitting][]int{} // the candidates of each, in the order of the requests
+		// The meetings of the organisations, each with one recruiter (the
+		// alternatives of a choice are as many): told, or that a delegate
+		// can hold; and the length of the shortest copy.
+		shared   = map[[2]int]bool{}
+		shortest = map[[2]int]time.Duration{}
+		orgs     = p.organisationOf()
+	)
+
+	for r := range p.Requests {
+		if req := &p.Requests[r]; req.Shared > 0 {
+			s, length := [2]int{req.Shared, req.Recruiter}, at.length(r)
+			if times, ok := at.times[r]; !ok || room(times) >= length {
+				shared[s] = true
+			}
+
+			if l, ok := shortest[s]; !ok || length < l {
+				shortest[s] = length
+			}
+		}
+	}
+
+	// with names whom the requests are with, as the file names them.
+	with := func(requests ...int) string {
+		names := make([]string, len(requests))
+		for i, q := range requests {
+			names[i] = p.metAs(q)
+		}
+
+		return joinNames(names)
+	}
+
+	for r := range p.Requests {
+		req := &p.Requests[r]
+
+		times, ok := at.times[r]
+		if !ok {
+			continue
+		}
+
+		length := at.length(r)
+		about := p.Candidates[req.Candidate].Name
+
+		switch own, all := room(times), room(intersect(times, at.always(r))); {
+		case own < length && req.sits():
+			s := sitting{p.metAs(r), req.PanelName != "", own, length}
+			if heard[s] == nil {
+				sittings = append(sittings, s)
+			}
+
+			heard[s] = append(heard[s], req.Candidate)
+		case own < length:
+			if s := [2]int{req.Shared, req.Recruiter}; req.Shared > 0 {
+				if shared[s] {
+					continue
+				}
+
+				shared[s], length = true, shortest[s]
+				if k := orgs[req.Candidate]; k >= 0 {
+					about = p.Organisations[k].Name
+				}
+			}
+
+			out = append(out, Doubt{
+				About: about,
+				Text: fmt.Sprintf("meets %s at times given to this meeting that cannot hold it: %s in a row at most %s, "+
+					"and it lasts %s — it is never held", with(r), Length(own), hours, Length(length)),
+			})
+		case all >= length:
+		case at.must[r]:
+			// Each of them holds the interview, and together they do not:
+			// told once, at the first.
+			if others := at.others(r); others[0] > r {
+				out = append(out, Doubt{
+					About: about,
+					Text: fmt.Sprintf("meets %s in one meeting, at times given to each that are never the same for long "+
+						"enough: %s in a row at most %s, and it lasts %s — it is never held",
+						with(append([]int{r}, others...)...), Length(all), hours, Length(length)),
+				})
+			}
+		case room(at.always(r)) < at.visit[req.Candidate]: // told of those that are always held
+		default:
+			out = append(out, Doubt{
+				About: about,
+				Text: fmt.Sprintf("meets %s at times given to this meeting that are never those given to %s for long "+
+					"enough: %s in a row at most %s, and it lasts %s — it is never held",
+					with(r), with(at.others(r)...), Length(all), hours, Length(length)),
+			})
+		}
+	}
+
+	for _, s := range sittings {
+		sit, whom, each, none := "sit together at times that cannot hold their", "meeting with "+p.Candidates[heard[s][0]].Name, "it", "it is never held"
+		if s.named {
+			sit = "sits at times that cannot hold its"
+		}
+
+		switch others := len(heard[s]) - 1; {
+		case others == 1:
+			whom, each, none = "meetings with "+p.Candidates[heard[s][0]].Name+" and "+p.Candidates[heard[s][1]].Name, "each", "none is ever held"
+		case others > 1:
+			whom, each, none = fmt.Sprintf("meetings with %s and %d others", p.Candidates[heard[s][0]].Name, others), "each", "none is ever held"
+		}
+
+		out = append(out, Doubt{
+			About: s.panel,
+			Text: fmt.Sprintf("%s %s: %s in a row at most %s, and %s lasts %s — %s",
+				sit, whom, Length(s.room), hours, each, Length(s.length), none),
+		})
+	}
+
 	return out
+}
+
+// sits tells whether the request is with a panel met as one, whose times
+// are its sittings: a jury met by its name, or several people at once.
+func (r *Request) sits() bool {
+	return r.PanelName != "" || len(r.With) > 0
+}
+
+// metAs names whom request r is with, as the file names them: the panel by
+// its name, with its members, the members when it has none, or the
+// recruiter.
+func (p *Problem) metAs(r int) string {
+	req := &p.Requests[r]
+
+	members := p.groupNames(append([]int{req.Recruiter}, req.With...))
+	if req.PanelName != "" {
+		return req.PanelName + " (" + members + ")"
+	}
+
+	return members
+}
+
+// ownTimes is what timesDoubts reads of the meetings that have times of
+// their own.
+type ownTimes struct {
+	p *Problem
+	o Options
+	// times are those of each such request, within the hours of the day
+	// and outside the breaks. A request whose times are not to be looked
+	// at has none: an error, times that are all on closed days, or none.
+	times map[int][]Interval
+	// must tells the requests that their candidate, met by everybody at
+	// once, always holds in their one interview: neither a guest, nor one
+	// of a choice.
+	must map[int]bool
+	// visit is the shortest that one interview can be, by candidate.
+	visit map[int]time.Duration
+	// fits tells the requests whose times hold their interview alone: the
+	// others are told for themselves, and are not held against the rest.
+	fits map[int]bool
+}
+
+// ownTimes reads the times of the requests that have some.
+func (p *Problem) ownTimes(o Options) ownTimes {
+	at := ownTimes{
+		p: p, o: o, times: map[int][]Interval{}, must: map[int]bool{}, visit: map[int]time.Duration{}, fits: map[int]bool{},
+	}
+
+	breaks := o.everyDay(o.Breaks)
+	one, spare := p.anyOne(), p.spares()
+
+	for r := range p.Requests {
+		req := &p.Requests[r]
+
+		if c := req.Candidate; p.Candidates[c].Together {
+			at.must[r] = !spare[r] && req.Choice == 0 && !one[r]
+
+			if _, ok := at.visit[c]; !ok {
+				at.visit[c] = 0
+				if lengths := p.interviews(c, o); len(lengths) > 0 {
+					at.visit[c] = lengths[0]
+				}
+			}
+		}
+
+		if req.Availability == nil {
+			continue
+		}
+
+		merged, err := normalize(req.Availability, o.days())
+		if err != nil || !slices.ContainsFunc(merged, func(iv Interval) bool { return o.open(iv.Day()) }) {
+			continue // an error is not a doubt, and neither are other days
+		}
+
+		at.times[r] = without(availability(req.Availability, o), breaks)
+	}
+
+	for r, times := range at.times {
+		at.fits[r] = room(times) >= at.length(r)
+	}
+
+	return at
+}
+
+// length returns the length of the interview request r is held in, or the
+// least it can be.
+func (at ownTimes) length(r int) time.Duration {
+	own := at.p.requestDuration(r, at.o)
+
+	c := at.p.Requests[r].Candidate
+	if !at.p.Candidates[c].Together {
+		return own
+	}
+
+	if at.must[r] {
+		return max(own, at.visit[c])
+	}
+
+	// An alternative or a guest: with the part that is always held. A
+	// guest joins an interview that is held without them.
+	always := own
+	for q := range at.p.Requests {
+		if at.must[q] && at.p.Requests[q].Candidate == c {
+			always = max(always, at.p.requestDuration(q, at.o))
+		}
+	}
+
+	if at.p.Requests[r].Choice == 0 {
+		return max(always, at.visit[c])
+	}
+
+	return always
+}
+
+// others lists the requests held in the interview of request r whenever it
+// is, whose own times hold it: those of the same candidate, met by
+// everybody at once, that are always held, but r.
+func (at ownTimes) others(r int) []int {
+	var out []int
+
+	for q := range at.p.Requests {
+		if q != r && at.fits[q] && at.must[q] && at.p.Requests[q].Candidate == at.p.Requests[r].Candidate {
+			out = append(out, q)
+		}
+	}
+
+	return out
+}
+
+// always returns the times of the others of r, taken together: the whole
+// period when there are none.
+func (at ownTimes) always(r int) []Interval {
+	out := []Interval{{Start: 0, End: time.Duration(at.o.days()) * DayLength}}
+
+	for _, q := range at.others(r) {
+		out = intersect(out, at.times[q])
+	}
+
+	return out
+}
+
+// room returns the longest stretch of the times.
+func room(times []Interval) time.Duration {
+	var longest time.Duration
+	for _, iv := range times {
+		longest = max(longest, iv.End-iv.Start)
+	}
+
+	return longest
 }
 
 // cutDoubt reports an availability the hours of the day cut: somebody said

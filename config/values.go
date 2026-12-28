@@ -447,6 +447,11 @@ type Meet struct {
 	// Place, for one of a choice, is where the candidate is met when this
 	// recruiter is the one chosen (see planning.Request.Place).
 	Place string
+	// Availability, when set, is the only times this meeting may be held,
+	// every day or by date, on top of those of the candidate and of the
+	// recruiter (see planning.Request.Availability): the hours of one
+	// train among two, a visit that this guide gives in the morning only.
+	Availability Availability
 }
 
 // Meets lists the recruiters to meet: a list, in any order, or a mapping of
@@ -511,6 +516,89 @@ func (m *Meets) unmarshal(n *yaml.Node) error {
 	return nil
 }
 
+// errMeetValue is a rank or a duration of an entry of meet that is none:
+// readMeet says what an entry may be.
+var errMeetValue = errors.New("neither a rank nor a duration")
+
+// set reads key k of the mapping of an entry of meet, with its value v. A
+// rank or a duration that is none is errMeetValue; the other errors say
+// their line and the recruiter.
+func (m *Meet) set(k, v *yaml.Node) error {
+	var err error
+
+	// An anchor is how a file writes a value once: its alias is read as
+	// the value, as it is for a person. An error is told at the line of
+	// the entry, where the alias is, and not at that of the anchor.
+	line, alias := v.Line, 0
+	if v.Kind == yaml.AliasNode && v.Alias != nil {
+		v, alias = v.Alias, v.Line
+	}
+
+	switch k.Value {
+	case "rank":
+		m.Rank, err = readRank(v)
+	case "duration":
+		m.Duration, err = readMeetDuration(v)
+	case "optional":
+		if m.Optional, err = readBool(v); err != nil {
+			return fmt.Errorf("line %d: %s: optional is true or false", line, m.Recruiter)
+		}
+	case "choice":
+		if m.Choice = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || v.ShortTag() == "!!null" || m.Choice == "" {
+			return fmt.Errorf("line %d: %s: choice names the choice, the same for the recruiters of whom the candidate meets one", line, m.Recruiter)
+		}
+	case "place":
+		if m.Place = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || v.ShortTag() == "!!null" || m.Place == "" {
+			return fmt.Errorf("line %d: %s: place names where the candidate is met with this one of a choice, such as Old town", line, m.Recruiter)
+		}
+	case "availability":
+		if v.ShortTag() == "!!null" {
+			return fmt.Errorf("line %d: %s: availability is when this meeting may be held, such as 08:30-08:40, or by date", line, m.Recruiter)
+		}
+
+		return after(m.Availability.unmarshal(v), m.Recruiter, alias) // the errors of the times say their own line
+	default:
+		// Two spans between braces: the comma ends the value, and the
+		// second span is read as a key.
+		hint := ""
+		if _, err := ParseInterval(k.Value); err == nil {
+			hint = `; between braces, write the time spans between quotes: "09:00-12:00, 14:00-16:00"`
+		}
+
+		return fmt.Errorf("line %d: %s: unknown key %q (known: availability, choice, duration, rank, optional, place)%s",
+			k.Line, m.Recruiter, k.Value, hint)
+	}
+
+	if err != nil {
+		return errMeetValue
+	}
+
+	return nil
+}
+
+// after names whom an error that starts with its line is about, after the
+// line: "line 5: invalid time span" is "line 5: Guide: invalid time span",
+// as the other errors of an entry of meet read. The line is that of the
+// error, or the one given when there is one: that of an alias, for a value
+// whose own lines are those of its anchor.
+func after(err error, name string, at int) error {
+	if err == nil {
+		return nil
+	}
+
+	if rest, ok := strings.CutPrefix(err.Error(), "line "); ok {
+		if line, text, ok := strings.Cut(rest, ": "); ok {
+			if at > 0 {
+				line = strconv.Itoa(at)
+			}
+
+			return fmt.Errorf("line %s: %s: %s", line, name, text)
+		}
+	}
+
+	return fmt.Errorf("%s: %w", name, err)
+}
+
 // readMeet reads one recruiter of a mapping of meet: its value is a rank, a
 // duration, or both in a mapping {rank: 1, duration: 15m}.
 func readMeet(key, value *yaml.Node) (Meet, error) {
@@ -524,35 +612,18 @@ func readMeet(key, value *yaml.Node) (Meet, error) {
 	meet := Meet{Recruiter: key.Value}
 	wrong := fmt.Errorf("line %d: %s: a rank is expected, 1, 2... or X for any time, a duration such as 15m, or both, {rank: 1, duration: 15m}", value.Line, key.Value)
 
+	// An anchor is how a file writes a value once: its alias is read as
+	// the value, here as inside the entry (see Meet.set).
+	if value.Kind == yaml.AliasNode && value.Alias != nil {
+		value = value.Alias
+	}
+
 	if value.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(value.Content); i += 2 {
-			k, v := value.Content[i], value.Content[i+1]
-
-			var err error
-
-			switch k.Value {
-			case "rank":
-				meet.Rank, err = readRank(v)
-			case "duration":
-				meet.Duration, err = readMeetDuration(v)
-			case "optional":
-				if meet.Optional, err = readBool(v); err != nil {
-					return meet, fmt.Errorf("line %d: %s: optional is true or false", v.Line, key.Value)
-				}
-			case "choice":
-				if meet.Choice = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || v.ShortTag() == "!!null" || meet.Choice == "" {
-					return meet, fmt.Errorf("line %d: %s: choice names the choice, the same for the recruiters of whom the candidate meets one", v.Line, key.Value)
-				}
-			case "place":
-				if meet.Place = NormalizeName(v.Value); v.Kind != yaml.ScalarNode || v.ShortTag() == "!!null" || meet.Place == "" {
-					return meet, fmt.Errorf("line %d: %s: place names where the candidate is met with this one of a choice, such as Old town", v.Line, key.Value)
-				}
-			default:
-				return meet, fmt.Errorf("line %d: %s: unknown key %q (known: choice, duration, rank, optional, place)", k.Line, key.Value, k.Value)
-			}
-
-			if err != nil {
+			if err := meet.set(value.Content[i], value.Content[i+1]); errors.Is(err, errMeetValue) {
 				return meet, wrong
+			} else if err != nil {
+				return meet, err
 			}
 		}
 

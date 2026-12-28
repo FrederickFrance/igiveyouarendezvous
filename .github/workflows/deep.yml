@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false # the other parts are worth their report
       matrix:
-        part: [first, second, third, fourth]
+        part: [first, second, third, fourth, fifth, sixth, seventh, eighth]
     permissions:
       contents: read
     steps:
