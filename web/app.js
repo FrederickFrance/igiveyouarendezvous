@@ -129,6 +129,7 @@ const texts = {
     textSummary: "Text output of the program",
     downloadsLabel: "Download:",
     dlSchedule: "the schedule (text)",
+    dlPage: "the page to print (one for each person)",
     dlTable: "the table (CSV, for a spreadsheet)",
     dlPlan: "the plan (JSON)",
     dlRest: "the problem left for later (YAML)",
@@ -223,6 +224,7 @@ const texts = {
     textSummary: "Sortie texte du programme",
     downloadsLabel: "Télécharger :",
     dlSchedule: "le planning (texte)",
+    dlPage: "la page à imprimer (une par personne)",
     dlTable: "le tableau (CSV, pour un tableur)",
     dlPlan: "le plan (JSON)",
     dlRest: "le problème restant (YAML)",
@@ -287,7 +289,7 @@ let startedAt = 0;
 let ticker = 0;
 let status = { key: "loading", args: [] };
 let progressText = "";
-let best = null; // {text, plan, table, rest}: the best schedule so far, while searching
+let best = null; // {text, plan, table, page, rest}: the best schedule so far, while searching
 let lastPlan = ""; // the plan of the last schedule, for "take the last schedule"
 let currentExample = store.get("igy.example") || examples[0].file;
 let loadedExample = ""; // the example as loaded, to follow the language while untouched
@@ -615,7 +617,7 @@ function onMessage(event) {
       onLine(message.line);
       break;
     case "best":
-      best = { text: message.text, plan: message.plan, table: message.table, rest: "" };
+      best = { text: message.text, plan: message.plan, table: message.table, page: message.page, rest: "" };
       showSchedule(best);
       break;
     case "done":
@@ -700,7 +702,8 @@ function plan() {
   // The table separates its columns as a spreadsheet of the language expects:
   // Excel in French reads semicolons.
   const args = ["-timeout", `${limit}s`, "-patience", `${patience}s`, "-progress-json", "-out", "plan.json", "-rest", "rest.yaml",
-    "-csv", "schedule.csv", "-csv-separator", lang === "fr" ? ";" : ","];
+    "-csv", "schedule.csv", "-csv-separator", lang === "fr" ? ";" : ",",
+    "-page", "schedule.html", "-page-lang", lang];
 
   if (chosen.length > 0) {
     args.push("-objectives", chosen.join(","));
@@ -817,7 +820,7 @@ function finish(result) {
 
   const files = result.files || {};
   lastPlan = files["plan.json"] || "";
-  best = { text: result.output, plan: lastPlan, table: files["schedule.csv"] || "", rest: files["rest.yaml"] || "" };
+  best = { text: result.output, plan: lastPlan, table: files["schedule.csv"] || "", page: files["schedule.html"] || "", rest: files["rest.yaml"] || "" };
   showSchedule(best);
 
   if (result.alerts) {
@@ -935,7 +938,7 @@ function oneOf(text) {
   if (lang !== "fr") {
     return text;
   }
-  return text.replace(/one of ([^(),]+(?:, [^(),]+)*) or ([^(),]+)/g, (_, first, last) => `un parmi ${first} ou ${last}`);
+  return text.replace(/one of ([^(),]+(?:, [^(),]+)*) or ([^(),]+)/g, (_, first, last) => `un parmi ${first} et ${last}`);
 }
 
 function showSchedule(result) {
@@ -1103,7 +1106,7 @@ function renderDay({ date, from, to, rows }) {
 
 // ---------- downloads
 
-function renderDownloads({ text, plan, table, rest }) {
+function renderDownloads({ text, plan, table, page, rest }) {
   for (const url of downloadURLs) {
     URL.revokeObjectURL(url);
   }
@@ -1118,6 +1121,7 @@ function renderDownloads({ text, plan, table, rest }) {
 
   const files = [
     ["dlSchedule", "schedule.txt", text, "text/plain"],
+    ["dlPage", "schedule.html", page, "text/html"],
     ["dlTable", "schedule.csv", table, "text/csv"],
     ["dlPlan", "plan.json", plan, "application/json"],
     ["dlRest", "rest.yaml", rest, "text/yaml"],
@@ -1133,7 +1137,12 @@ function renderDownloads({ text, plan, table, rest }) {
 
     const link = document.createElement("a");
     link.href = url;
-    link.download = name;
+    if (key === "dlPage") { // to read, choose whose page it is, and print: opened beside the demo
+      link.target = "_blank";
+      link.rel = "noopener";
+    } else {
+      link.download = name;
+    }
     link.textContent = t(key);
     box.append(link);
   }

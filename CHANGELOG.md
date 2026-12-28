@@ -7,6 +7,37 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.75.0] - 2026-12-28 "April Ryan" 📔
+
+The schedule as a page to read on a phone, to print, or to send to one
+person.
+
+### Added
+
+- **`-page schedule.html` writes the schedule as a page**, day by day: the
+  hours, what is held, with whom and where, then what is not scheduled. It
+  is one file that loads nothing: it opens on a phone without a network,
+  and the browser prints it or saves it as a PDF. A list at the top gives
+  the page of each person, recruiter or candidate.
+
+  The page of a person also tells the journeys (`travel`) and the free
+  time, from half an hour, between two of their appointments of a day; the
+  page of everybody does so too when somebody is in every appointment, as
+  the travellers of a trip are.
+
+- **`-page-for "Anne"`** writes the page of one person alone, to send it to
+  them: it names those they meet or were to meet, and nobody else. A name
+  that is nobody's, or none, is refused before the search. `-page-title` gives the page a title, and
+  `-page-lang fr` puts its words in French.
+
+- **The demo has the page among its downloads**, in the language of the
+  demo.
+
+- For the library, `Problem.Ways` tells the journey between two places, as
+  the search counts it.
+
+No schedule changes: they are those of 0.74.0, seed for seed.
+
 ## [0.74.0] - 2026-12-28 "Goldilocks" 🐻
 
 The history of the search is neither too long nor too short: a share of the

@@ -103,7 +103,7 @@ type files struct {
 	write func(path string, write func(io.Writer) error) error
 	// best, when set (online demo), receives every better schedule found:
 	// as printed, and as a plan file in JSON.
-	best func(text, plan, table string)
+	best func(text, plan, table, page string)
 }
 
 // disk is the file system of the computer.
@@ -116,6 +116,7 @@ type options struct {
 	restPath, outPath, startPath string
 	csvPath                      string
 	csvSeparator                 rune
+	page                         pageOptions // the page of the schedule (see -page)
 	timeout, patience            time.Duration
 	seed                         uint64
 	retime                       float64
@@ -170,6 +171,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.StringVar(&o.startPath, "start", "", "resume from the schedule of this plan file (written by -out)")
 	fs.StringVar(&o.csvPath, "csv", "", "write the schedule as a table to this file, one row per interview, for a spreadsheet")
 
+	fs.StringVar(&o.page.path, "page", "", "write the schedule day by day to this file, a page to read on a phone, print or save as a PDF (.html)")
+	fs.StringVar(&o.page.who, "page-for", "", "with -page: the page of one person alone, a recruiter or a candidate, to send them (default: everybody, each person's page one choice away)")
+	fs.StringVar(&o.page.title, "page-title", "", `with -page: its title (default: "Schedule")`)
+	fs.StringVar(&o.page.lang, "page-lang", "en", `with -page: the language of its words, "en" or "fr"`)
 	separator := fs.String("csv-separator", ",", `with -csv: the separator of the columns, "," or ";" (Excel in French, among others) or "tab"`)
 	shown := fs.String("show-scores", "", `show the scores the candidates give what they get (choose): "screen", "csv" (with -csv) or "both"; none by default, they are the candidates' own`)
 	fs.BoolVar(&o.fixAll, "fix-all", false, "with -start: keep every appointment of the file as it is (once they are announced)")
@@ -189,6 +194,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 
 	o.set = map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { o.set[f.Name] = true })
+	o.page.alone = o.set["page-for"]
 
 	if o.workers < 1 {
 		return nil, errors.New("-workers must be at least 1")
@@ -200,6 +206,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	var err error
 	if o.csvSeparator, err = config.ParseSeparator(*separator); err != nil {
 		return nil, fmt.Errorf("-csv-separator: %w", err)
+	}
+
+	if err := o.page.check(); err != nil {
+		return nil, err
 	}
 
 	switch *shown {
@@ -261,7 +271,7 @@ func (o *options) checkOutputs() error {
 	}
 
 	outputs := []struct{ flag, path string }{
-		{"-out", o.outPath}, {"-csv", o.csvPath}, {"-rest", o.restPath},
+		{"-out", o.outPath}, {"-csv", o.csvPath}, {"-rest", o.restPath}, {"-page", o.page.path},
 		{"-cpuprofile", o.cpuProfile}, {"-memprofile", o.memProfile},
 	}
 
@@ -352,6 +362,11 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		return err
 	}
 
+	// Before the search: a name nobody has would be told at its end.
+	if err := o.page.known(p); err != nil {
+		return err
+	}
+
 	if o.check {
 		return checkProblem(stdout, f, p, opts, pe)
 	}
@@ -403,31 +418,8 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 
 	printSchedule(stdout, p, s, pe, o.scoresShown)
 
-	if o.outPath != "" {
-		if err := o.files.write(o.outPath, func(w io.Writer) error {
-			return config.WritePlan(w, p, s, o.from, o.to, config.FormatOf(o.outPath))
-		}); err != nil {
-			return err
-		}
-	}
-
-	if o.csvPath != "" {
-		if err := o.files.write(o.csvPath, func(w io.Writer) error {
-			return o.writeCSV(w, p, s)
-		}); err != nil {
-			return err
-		}
-	}
-
-	if o.restPath != "" {
-		next, err := f.Next(p, s)
-		if err != nil {
-			return err
-		}
-
-		if err := o.files.write(o.restPath, func(w io.Writer) error { return next.Write(w, config.FormatOf(o.restPath)) }); err != nil {
-			return err
-		}
+	if err := o.writeFiles(f, p, s, pe); err != nil {
+		return err
 	}
 
 	if len(rejected) > 0 {
@@ -781,11 +773,52 @@ func also(first, next func(planning.HistoryChange)) func(planning.HistoryChange)
 	}
 }
 
+// writeFiles writes the files asked for: the plan, the table, the page and
+// what is left to plan.
+func (o *options) writeFiles(f *config.File, p *planning.Problem, s *planning.Schedule, pe period) error {
+	if o.outPath != "" {
+		if err := o.files.write(o.outPath, func(w io.Writer) error {
+			return config.WritePlan(w, p, s, o.from, o.to, config.FormatOf(o.outPath))
+		}); err != nil {
+			return err
+		}
+	}
+
+	if o.csvPath != "" {
+		if err := o.files.write(o.csvPath, func(w io.Writer) error {
+			return o.writeCSV(w, p, s)
+		}); err != nil {
+			return err
+		}
+	}
+
+	if o.page.path != "" {
+		if err := o.files.write(o.page.path, func(w io.Writer) error {
+			return writePage(w, p, s, pe, o.page)
+		}); err != nil {
+			return err
+		}
+	}
+
+	if o.restPath != "" {
+		next, err := f.Next(p, s)
+		if err != nil {
+			return err
+		}
+
+		if err := o.files.write(o.restPath, func(w io.Writer) error { return next.Write(w, config.FormatOf(o.restPath)) }); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // bestReporter returns a progress function that gives o.files.best every
 // better schedule, then calls next, if any.
 func bestReporter(o *options, p *planning.Problem, pe period, next func(planning.Progress)) func(planning.Progress) {
 	return func(pr planning.Progress) {
-		var text, plan, table strings.Builder
+		var text, plan, table, page strings.Builder
 
 		printSchedule(&text, p, pr.Schedule, pe, o.scoresShown)
 
@@ -793,8 +826,12 @@ func bestReporter(o *options, p *planning.Problem, pe period, next func(planning
 			_ = o.writeCSV(&table, p, pr.Schedule) // to a builder: never fails
 		}
 
+		if o.page.path != "" {
+			_ = writePage(&page, p, pr.Schedule, pe, o.page) // the name of -page-for was read before the search
+		}
+
 		if err := config.WritePlan(&plan, p, pr.Schedule, o.from, o.to, config.JSON); err == nil {
-			o.files.best(text.String(), plan.String(), table.String())
+			o.files.best(text.String(), plan.String(), table.String(), page.String())
 		}
 
 		if next != nil {

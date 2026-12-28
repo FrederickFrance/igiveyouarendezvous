@@ -36,7 +36,7 @@ func TestRunInMemory(t *testing.T) {
 		// the arguments of the demo, which draws its curves from the reports
 		[]string{"-patience", "200ms", "-progress-json", "-objectives", "complete-candidates,day-end",
 			"-out", "plan.json", "-rest", "rest.yaml", "-csv", "schedule.csv", "-csv-separator", ";"},
-		string(problem), nil, progress, func(text, plan, table string) {
+		string(problem), nil, progress, func(text, plan, table, _ string) {
 			require.Contains(t, text, "planned with the local search")
 			require.True(t, json.Valid([]byte(plan)), plan)
 			bests, tables = append(bests, plan), append(tables, table)
@@ -244,19 +244,20 @@ func requireRecognised(t *testing.T, demo, line string) {
 }
 
 // A choice is named "one of A, B or C" in the lists of the conclusion, and
-// the demo in French says "un parmi A, B ou C": the two must stay worded
+// the demo in French says "un parmi A, B et C": the two must stay worded
 // alike, or the choice stays in English on a French page.
 func TestTheDemoTranslatesAChoice(t *testing.T) {
 	t.Parallel()
 
 	program, err := os.ReadFile("print.go")
 	require.NoError(t, err)
-	require.Contains(t, string(program), `"one of "+strings.Join(g.names[:n-1], ", ")+" or "+g.names[n-1]`)
+	require.Contains(t, string(program), `grouped(p, requests, "one of", "or")`)
+	require.Contains(t, string(program), `oneOf+" "+strings.Join(g.names[:n-1], ", ")+" "+or+" "+g.names[n-1]`)
 
 	demo, err := os.ReadFile(filepath.Join("..", "..", "web", "app.js"))
 	require.NoError(t, err)
 	require.Contains(t, string(demo), "/one of ([^(),]+(?:, [^(),]+)*) or ([^(),]+)/g")
-	require.Contains(t, string(demo), "`un parmi ${first} ou ${last}`")
+	require.Contains(t, string(demo), "`un parmi ${first} et ${last}`")
 }
 
 // The demo offers the examples that scripts/web.sh copies to the site, and

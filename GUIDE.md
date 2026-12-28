@@ -150,6 +150,10 @@ order decides on an example.
 
 Under the schedule, **Download** offers:
 
+- **the page to print (one for each person)**: the schedule day by day, in
+  a new tab. A list at its top gives the page of one person; the browser
+  prints it, or saves it as a PDF. To send somebody theirs, send that PDF:
+  the page itself holds everybody's;
 - **the table (CSV, for a spreadsheet)**: one row per interview, for Excel
   or a mail merge of the invitations in Word or LibreOffice;
 - **the plan (JSON)**: keep it, it serves to plan again (next section);
