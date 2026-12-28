@@ -53,7 +53,7 @@ func plan(_ js.Value, a []js.Value) any {
 			stderr := &lineWriter{line: func(line string) { progress.Invoke(line) }}
 			result := demoResult(func() (string, map[string]string, error) {
 				return runInMemory(context.Background(), args, problem, inputs, stderr,
-					func(text, plan, table string) { best.Invoke(text, plan, table) })
+					func(text, plan, table, page string) { best.Invoke(text, plan, table, page) })
 			})
 			stderr.Flush()
 

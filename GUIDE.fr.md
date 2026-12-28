@@ -155,6 +155,11 @@ l'ordre décide sur un exemple.
 
 Sous le planning, **Télécharger** propose :
 
+- **la page à imprimer (une par personne)** : le planning jour par jour,
+  dans un nouvel onglet. Une liste, en haut, donne la page d'une seule
+  personne ; le navigateur l'imprime, ou l'enregistre en PDF. Pour envoyer
+  la sienne à quelqu'un, envoyez ce PDF : la page elle-même contient celles
+  de tout le monde ;
 - **le tableau (CSV, pour un tableur)** : une ligne par entretien, pour Excel
   ou un publipostage des convocations dans Word ou LibreOffice ;
 - **le plan (JSON)** : gardez-le, il sert à replanifier (section suivante) ;

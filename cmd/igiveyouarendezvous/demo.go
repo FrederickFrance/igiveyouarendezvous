@@ -16,9 +16,9 @@ import (
 // (a -start plan) come from inputs, by name, and those it writes (-out,
 // -rest) are returned, by name, with what it prints. best, if not nil,
 // receives every better schedule found, as printed, as a JSON plan and, with
-// -csv, as a table.
+// -csv and -page, as a table and as a page.
 func runInMemory(ctx context.Context, args []string, problem string, inputs map[string]string, stderr io.Writer,
-	best func(text, plan, table string),
+	best func(text, plan, table, page string),
 ) (string, map[string]string, error) {
 	outputs := memory{}
 

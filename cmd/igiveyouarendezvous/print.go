@@ -233,6 +233,42 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		return
 	}
 
+	l := leftOf(p, s)
+
+	// A team is one meeting, held whoever came: the members who did not
+	// are said apart, and take nothing from the meetings planned.
+	switch {
+	case len(l.later) == 0 && len(l.guests) == 0 && len(l.teams) == 0: // only the alternatives passed over, or members of teams
+		fmt.Fprintln(w, "\nAll meetings are planned.")
+	case len(l.later) == 0:
+		fmt.Fprintln(w, "\nAll the meetings that were needed are planned.")
+	default:
+		fmt.Fprintf(w, "\nTo plan later: %s\n", byCandidate(p, l.later))
+	}
+
+	if len(l.guests) > 0 {
+		fmt.Fprintf(w, "Guests who are not there: %s\n", byCandidate(p, l.guests))
+	}
+
+	if len(l.teams) > 0 {
+		fmt.Fprintf(w, "Optional meetings with a team, not held: %s\n", byCandidate(p, l.teams))
+	}
+
+	if len(l.members) > 0 {
+		fmt.Fprintf(w, "Team members who are not there: %s\n", byCandidate(p, l.members))
+	}
+
+	printImpossible(w, p, s)
+}
+
+// leftover is what a schedule leaves of the meetings asked, by what it
+// means: the meetings to plan later, the guests who are not there, the
+// members of the teams who are not, and the optional meetings with a team
+// that did not take place.
+type leftover struct{ later, guests, members, teams []planning.Request }
+
+// leftOf sorts the requests schedule s does not hold.
+func leftOf(p *planning.Problem, s *planning.Schedule) leftover {
 	// The requests left are those of the problem that remains, in the same
 	// order. Of the others, the guests are those of a choice nobody made:
 	// an alternative passed over for another one (see Request.Choice) was
@@ -247,47 +283,24 @@ func printLeft(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		}
 	}
 
-	var later, guests, members, teams []planning.Request
+	var l leftover
 
 	for _, r := range s.Unscheduled {
 		switch req := p.Requests[r]; {
 		case len(rest) > 0 && reflect.DeepEqual(rest[0], req):
-			later, rest = append(later, req), rest[1:]
+			l.later, rest = append(l.later, req), rest[1:]
 		case req.Shared > 0: // a meeting of an organisation another delegate held: nobody is missing
 		case req.Choice > 0 && made[choiceOfRequest(p, r)]:
 		case req.Team > 0 && req.OptionalMeeting && !made[choiceOfRequest(p, r)]:
-			teams = append(teams, req)
+			l.teams = append(l.teams, req)
 		case req.Team > 0:
-			members = append(members, req)
+			l.members = append(l.members, req)
 		default:
-			guests = append(guests, req)
+			l.guests = append(l.guests, req)
 		}
 	}
 
-	// A team is one meeting, held whoever came: the members who did not
-	// are said apart, and take nothing from the meetings planned.
-	switch {
-	case len(later) == 0 && len(guests) == 0 && len(teams) == 0: // only the alternatives passed over, or members of teams
-		fmt.Fprintln(w, "\nAll meetings are planned.")
-	case len(later) == 0:
-		fmt.Fprintln(w, "\nAll the meetings that were needed are planned.")
-	default:
-		fmt.Fprintf(w, "\nTo plan later: %s\n", byCandidate(p, later))
-	}
-
-	if len(guests) > 0 {
-		fmt.Fprintf(w, "Guests who are not there: %s\n", byCandidate(p, guests))
-	}
-
-	if len(teams) > 0 {
-		fmt.Fprintf(w, "Optional meetings with a team, not held: %s\n", byCandidate(p, teams))
-	}
-
-	if len(members) > 0 {
-		fmt.Fprintf(w, "Team members who are not there: %s\n", byCandidate(p, members))
-	}
-
-	printImpossible(w, p, s)
+	return l
 }
 
 // meetingsAsked returns the number of meetings problem p asks for: one per
@@ -333,6 +346,26 @@ func choiceOfRequest(p *planning.Problem, r int) choiceOf {
 // appear, each with its recruiters, the alternatives of a choice together:
 // "A (R1, R2), B (R1, one of R2 or R3)".
 func byCandidate(p *planning.Problem, requests []planning.Request) string {
+	lines := grouped(p, requests, "one of", "or")
+	parts := make([]string, len(lines))
+
+	for i, line := range lines {
+		parts[i] = fmt.Sprintf("%s (%s)", line.who, strings.Join(line.with, ", "))
+	}
+
+	return strings.Join(parts, ", ")
+}
+
+// asked is a candidate, or an organisation, and whom they ask to meet, the
+// alternatives of a choice as one.
+type asked struct {
+	who  string
+	with []string
+}
+
+// grouped lists requests as byCandidate writes them, oneOf and or being the
+// words of a choice: "one of R2 or R3".
+func grouped(p *planning.Problem, requests []planning.Request, oneOf, or string) []asked {
 	type group struct {
 		choice int // with the meeting, 0 for a recruiter alone
 		names  []string
@@ -383,7 +416,7 @@ func byCandidate(p *planning.Problem, requests []planning.Request) string {
 		groups[who] = append(groups[who], g)
 	}
 
-	parts := make([]string, len(order))
+	lines := make([]asked, len(order))
 
 	for i, c := range order {
 		var names []string
@@ -392,7 +425,7 @@ func byCandidate(p *planning.Problem, requests []planning.Request) string {
 			if n := len(g.names); n == 1 {
 				names = append(names, g.names[0])
 			} else {
-				names = append(names, "one of "+strings.Join(g.names[:n-1], ", ")+" or "+g.names[n-1])
+				names = append(names, oneOf+" "+strings.Join(g.names[:n-1], ", ")+" "+or+" "+g.names[n-1])
 			}
 		}
 
@@ -403,10 +436,10 @@ func byCandidate(p *planning.Problem, requests []planning.Request) string {
 			name = p.Candidates[c].Name
 		}
 
-		parts[i] = fmt.Sprintf("%s (%s)", name, strings.Join(names, ", "))
+		lines[i] = asked{name, names}
 	}
 
-	return strings.Join(parts, ", ")
+	return lines
 }
 
 // printShortcuts warns about the journeys that a way through other places

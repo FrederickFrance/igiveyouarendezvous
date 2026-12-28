@@ -215,6 +215,10 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-objectives a,b,c` | objectives by priority, overriding the problem file |
 | `-out plan.yaml` | also write the schedule to a plan file, to resume from it with `-start` |
 | `-csv schedule.csv` | also write the schedule as a table, one row per interview (date, start, end, candidate, recruiters, fixed), for Excel or a mail merge of the invitations |
+| `-page schedule.html` | also write the schedule day by day, as a page to read on a phone, print, or save as a PDF from the browser (see below) |
+| `-page-for "Ann"` | with `-page`: the page of one person alone, a recruiter or a candidate, to send them |
+| `-page-title "Three days by the sea"` | with `-page`: its title (default: `Schedule`) |
+| `-page-lang fr` | with `-page`: the language of its words, `en` (default) or `fr` |
 | `-csv-separator ";"` | the separator of the table: `,` (default), `;` (what Excel expects in French) or `tab` |
 | `-show-scores screen` | show the scores the candidates give what they get (`choose`): `screen`, `csv` (a column of the table of `-csv`) or `both`; none by default, they are the candidates' own |
 | `-start plan.yaml` | start from this schedule instead of from scratch (see below) |
@@ -252,6 +256,19 @@ people available at no time of the period, then the candidates and
 recruiters never free together long enough. They stay in the
 problem file of the next period and will come back every time until the
 availabilities change.
+
+**A page to read or to print.** `-page schedule.html` writes the schedule
+day by day: the times, what is held, with whom and where, then what is not
+planned. It is one file that loads nothing, so it opens on a phone without
+a network, and the browser prints it or saves it as a PDF. A list at its
+top gives the page of each person, a recruiter or a candidate. The page of
+a person also tells the journeys (`travel`) and the free time, from half an
+hour on, between two of their appointments of a day, the lunch break included; everybody's does when
+somebody holds every appointment, such as the travellers of a trip. The
+journeys from `starts-at` and to `ends-at` are not told, nor the scores.
+Everybody's page holds everybody's appointments, whichever is shown: to
+send somebody theirs and nothing of the others', write it alone with
+`-page-for "Ann"`. It names those Ann meets or was to meet, and nobody else.
 
 ## The problem file
 

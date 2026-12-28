@@ -45,7 +45,7 @@ onmessage = async (event) => {
           args,
           inputs,
           (line) => postMessage({ type: "line", line }),
-          (text, plan, table) => postMessage({ type: "best", text, plan, table }),
+          (text, plan, table, page) => postMessage({ type: "best", text, plan, table, page }),
         ),
         exited.then(() => ended),
       ]);

@@ -75,7 +75,7 @@ func TestTheDemoShowsTheScoresAlongTheWay(t *testing.T) {
 
 	_, written, err := runInMemory(t.Context(),
 		[]string{"-patience", "200ms", "-out", "plan.json", "-csv", "schedule.csv", "-show-scores", "both"},
-		choosing, nil, io.Discard, func(_, _, table string) { tables = append(tables, table) })
+		choosing, nil, io.Discard, func(_, _, table, _ string) { tables = append(tables, table) })
 	require.NoError(t, err)
 	require.NotEmpty(t, tables)
 

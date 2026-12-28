@@ -229,6 +229,10 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-objectives a,b,c` | objectifs par priorité, à la place de ceux du fichier problème |
 | `-out plan.yaml` | écrit aussi le planning dans un fichier plan, pour reprendre avec `-start` |
 | `-csv planning.csv` | écrit aussi le planning en tableau, une ligne par entretien (date, début, fin, candidat, recruteurs, figé), pour Excel ou un publipostage des convocations |
+| `-page planning.html` | écrit aussi le planning jour par jour, en une page à lire sur un téléphone, à imprimer ou à enregistrer en PDF depuis le navigateur (voir plus bas) |
+| `-page-for "Anne"` | avec `-page` : la page d'une seule personne, recruteur ou candidat, pour la lui envoyer |
+| `-page-title "Trois jours à la mer"` | avec `-page` : son titre (par défaut : `Schedule`, ou `Planning` en français) |
+| `-page-lang fr` | avec `-page` : la langue de ses mots, `en` (par défaut) ou `fr` |
 | `-csv-separator ";"` | le séparateur du tableau : `,` (par défaut), `;` (ce qu'attend Excel en français) ou `tab` |
 | `-show-scores screen` | montre les notes que les candidats donnent à ce qu'ils obtiennent (`choose`) : `screen` (à l'écran), `csv` (une colonne du tableau de `-csv`) ou `both` (les deux) ; aucune par défaut, elles appartiennent aux candidats |
 | `-start plan.yaml` | part de ce planning au lieu de partir de zéro (voir plus bas) |
@@ -267,6 +271,21 @@ période, puis les candidats et recruteurs jamais libres ensemble assez
 longtemps. Elles restent dans le fichier problème de la
 période suivante et reviendront à chaque fois tant que les disponibilités ne
 changent pas.
+
+**Une page à lire ou à imprimer.** `-page planning.html` écrit le planning
+jour par jour : les heures, ce qui se tient, avec qui et où, puis ce qui
+n'est pas planifié. C'est un seul fichier qui ne charge rien : il s'ouvre
+sur un téléphone sans réseau, et le navigateur l'imprime ou l'enregistre en
+PDF. Une liste, en haut, donne la page de chaque personne, recruteur ou
+candidat. La page d'une personne dit aussi les trajets (`travel`) et le
+temps libre, à partir d'une demi-heure, entre deux de ses rendez-vous d'un
+même jour (pause déjeuner comprise) ; celle de tout le monde aussi quand quelqu'un est de tous les
+rendez-vous, comme les voyageurs d'un séjour. Les trajets depuis `starts-at`
+et jusqu'à `ends-at` n'y sont pas, ni les notes. La page de tout le monde
+contient les rendez-vous de tous, quelle que soit celle qui est affichée :
+pour envoyer la sienne à quelqu'un, et rien de celles des autres,
+écrivez-la seule avec `-page-for "Anne"`. Elle nomme les personnes qu'Anne
+rencontre ou devait rencontrer, et personne d'autre. `-page-lang fr` la met en français.
 
 ## Le fichier problème
 
