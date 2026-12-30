@@ -165,7 +165,10 @@ the new schedule is not worse than the current one, or than the one of so
 many moves ago (*late acceptance hill climbing*) — three hundredths of the
 moves of the search, from 100 to 1,000 of them: accepting a slightly worse
 schedule now and then gets the search out of dead ends. A move that had to
-take candidates out again is accepted on the first ground only.
+take candidates out again is accepted on the first ground only. A few times
+on the way, the search goes back to the best schedule it found and forgets
+what it was before, to search around it (`go-back`, among the settings of
+the profiles).
 
 There are two other kinds of moves. A re-timing takes a whole day, keeps
 who meets whom and packs the interviews as tight as they go. A wave takes
@@ -1463,13 +1466,13 @@ half-days, the output says when the candidates of each leave: `leave at
   on `example/jobfair.yaml`, with `-seed 1 -workers 2 -iterations 20000`:
   ```
   move            tried       made       kept     better       best
-  kempe            4041       4041       4041          0          0
-  swap             7230       7230       3164         83          2
-  reassign        14456      11311      11311        347         10
-  chain            5199        157        157        157          3
-  retime           6229       6229       6229          0          0
-  wave             6687       6022       6022          3          0
-  ruin             5010       5010       3327          8          1
+  kempe            3929       3929       3929          0          0
+  swap             7168       7168       2973         43          2
+  reassign        14410      11223      11223        216         10
+  chain            5291         87         87         87          3
+  retime           8981       8981       8981          0          0
+  wave             6923       6271       6271          3          0
+  ruin             2341       2341       1540          4          1
   ```
   It goes to the standard error output too, and changes nothing in the
   search. Under the table comes a line for each history shortened
@@ -1503,6 +1506,7 @@ half-days, the output says when the candidates of each leave: `leave at
   compound: 0       # a share, from 0 to 1, of what the moves above leave: a candidate left out comes in where another gives way
   block: 0          # a share, from 0 to 1, of what the moves above leave: interviews that touch move together
   history-share: 0.03 # a share, from 0 to 1, of the moves of a search: its history is no longer; 0: no share
+  go-back: 3        # how many times the search goes back to its best schedule on the way; 0: never
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
   profile. With `-moves`, which shows what each kind of move did, it is the
@@ -1567,6 +1571,22 @@ half-days, the output says when the candidates of each leave: `leave at
   the problems it was measured on, in the same time, it gave schedules
   neither better nor worse than the search without it: a setting to try,
   too, and no part of the default profile.
+
+  `go-back` has each search go back to its best schedule on the way, at
+  equal parts of its moves or of its time (with neither `-iterations` nor a
+  time limit, never), and forget the history of the acceptance. Keeping a
+  move that is no worse than the schedule of a while ago is how the search
+  leaves a dead end, and also how it drifts away from the best schedule it
+  found, for good when time is short. After the first return, a quarter of
+  the way in, it keeps nothing worse than the schedule it went back to, but
+  for a shake (`stall`), and each return takes the best found since for
+  limit: it looks for a good place first, then makes the most of the best one. A
+  search that ends sooner, by its patience for one, may not have gone back.
+  It is part of the default profile since
+  0.81.0, three times, with one worker or several, and in the demo. It was
+  measured with paired seeds and a rule of decision written first: better
+  schedules on many problems, and worse on none. `go-back: 0` gives the
+  search there was before.
 
   `history-share` bounds the history of the acceptance by a share of the
   moves of a search. A move is kept when the schedule is no worse than it

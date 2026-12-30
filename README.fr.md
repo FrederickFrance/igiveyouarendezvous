@@ -176,7 +176,10 @@ planning n'est pas pire que le courant, ou que celui d'il y a un
 certain nombre de mouvements (*late acceptance hill climbing*) : 3 % de ceux
 que fera la recherche, entre 100 et 1 000. Accepter de temps en temps un
 planning un peu moins bon sort la recherche des impasses. Un mouvement qui a
-dû ressortir des candidats n'est accepté qu'au premier titre.
+dû ressortir des candidats n'est accepté qu'au premier titre. Quelques fois
+en chemin, la recherche revient au meilleur planning qu'elle a trouvé et
+oublie ce qui précédait, pour chercher autour (`go-back`, parmi les réglages
+des profils).
 
 Il y a deux autres sortes de mouvements. Un re-horodatage prend une journée
 entière, garde qui rencontre qui et resserre les entretiens autant que
@@ -1545,13 +1548,13 @@ average (morning 10:32, afternoon 15:32)`.
   `-seed 1 -workers 2 -iterations 20000` :
   ```
   move            tried       made       kept     better       best
-  kempe            4041       4041       4041          0          0
-  swap             7230       7230       3164         83          2
-  reassign        14456      11311      11311        347         10
-  chain            5199        157        157        157          3
-  retime           6229       6229       6229          0          0
-  wave             6687       6022       6022          3          0
-  ruin             5010       5010       3327          8          1
+  kempe            3929       3929       3929          0          0
+  swap             7168       7168       2973         43          2
+  reassign        14410      11223      11223        216         10
+  chain            5291         87         87         87          3
+  retime           8981       8981       8981          0          0
+  wave             6923       6271       6271          3          0
+  ruin             2341       2341       1540          4          1
   ```
   Cela va aussi sur la sortie d'erreur, et ne change rien à la recherche.
   Sous le tableau vient une ligne par historique raccourci
@@ -1585,6 +1588,7 @@ average (morning 10:32, afternoon 15:32)`.
   compound: 0       # une part, de 0 à 1, de ce que laissent les coups ci-dessus : un candidat écarté entre là où un autre lui cède la place
   block: 0          # une part, de 0 à 1, de ce que laissent les coups ci-dessus : des entretiens qui se touchent se déplacent ensemble
   history-share: 0.03 # une part, de 0 à 1, des coups d'une recherche : son historique n'est pas plus long ; 0 : pas de part
+  go-back: 3        # combien de fois la recherche revient à son meilleur planning en chemin ; 0 : jamais
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
   passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
@@ -1658,6 +1662,24 @@ average (morning 10:32, afternoon 15:32)`.
   été mesuré, à temps égal, il n'a donné des plannings ni meilleurs ni moins
   bons que la recherche sans lui : c'est aussi un réglage à essayer, et il
   ne fait pas partie du profil par défaut.
+
+  `go-back` fait revenir chaque recherche à son meilleur planning en
+  chemin, à parts égales de ses coups ou de son temps (sans `-iterations` ni
+  limite de temps, jamais), et oublier l'historique de l'acceptation. Garder
+  un coup qui n'est pas moins bon que le planning d'il y a un moment, c'est
+  ainsi que la recherche sort d'une impasse, et ainsi aussi qu'elle
+  s'éloigne du meilleur planning trouvé, pour de bon quand le temps est
+  court. Après le premier retour, au quart du chemin, elle ne garde plus rien
+  de moins bon que le planning auquel elle est revenue, sauf une secousse
+  (`stall`), et chaque retour prend pour limite le meilleur trouvé depuis :
+  elle cherche d'abord un bon endroit, puis tire le meilleur parti du meilleur.
+  Une recherche qui s'arrête plus tôt, par sa patience par exemple, peut
+  n'être jamais revenue. Cela fait partie du profil par
+  défaut depuis la 0.81.0, trois fois, avec un worker ou plusieurs, et dans
+  la démo. Ce choix a été mesuré avec des graines appariées et une règle de
+  décision écrite d'avance : de meilleurs plannings sur beaucoup de
+  problèmes, et de moins bons sur aucun. `go-back: 0` rend la recherche
+  d'avant.
 
   `history-share` borne l'historique de l'acceptation par une part des
   coups d'une recherche. Un coup est gardé quand le planning n'est pas
