@@ -32,12 +32,13 @@ stall: 500
 shake: 7
 noise: 0
 ruin: 4
+go-back: 5
 long-start: true
 `), "forums")
 	require.NoError(t, err)
 	require.Equal(t, planning.Profile{
 		Name: "forums", Retime: 0.4, Wave: 0, Exact: 0.05, Kempe: 0, Swap: 0.1, Reassign: 0.25, Chain: 0.6,
-		Recompose: 3, CutFrom: 0, History: 2500, HistoryShare: 0.2, Stall: 500, Shake: 7, Noise: 0, Ruin: 4, LongStart: true,
+		Recompose: 3, CutFrom: 0, History: 2500, HistoryShare: 0.2, Stall: 500, Shake: 7, Noise: 0, Ruin: 4, GoBack: 5, LongStart: true,
 	}, pr)
 
 	pr, err = config.ReadProfile([]byte("name: patient\nbase: default\nstall: 90000\n"), "file")
@@ -102,6 +103,19 @@ long-start: true
 	_, err = config.ReadProfile([]byte("block: 2\n"), "wrong")
 	require.ErrorContains(t, err, "block is a share, between 0 and 1")
 
+	// The search goes back to its best schedule three times by default,
+	// another number with the key, and never with nought, said in a file.
+	require.Equal(t, 3, planning.DefaultProfile().GoBack)
+
+	for file, times := range map[string]int{"go-back: 9\n": 9, "go-back: 0\n": 0} {
+		pr, err = config.ReadProfile([]byte(file), "back")
+		require.NoError(t, err)
+
+		want = planning.DefaultProfile()
+		want.Name, want.GoBack = "back", times
+		require.Equal(t, want, pr)
+	}
+
 	// A share of the moves bounds the history of a search with a time
 	// limit: three hundredths by default, another with the key, and none
 	// with nought, said in a file.
@@ -150,6 +164,8 @@ func TestAWrongProfileFileIsRefused(t *testing.T) {
 		{"shake: -1\n", "shake is from 0 to 1000 moves, not -1"},
 		{"noise: -2\n", "noise is one in how many candidates, 0 for never, not -2"},
 		{"ruin: 0\n", "ruin is at least 1 candidate, not 0"},
+		{"go-back: -1\n", "go-back is how many times the search goes back to its best schedule, from 0 to 1000, not -1"},
+		{"go-back: 1001\n", "from 0 to 1000, not 1001"},
 		{"recompose: -1\n", "recompose is one in how many moves, 0 for never, not -1"},
 		{"base: nimble\n", `no such profile: "nimble"; the profiles are default`},
 		{"history: many\n", "line 1: cannot construct !!str `many` into int"},

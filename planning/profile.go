@@ -124,6 +124,14 @@ type Profile struct {
 	// place, which no single interview leaves without opening a wait.
 	// Nought never does.
 	Block float64
+	// GoBack is how many times a search goes back to its best schedule on the
+	// way, at equal parts of its moves or of its time, and forgets the history
+	// of the acceptance (see goBack): it then keeps nothing worse than that
+	// schedule, but for a shake (see Stall). Nought never does, nor does a
+	// search given neither moves nor a time limit. A search that ends before
+	// its moves or its time, by its patience for one, may go back less often,
+	// or not at all.
+	GoBack int
 	// GrowStart makes the search start, from an empty schedule, with half
 	// of the candidates, in the order of the construction: they are placed
 	// and refined, and the search moves them alone for a stage, the others
@@ -160,6 +168,7 @@ func DefaultProfile() Profile {
 		CutFrom:      DefaultCutFrom,
 		History:      lahcHistory,
 		HistoryShare: historyShare,
+		GoBack:       goBackTimes,
 		Stall:        stallMoves,
 		Shake:        kickMoves,
 		Noise:        noiseRate,
@@ -191,10 +200,11 @@ func ProfileNamed(name string) (Profile, error) {
 
 // maxHistory bounds the late acceptance history, which holds that many
 // scores for each worker; maxShake the moves of a shake, kept whatever
-// they cost.
+// they cost; maxGoBack the returns to the best schedule.
 const (
 	maxHistory = 1_000_000
 	maxShake   = 1000
+	maxGoBack  = 1000
 )
 
 // Validate tells whether the settings of the profile hold.
@@ -240,6 +250,8 @@ func (pr Profile) Validate() error {
 		return fmt.Errorf("%w: shake is from 0 to %d moves, not %d", errProfile, maxShake, pr.Shake)
 	case pr.Noise < 0:
 		return fmt.Errorf("%w: noise is one in how many candidates, 0 for never, not %d", errProfile, pr.Noise)
+	case pr.GoBack < 0 || pr.GoBack > maxGoBack:
+		return fmt.Errorf("%w: go-back is how many times the search goes back to its best schedule, from 0 to %d, not %d", errProfile, maxGoBack, pr.GoBack)
 	case pr.Ruin < 1:
 		return fmt.Errorf("%w: ruin is at least 1 candidate, not %d", errProfile, pr.Ruin)
 	}

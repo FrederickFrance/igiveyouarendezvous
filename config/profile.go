@@ -21,6 +21,7 @@ var profileKeys = shape{
 	"block":      nil,
 	// a share of the moves for the history
 	"history-share": nil,
+	"go-back":       nil,
 }
 
 // profileFile is a profile file: the settings it changes on its base.
@@ -47,6 +48,7 @@ type profileFile struct {
 	Block     *float64 `yaml:"block"`
 
 	HistoryShare *float64 `yaml:"history-share"`
+	GoBack       *int     `yaml:"go-back"`
 }
 
 // ReadProfile reads a profile of the search (see planning.Profile), in
@@ -63,6 +65,7 @@ type profileFile struct {
 //	compound: 0.05  # a share: a candidate left out comes in where another gives way
 //	block: 0.05     # a share: interviews that touch move together
 //	history-share: 0 # a share of the moves of a search bounds its history; 0: none does
+//	go-back: 0      # how many times the search goes back to its best schedule; 0: never
 func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	doc, err := parse(data)
 	if err != nil {
@@ -114,7 +117,7 @@ func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	for _, s := range []struct {
 		to   *int
 		from *int
-	}{{&pr.Recompose, f.Recompose}, {&pr.CutFrom, f.CutFrom}, {&pr.History, f.History}, {&pr.Stall, f.Stall}, {&pr.Shake, f.Shake}, {&pr.Noise, f.Noise}, {&pr.Ruin, f.Ruin}} {
+	}{{&pr.Recompose, f.Recompose}, {&pr.CutFrom, f.CutFrom}, {&pr.History, f.History}, {&pr.Stall, f.Stall}, {&pr.Shake, f.Shake}, {&pr.Noise, f.Noise}, {&pr.Ruin, f.Ruin}, {&pr.GoBack, f.GoBack}} {
 		if s.from != nil {
 			*s.to = *s.from
 		}

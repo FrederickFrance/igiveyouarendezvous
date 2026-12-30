@@ -293,16 +293,17 @@ type Progress struct {
 // Search plans the period with a local search in pure Go: a greedy
 // construction, then moves accepted when the schedule is not worse than the
 // current one or than the one of so many moves ago (late acceptance hill
-// climbing; Burke & Bykov, 2017). A move re-times a whole day, or takes one
-// interview out and puts it back with its neighbours pushed apart (a wave),
-// or removes some candidates, at random or among related ones, and inserts
-// them back in the best place (ruin and recreate; Schrimpf et al., 2000;
-// Shaw, 1998), or, one in ten, exchanges two times of a day along a chain
-// of interviews (see SearchOptions.Kempe). The search gives more moves to
-// the kind that lately improved the schedule most for the work it took
-// (Ropke & Pisinger, 2006). The objectives are compared lexicographically
-// (Ehrgott, 2005): the first one decides, the next one only breaks ties,
-// and so on.
+// climbing; Burke & Bykov, 2017). A few times on the way, the search goes
+// back to the best schedule it has found (Profile.GoBack). A move re-times
+// a whole day, or takes one interview out and puts it back with its
+// neighbours pushed apart (a wave), or removes some candidates, at random
+// or among related ones, and inserts them back in the best place (ruin and
+// recreate; Schrimpf et al., 2000; Shaw, 1998), or, one in ten, exchanges
+// two times of a day along a chain of interviews (see SearchOptions.Kempe).
+// The search gives more moves to the kind that lately improved the schedule
+// most for the work it took (Ropke & Pisinger, 2006). The objectives are
+// compared lexicographically (Ehrgott, 2005): the first one decides, the
+// next one only breaks ties, and so on.
 //
 // The schedule improves with time but its optimality is not proven, except
 // for objectives that reach a bound: everybody served, for instance, or the
@@ -1200,6 +1201,12 @@ type searcher struct {
 	// all, and the lengths before and after (see
 	// SearchOptions.HistoryChanged).
 	shortened func(given bool, made, expected, from, to int)
+	// wentBack counts the returns to the best schedule (see goBack) of a run,
+	// and backFrom and backTime are when it started and the time it had,
+	// nought without a time limit.
+	wentBack int
+	backFrom time.Time
+	backTime time.Duration
 }
 
 // tellHistories has each searcher tell a history it makes again to told,
@@ -2174,6 +2181,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 	s.current = s.snapshot()
 	s.best = s.current
 	s.startHistory(ctx, so)
+	s.startGoingBack(ctx)
 
 	improved, settled := time.Now(), 0
 
@@ -2223,6 +2231,10 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 
 		if s.thawDue(it, settled, so.Iterations) {
 			s.thaw() // the seats gather chose have given what they could
+		}
+
+		if s.goBackDue(it, so.Iterations) {
+			s.goBack()
 		}
 
 		if it-settled > s.prof.Stall { // stuck: shake the schedule, whatever it costs

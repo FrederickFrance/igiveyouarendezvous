@@ -7,6 +7,37 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.81.0] - 2026-12-30 "Leonard Shelby" 📸
+
+The search goes back to its best schedule on the way: better schedules in
+the same time.
+
+### Added
+
+- **The search goes back to its best schedule**, three times on the way by
+  default, the first after a quarter of it, and forgets what it was before.
+  To leave a dead end, the search keeps a move that is no worse than the
+  schedule of a while ago: that is also how it drifts away from the best
+  schedule it found, for good when time is short. It now does so for a
+  quarter of its moves or of its time, to find a good place, then makes the
+  most of the best schedule it has, and keeps nothing worse than the one it
+  went back to.
+
+  It was measured before it was made the default, with paired seeds and a
+  rule of decision written first: better schedules on many problems, and
+  worse on none.
+
+  It holds with one worker as with several, and in the demo, but not for a
+  search that its patience ends in its first quarter. **The schedules of a
+  seed are not those of 0.80.0**; a search given its moves (`-iterations`)
+  still gives one schedule for a seed.
+
+- **The setting `go-back` of a profile** (`-move-profile-file`): how many
+  times it goes back, `0` for never, which gives the schedules of 0.80.0,
+  seed for seed.
+
+For the library: `Profile.GoBack`.
+
 ## [0.80.0] - 2026-12-30 "Hannibal Lecter" 🍷
 
 Dinners and groups: tables held with enough guests, couples, people kept
