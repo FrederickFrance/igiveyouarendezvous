@@ -1209,10 +1209,13 @@ soit pas sacrifié à celui qui en a d'autres.
 Les jours restants ne comptent que les dates (on ne vérifie pas que tout le
 monde est libre en même temps ce jour-là), et la commande les affiche en
 `last day`, `2 days left`… Une rencontre dont les heures propres sont
-données par date n'est là qu'à ses dates, comme une personne. Les dates
-comptées sont celles que le fichier écrit : un candidat dont une
-alternative est par date et une autre libre tous les jours est quand même
-compté sur elles ; et les séances d'un jury ne sont pas regardées.
+données par date n'est là qu'à ses dates, comme une personne, et un jury
+rencontré par son nom n'est là qu'aux dates de ses séances, une équipe
+à celles où les membres dont elle a besoin sont là. Un choix limite
+le candidat quand trop peu de ses alternatives sont là tous les jours pour
+le nombre demandé : entre un train à date et un bus tous les jours, il n'est
+pas urgent pour autant. Un candidat à qui il ne
+reste aucune date ne l'est pas non plus : personne ne peut le servir.
 
 `fair-share` répartit les rencontres entre les candidats, **les moins bien
 servis d'abord** : la part des rencontres qu'il a demandées qu'obtient un

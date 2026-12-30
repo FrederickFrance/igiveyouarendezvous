@@ -137,15 +137,15 @@ candidates:
     availability: {2026-11-03: none, 2026-11-05: 08:00-12:00, 2026-11-06: 08:00-12:00}
   E: {meetings: [{with: [R1, R2]}]}     # limited by R2 in the meeting, as B
   F: {meet: {R1: {}, R2: {optional: true}}} # R2 a guest, who is not needed: never limited
-  G: {meetings: [{with: [R1, [R2, R3]]}]} # R3 will do for R2: every date counts
+  G: {meetings: [{with: [R1, [R2, R3]]}]} # R3 will do for R2, and is there every day: never limited
 `))
 	require.NoError(t, err)
 
 	for date, want := range map[string][]int{
-		"2026-11-03": {0, 2, 2, 1, 2, 0, 4},
-		"2026-11-04": {0, 1, 2, 1, 1, 0, 3},
-		"2026-11-05": {0, 1, 1, 1, 1, 0, 2},
-		"2026-11-06": {0, 0, 1, 0, 0, 0, 1},
+		"2026-11-03": {0, 2, 2, 1, 2, 0, 0},
+		"2026-11-04": {0, 1, 2, 1, 1, 0, 0},
+		"2026-11-05": {0, 1, 1, 1, 1, 0, 0},
+		"2026-11-06": {0, 0, 1, 0, 0, 0, 0},
 		"2026-11-07": {0, 0, 0, 0, 0, 0, 0},
 	} {
 		p, _, err := f.Problem(date, "")

@@ -1075,10 +1075,13 @@ type ownTimes struct {
 	// and outside the breaks. A request whose times are not to be looked
 	// at has none: an error, times that are all on closed days, or none.
 	times map[int][]Interval
-	// must tells the requests that their candidate, met by everybody at
-	// once, always holds in their one interview: neither a guest, nor one
-	// of a choice.
+	// must tells the requests always held in one interview with others:
+	// those of a candidate met by everybody at once, and those of the
+	// members of a panel (Problem.Panels), but for a guest and for one of
+	// a choice.
 	must map[int]bool
+	// panel is the panel of those members, from 1.
+	panel map[int]int
 	// visit is the shortest that one interview can be, by candidate.
 	visit map[int]time.Duration
 	// fits tells the requests whose times hold their interview alone: the
@@ -1090,6 +1093,7 @@ type ownTimes struct {
 func (p *Problem) ownTimes(o Options) ownTimes {
 	at := ownTimes{
 		p: p, o: o, times: map[int][]Interval{}, must: map[int]bool{}, visit: map[int]time.Duration{}, fits: map[int]bool{},
+		panel: map[int]int{},
 	}
 
 	breaks := o.everyDay(o.Breaks)
@@ -1106,6 +1110,10 @@ func (p *Problem) ownTimes(o Options) ownTimes {
 				if lengths := p.interviews(c, o); len(lengths) > 0 {
 					at.visit[c] = lengths[0]
 				}
+			}
+		} else if req.Meeting == 0 && len(req.With) == 0 && !spare[r] && req.Choice == 0 && !one[r] {
+			if k := slices.IndexFunc(p.Panels, func(g []int) bool { return slices.Contains(g, req.Recruiter) }); k >= 0 {
+				at.must[r], at.panel[r] = true, k+1
 			}
 		}
 
@@ -1135,6 +1143,12 @@ func (at ownTimes) length(r int) time.Duration {
 
 	c := at.p.Requests[r].Candidate
 	if !at.p.Candidates[c].Together {
+		for q := range at.p.Requests { // with the rest of the panel, if any
+			if at.panel[r] > 0 && at.panel[q] == at.panel[r] && at.p.Requests[q].Candidate == c {
+				own = max(own, at.p.requestDuration(q, at.o))
+			}
+		}
+
 		return own
 	}
 
@@ -1160,12 +1174,13 @@ func (at ownTimes) length(r int) time.Duration {
 
 // others lists the requests held in the interview of request r whenever it
 // is, whose own times hold it: those of the same candidate, met by
-// everybody at once, that are always held, but r.
+// everybody at once or by a panel, that are always held, but r.
 func (at ownTimes) others(r int) []int {
 	var out []int
 
 	for q := range at.p.Requests {
-		if q != r && at.fits[q] && at.must[q] && at.p.Requests[q].Candidate == at.p.Requests[r].Candidate {
+		if q != r && at.fits[q] && at.must[q] && at.panel[q] == at.panel[r] &&
+			at.p.Requests[q].Candidate == at.p.Requests[r].Candidate && (at.panel[r] > 0 || at.must[r] || at.p.Candidates[at.p.Requests[r].Candidate].Together) {
 			out = append(out, q)
 		}
 	}

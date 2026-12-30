@@ -743,3 +743,93 @@ candidates:
 		require.ElementsMatch(t, []int{0, 1}, s.Interviews[0].Recruiters, "seed %d", seed)
 	}
 }
+
+// Who limits the days a candidate has left. A choice does when all its
+// alternatives are by date, and not when one of them is there every day; a
+// panel met by its name is there on the dates of its sittings and of all
+// its members; a team on those of the members it cannot do without, or of
+// any one of them when it needs none in particular.
+func TestWhoLimitsTheDaysLeft(t *testing.T) {
+	t.Parallel()
+
+	f, err := Parse([]byte(`
+from: 2027-12-13
+to: 2027-12-17
+day: 08:00-18:00
+panels:
+  Jury: {members: [Ed, Flo], availability: {2027-12-13: 08:00-12:00, 2027-12-14: 08:00-12:00}}
+  Late jury: {members: [Flo], availability: {2027-12-13: 08:00-12:00, 2027-12-14: 08:00-12:00, 2027-12-17: 08:00-12:00}}
+teams:
+  All: {members: [Ann, Bob]}
+  With Ann: {members: [Ann, Bob], required: [Ann]}
+  Any: {members: [Ann, Bob], required: []}
+  Any or free: {members: [Ann, Desk], required: []}
+recruiters:
+  Train:
+  Bus:
+  Desk: {availability: 09:00-10:00}
+  Ed: {availability: {2027-12-14: 08:00-18:00, 2027-12-15: 08:00-18:00}}
+  Flo:
+  Ann: {availability: {2027-12-13: 08:00-18:00, 2027-12-14: 08:00-18:00}}
+  Bob: {availability: {2027-12-14: 08:00-18:00, 2027-12-15: 08:00-18:00}}
+candidates:
+  A train or a bus: {meet: {Train: {choice: ride, availability: {2027-12-13: 09:00-10:00}}, Bus: {choice: ride}}}
+  Two trains: {meet: {Train: {choice: ride, availability: {2027-12-13: 09:00-10:00}}, Bus: {choice: ride, availability: {2027-12-16: 09:00-10:00}}}}
+  A bus and two dates:
+    meet: {Train: {choice: ride, availability: {2027-12-13: 09:00-10:00}}, Bus: {choice: ride}}
+    availability: {2027-12-13: 08:00-18:00, 2027-12-14: 08:00-18:00}
+  Jury: {meet: [Jury]}
+  Late jury: {meet: [Late jury]}
+  Whole team: {meet: [All]}
+  Team of Ann: {meet: [With Ann]}
+  Any member: {meet: [Any]}
+  Any member or the desk: {meet: [Any or free]}
+  Never: {meet: [Ed], availability: {2027-12-13: 08:00-18:00}}
+  Every day: {meet: [Desk]}
+`))
+	require.NoError(t, err)
+
+	p, _, err := f.Problem(string(f.From), string(f.To))
+	require.NoError(t, err)
+
+	left := map[string]int{}
+	for _, c := range p.Candidates {
+		left[c.Name] = c.DaysLeft
+	}
+
+	require.Equal(t, map[string]int{
+		"A train or a bus":       0, // any day, by bus
+		"Two trains":             2,
+		"A bus and two dates":    2, // their own dates, the bus on both
+		"Jury":                   1, // the 14th: it sits then, and Ed is there
+		"Late jury":              3, // the 17th too, a date written nowhere else
+		"Whole team":             1, // the 14th
+		"Team of Ann":            2,
+		"Any member":             3,
+		"Any member or the desk": 0,
+		"Never":                  0,
+		"Every day":              0,
+	}, left)
+}
+
+// A date the file closes, or one without interviews that day of the week,
+// is no day left, whoever would be there.
+func TestAClosedDateIsNoDayLeft(t *testing.T) {
+	t.Parallel()
+
+	f, err := Parse([]byte(`
+from: 2027-12-13
+to: 2027-12-19
+day: 08:00-18:00
+closed: [2027-12-14]
+weekdays: [mon, tue, wed, thu, fri]
+recruiters: {Ann: }
+candidates:
+  Monday, Tuesday and Sunday: {meet: [Ann], availability: {2027-12-13: 08:00-18:00, 2027-12-14: 08:00-18:00, 2027-12-19: 08:00-18:00}}
+`))
+	require.NoError(t, err)
+
+	p, _, err := f.Problem(string(f.From), string(f.To))
+	require.NoError(t, err)
+	require.Equal(t, 1, p.Candidates[0].DaysLeft, "the Monday")
+}
