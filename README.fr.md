@@ -354,6 +354,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `rooms` | `0` | nombre maximal d'entretiens en même temps, quels qu'en soient les participants : les salles, les tables ou les stands dont on dispose (`0` : sans limite) |
 | `break-spread` | aucun | écart maximal entre les nombres de pauses des recruteurs, parmi ceux qui ont au moins deux entretiens (`2` : personne n'attend plus de deux fois plus souvent qu'un autre) ; aucun : sans limite |
 | `precedences` | aucune | candidats à tenir dans l'ordre : des paires de noms, `[[a, b], [a, c]]` demandant que `a` soit fini avant que `b` et `c` commencent (voir plus bas) |
+| `apart` | aucun | candidats qui ne sont jamais à la même séance chez un recruteur qui a une `capacity` : des groupes de noms, `[[a, b], [c, d, e]]` |
 | `objectives` | voir plus bas | objectifs, le plus important d'abord |
 | `recruiters.<nom>.duration` | `duration` | durée des entretiens avec ce recruteur ; un entretien commun dure autant que sa plus longue partie |
 | `recruiters.<nom>.availability` | `day` | plages du recruteur (`none` : absent), chaque jour ou par date (voir plus bas) |
@@ -362,6 +363,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.ends-at` | aucun | où il est à la fin de ses journées, écrit de la même façon : un entretien dans un lieu est fini le temps du trajet jusque-là avant la fin de sa journée |
 | `recruiters.<nom>.continuous` | `false` | pour un invité : une fois parti des visites d'un jour, il ne revient pas ce jour-là (voir les invités, plus bas) |
 | `recruiters.<nom>.capacity` | `1` | combien de candidats il reçoit à la fois, en une même séance, comme un exercice collectif (voir [Recrutement](#recrutement)) |
+| `recruiters.<nom>.min-capacity` | `1` | avec une `capacity` : le plus petit nombre de places prises pour qu'une séance ait lieu ; avec moins, elle n'a pas lieu |
 | `recruiters.<nom>.max-meetings` | aucune | le plus de rencontres tenues avec lui sur la période, une par candidat qui le demande, sans compter celles où un jury l'amène : les entretiens qu'une entreprise veut tenir à un forum |
 | `recruiters.<nom>.min-meetings` | aucune | le moins de rencontres tenues avec lui que demande `recruiter-shortfall`, comptées de la même façon |
 | `recruiters.<nom>.desks` | `1` | combien d'entretiens il tient à la fois, chacun à un bureau, avec un candidat à lui : une entreprise venue à plusieurs représentants (voir [Recrutement](#recrutement)) |
@@ -376,6 +378,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `candidates.<nom>.together` | `false` | `true` : une réunion, tous les recruteurs à la fois en un seul entretien, ou rien (voir [Par usage](#par-usage)) |
 | `candidates.<nom>.place` | aucun | où l'on rencontre le candidat, comme la ville d'un tournage ; aucun : pas de trajet vers lui ni depuis lui, comme un appel (voir plus bas) |
 | `candidates.<nom>.track` | aucun | ce pour quoi il vient, comme le poste : chez un recruteur qui a une `capacity`, seuls les candidats du même track partagent une séance |
+| `candidates.<nom>.seats` | `1` | les places qu'il prend chez un recruteur qui a une `capacity` : `2` pour un couple invité d'un bloc |
 | `travel` | aucun | les trajets entre les lieux : `default`, et `journeys`, comme `[Paris, Lyon, 2h]` (voir plus bas) |
 
 Une clé inconnue (une faute de frappe), un recruteur inconnu ou un nom donné
@@ -894,10 +897,46 @@ s'enchaîne avec ses entretiens en tête à tête chez les autres recruteurs ;
 pour le recruteur et pour les salles, une séance compte une fois. À la
 reprise d'un planning (`-start`), une séance déjà annoncée garde ses places
 libres : les candidats planifiés ensuite peuvent encore la rejoindre. Un
-tel recruteur siège seul : pas d'entretien commun, pas de jury, ni invité
-ni alternative d'un choix. Les journées d'un problème à séances ne sont pas
+tel recruteur siège seul : pas d'entretien commun, pas de jury, pas
+d'invité ; mais on peut choisir entre plusieurs (voir [Dîners et
+groupes](#dîners-et-groupes)). Les journées d'un problème à séances ne sont pas
 re-horodatées d'un bloc : celles des recruteurs peuvent en sortir un peu
 moins rangées. Voir [example/fr/sitting.yaml](example/fr/sitting.yaml).
+
+### Dîners et groupes
+
+Un dîner, une table de joueurs ou un atelier est un recruteur qui a une
+`capacity`, et les convives sont les candidats :
+
+```yaml
+apart:
+  - [Iris, Jonas]                # pas à la même table, quel que soit le soir
+objectives: [complete-candidates, encounters]
+recruiters:
+  Dîner du lundi: {capacity: 6, min-capacity: 4, availability: {2027-03-08: 20:00-22:00}}
+  Dîner du mardi: {capacity: 6, min-capacity: 4, availability: {2027-03-09: 20:00-22:00}}
+candidates:
+  Ada et Bert:
+    seats: 2                     # un couple : deux chaises
+    choose: {count: 1, among: [Dîner du lundi, Dîner du mardi]}
+```
+
+`min-capacity` est le plus petit nombre de places prises pour qu'un dîner ait
+lieu : avec moins de monde il n'a pas lieu, et ceux qui y venaient sont
+placés ailleurs ou laissés de côté. Un dîner déjà annoncé (`-start`, figé) a
+lieu quel que soit le nombre de convives. `seats` compte les chaises de ceux
+qu'on invite d'un bloc, un couple ou une famille, dans les deux nombres.
+`apart` sépare des convives à table, et ne dit rien de leurs autres
+rendez-vous. `choose` fait venir un convive à quelques-uns des soirs, ceux
+qui arrangent le planning, `meet` à ceux qu'il nomme.
+
+`encounters`, parmi les objectifs, compte les paires de convives qui ont été
+à la même table au moins une fois, et en veut le plus possible : deux
+convives qui se retrouvent trois fois comptent pour une paire, donc les
+tables se mélangent. Il est prouvé le meilleur quand chacun a vu autant de
+têtes nouvelles que ses places le permettent. Pour plusieurs tables à la même
+heure, écrivez un recruteur par table. Voir
+[example/fr/dinners.yaml](example/fr/dinners.yaml).
 
 ### Réunions, enregistrements et tournages
 
@@ -1179,6 +1218,7 @@ choix d'un candidat ont des lieux.
 | `regret` | répartit équitablement les préférences : abaisse le regret du candidat le moins bien servi, ce qu'il obtient au-dessus du mieux qu'il pouvait avoir, puis celui du suivant, et ainsi de suite (voir [Recrutement](#recrutement)) |
 | `preferences` | minimise les notes que les candidats donnent à ce qu'ils obtiennent (`choose`), additionnées : 1 est la meilleure, et un choix non tenu compte sa plus mauvaise note |
 | `recruiter-shortfall` | minimise les rencontres qui manquent pour amener chaque recruteur à son `min-meetings` ; en premier, il fait des minimums des règles partout où ils peuvent être tenus |
+| `encounters` | maximise les paires de candidats réunies au moins une fois à une même séance, chez un recruteur qui a une `capacity` (voir [Dîners et groupes](#dîners-et-groupes)) |
 | `panel-spread` | minimise l'écart entre le jury qui tient le plus d'entretiens et celui qui en tient le moins, parmi les jurys nommés (`panels`) : des journées de même longueur ; un jury que personne ne rencontre n'en tient aucun |
 | `candidate-wait` | minimise l'attente des candidats entre deux entretiens d'une même journée (utile quand `max-gap` n'est pas `0`) |
 | `candidate-breaks` | minimise le nombre de fois où un candidat attend entre deux entretiens d'une même journée, chaque attente comptée une fois quelle qu'en soit la durée |
@@ -2083,7 +2123,9 @@ d'entretiens de CSPLib (`preferences` et `regret` ; Simonis, s.d.), le
 moindre regret de chacun étant trouvé par la méthode hongroise (Kuhn,
 1955), qui rend aussi d'un coup, au mieux, les entretiens que quelques
 recruteurs tiennent par ces choix à leurs candidats : un très grand
-voisinage exploré exactement (Ahuja et al., 2002) ; et un recruteur plein
+voisinage exploré exactement (Ahuja et al., 2002) ; faire se rencontrer le
+plus de convives possible, table après table, est le problème des golfeurs
+sociables de CSPLib (`encounters` ; Harvey, s.d.) ; et un recruteur plein
 est donné à un candidat qui le note mieux le long d'une chaîne de places,
 chaque candidat du chemin prenant, à l'un de ses créneaux, une alternative
 qu'il note aussi bien ou mieux, jusqu'à un recruteur qui a de la place :
@@ -2127,6 +2169,10 @@ préférences complexes des salons professionnels (Ernst et al., 2008).
 - Harvey, N. J. A., Ladner, R. E., Lovász, L., & Tamir, T. (2006).
   Semi-matchings for bipartite graphs and load balancing. *Journal of
   Algorithms, 59*(1), 53–78. https://doi.org/10.1016/j.jalgor.2005.01.003
+- Harvey, W. (n.d.). CSPLib problem 010: Social golfers problem. In
+  C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.),
+  *CSPLib: A problem library for constraints*.
+  http://www.csplib.org/Problems/prob010
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015

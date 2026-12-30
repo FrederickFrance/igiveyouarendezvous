@@ -540,6 +540,6 @@ func withoutLater(all []planning.Objective) []planning.Objective {
 	return slices.DeleteFunc(all, func(o planning.Objective) bool {
 		return o == planning.MaxFairShare || o == planning.MinChanges || o == planning.MinChangedAgendas ||
 			o == planning.MaxRecruiterFairShare || o == planning.MinRecruiterLoad ||
-			o == planning.MinPreferences || o == planning.MinRegret || o == planning.MinShortfall
+			o == planning.MinPreferences || o == planning.MinRegret || o == planning.MinShortfall || o == planning.MaxEncounters
 	})
 }

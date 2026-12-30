@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../schema/problem.schema.json
+#
+# Four dinners in a week, and guests who should meet as many of the others
+# as they can. A dinner is a recruiter who receives several guests at once
+# (capacity), and is not held for a handful (min-capacity). Each guest
+# comes to two of the four, whichever suit the plan (choose). A couple is
+# one guest who takes two seats (seats), and two guests are never at the
+# same table (apart). The objective encounters counts the pairs of guests
+# who sat together at least once.
+
+from: 2027-03-08
+to: 2027-03-11
+day: 20:00-22:00
+duration: 2h
+max-gap: unlimited
+
+apart:
+  - [Iris, Jonas]                # not at the same table, whatever the evening
+
+objectives: [complete-candidates, encounters]
+
+recruiters:
+  Monday dinner:    {capacity: 6, min-capacity: 4, availability: {2027-03-08: 20:00-22:00}}
+  Tuesday dinner:   {capacity: 6, min-capacity: 4, availability: {2027-03-09: 20:00-22:00}}
+  Wednesday dinner: {capacity: 6, min-capacity: 4, availability: {2027-03-10: 20:00-22:00}}
+  Thursday dinner:  {capacity: 6, min-capacity: 4, availability: {2027-03-11: 20:00-22:00}}
+
+candidates:
+  Ada and Bert:
+    seats: 2                     # a couple: two chairs
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}
+  Cleo:
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}
+  Dov:
+    availability: {2027-03-08: 20:00-22:00, 2027-03-10: 20:00-22:00, 2027-03-11: 20:00-22:00}
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}
+  Edda:
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}
+  Finn:
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}
+  Greta:
+    availability: {2027-03-09: 20:00-22:00, 2027-03-10: 20:00-22:00, 2027-03-11: 20:00-22:00}
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}
+  Hal:
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}
+  Iris:
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}
+  Jonas:
+    choose: {count: 2, among: [Monday dinner, Tuesday dinner, Wednesday dinner, Thursday dinner]}

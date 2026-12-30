@@ -67,6 +67,10 @@ func TestTheCountersAgreeWithThePlans(t *testing.T) {
 func requireCounters(t *testing.T, s *searcher, seed uint64, move int) {
 	t.Helper()
 
+	if s.sit != nil { // counted by sitting, which the tests of the sittings check
+		return
+	}
+
 	where := func(what string) string {
 		return what + ", seed " + itoa(seed) + " after move " + itoa(uint64(move))
 	}

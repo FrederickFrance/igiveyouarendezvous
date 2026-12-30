@@ -107,7 +107,11 @@ func TestTheSittingsAreKeptThroughTheMoves(t *testing.T) {
 						continue
 					}
 
-					want[pl.start] = sitting{want[pl.start].n + 1, opt.length, s.track[c], int32(opt.place), opt.comp}
+					was := want[pl.start]
+					want[pl.start] = sitting{
+						n: was.n + 1, length: opt.length, track: s.track[c], place: int32(opt.place), comp: opt.comp,
+						seats: was.seats + s.takes[c], who: append(was.who, int32(c)),
+					}
 					busy.set(pl.start, pl.start+opt.length, true)
 				}
 			}
@@ -118,7 +122,7 @@ func TestTheSittingsAreKeptThroughTheMoves(t *testing.T) {
 				require.Equal(t, want[u].n, st.n, "seed %d, move %d, slot %d", seed, i, u)
 
 				if st.n > 0 {
-					require.Equal(t, want[u], st, "seed %d, move %d, slot %d", seed, i, u)
+					require.Equal(t, inOrderOfWho(want[u]), inOrderOfWho(st), "seed %d, move %d, slot %d", seed, i, u)
 
 					sittings++
 					shared += min(1, st.n-1)
@@ -265,7 +269,7 @@ func TestAFixedSittingCountsOnce(t *testing.T) {
 		third := seatWith(t, s, 1, 0)
 
 		if off == 0 {
-			require.Equal(t, sitting{n: 2, length: 2, track: s.track[0], place: -1}, s.sit[0][1])
+			require.Equal(t, sitting{n: 2, length: 2, track: s.track[0], place: -1, seats: 2, who: []int32{0, 2}, kept: true}, s.sit[0][1])
 			require.True(t, s.free(third, 1), "a seat is left")
 
 			continue
@@ -434,4 +438,12 @@ func TestTheEngineAndTheScoreboardAgreeOnSittings(t *testing.T) {
 
 	require.Positive(t, lone, "schedules with a sitting that is all a recruiter holds")
 	require.Positive(t, continuous, "schedules where a recruiter who may not come back holds several sittings")
+}
+
+// inOrderOfWho is a sitting with those who sit in it in the order of the
+// candidates, and not in that of their coming.
+func inOrderOfWho(st sitting) sitting {
+	st.who = slices.Sorted(slices.Values(st.who))
+
+	return st
 }

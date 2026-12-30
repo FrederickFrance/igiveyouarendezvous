@@ -335,6 +335,7 @@ candidates:
 | `rooms` | `0` | most interviews at the same time, whoever attends them: the rooms, tables or booths there are (`0`: no limit) |
 | `break-spread` | none | how far the recruiters' numbers of breaks may differ, among those with at least two interviews (`2`: nobody waits more than two times more often than anybody else); none: no limit |
 | `precedences` | none | candidates to hold in order: pairs of names, `[[a, b], [a, c]]` asking for `a` to be over before `b` and before `c` begin (see below) |
+| `apart` | none | candidates who never sit together with a recruiter who has a `capacity`: groups of names, `[[a, b], [c, d, e]]` |
 | `objectives` | see below | objectives, the most important first |
 | `recruiters.<name>.duration` | `duration` | length of the interviews with this recruiter; a joint interview lasts as long as its longest part |
 | `recruiters.<name>.availability` | `day` | time spans of the recruiter (`none`: absent), every day or by date (see below) |
@@ -343,6 +344,7 @@ candidates:
 | `recruiters.<name>.ends-at` | none | where they are at the end of their days, written the same way: an interview at a place is over by the journey to there before the end of their day |
 | `recruiters.<name>.continuous` | `false` | for a guest: once away from the visits of a day, they stay away that day (see the guests, below) |
 | `recruiters.<name>.capacity` | `1` | how many candidates they receive at once, in one sitting, such as a group exercise (see [Recruiting](#recruiting)) |
+| `recruiters.<name>.min-capacity` | `1` | with a `capacity`: the fewest seats a sitting is held with; with fewer, it is not held |
 | `recruiters.<name>.max-meetings` | none | the most meetings held with them over the period, one per candidate who asks for them, not counting those where a panel brings them along: the interviews a company wants at a job fair |
 | `recruiters.<name>.min-meetings` | none | the fewest meetings held with them that `recruiter-shortfall` asks for, counted the same way |
 | `recruiters.<name>.desks` | `1` | how many interviews they hold at once, each at a desk of its own with a candidate of its own: a company with several representatives (see [Recruiting](#recruiting)) |
@@ -357,6 +359,7 @@ candidates:
 | `candidates.<name>.together` | `false` | `true`: a meeting, all the recruiters at once in one interview, or not at all (see [By use](#by-use)) |
 | `candidates.<name>.place` | none | where the candidate is met, such as the city of a shoot; none: no journey to or from them, such as a call (see below) |
 | `candidates.<name>.track` | none | what they come for, such as the job: with a recruiter who has a `capacity`, only candidates of the same track sit together |
+| `candidates.<name>.seats` | `1` | the seats they take with a recruiter who has a `capacity`: `2` for a couple invited as one |
 | `travel` | none | the journeys between the places: `default`, and `journeys`, such as `[Paris, Lyon, 2h]` (see below) |
 
 An unknown key (a typo), an unknown recruiter or a name given twice is an
@@ -845,10 +848,43 @@ goes along with their interviews one to one with the other recruiters; for
 the recruiter and for the rooms, a sitting counts once. When a schedule is
 resumed (`-start`), a sitting already announced keeps its free seats, and
 the candidates planned later may still join it. Such a recruiter sits
-alone: no joint interview, no panel, not a guest, not one of a choice. The
+alone: no joint interview, no panel, not a guest; but one may choose
+between several of them (see [Dinners and groups](#dinners-and-groups)). The
 days of a problem with sittings are not re-timed as a whole, so the
 recruiters' days may come out a little less tidy. See
 [example/sitting.yaml](example/sitting.yaml).
+
+### Dinners and groups
+
+A dinner, a table of players or a workshop is a recruiter with a `capacity`,
+and the guests are the candidates:
+
+```yaml
+apart:
+  - [Iris, Jonas]                # not at the same table, whatever the evening
+objectives: [complete-candidates, encounters]
+recruiters:
+  Monday dinner:  {capacity: 6, min-capacity: 4, availability: {2027-03-08: 20:00-22:00}}
+  Tuesday dinner: {capacity: 6, min-capacity: 4, availability: {2027-03-09: 20:00-22:00}}
+candidates:
+  Ada and Bert:
+    seats: 2                     # a couple: two chairs
+    choose: {count: 1, among: [Monday dinner, Tuesday dinner]}
+```
+
+`min-capacity` is the fewest seats taken for a dinner to be held: with fewer
+guests it is not held, and they are placed elsewhere or left out. One
+announced already (`-start`, fixed) is held whoever comes. `seats` counts
+the chairs of those invited as one, a couple or a family, against both
+numbers. `apart` keeps people from one table, and says nothing of their
+other appointments. `choose` lets a guest come to some of the evenings,
+whichever suit the plan, `meet` to those named.
+
+`encounters`, among the objectives, counts the pairs of guests who sat at the
+same table at least once, and raises it: two who meet three times count as
+one pair, so the tables mix. It is proven the best when everybody has as
+many new faces as their seats allow. For several tables at the same hour,
+write a recruiter for each. See [example/dinners.yaml](example/dinners.yaml).
 
 ### Meetings, recordings and shoots
 
@@ -1120,6 +1156,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `regret` | share the preferences out fairly: lower the regret of the worst-served candidate, what they get above the best they could have, then of the next, and so on (see [Recruiting](#recruiting)) |
 | `preferences` | minimise the scores the candidates give what they get (`choose`), summed: 1 is the best, and a choice not held counts its worst score |
 | `recruiter-shortfall` | minimise the meetings missing to bring each recruiter to their `min-meetings`; first, it makes the minimums rules wherever they can be kept |
+| `encounters` | maximise the pairs of candidates who sit together at least once, with a recruiter who has a `capacity` (see [Dinners and groups](#dinners-and-groups)) |
 | `panel-spread` | minimise the difference between the jury that holds the most interviews and the one that holds the least, among the juries by name (`panels`): days of the same length; a jury nobody meets holds none |
 | `candidate-wait` | minimise the time candidates wait between two interviews of a day (useful when `max-gap` is not `0`) |
 | `candidate-breaks` | minimise the times a candidate is left waiting between two interviews of a day, counting each wait once however long it lasts |
@@ -1971,7 +2008,9 @@ assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
 also gives the interviews a few recruiters hold by such choices back to
 their candidates the best way at once: a very large-scale neighbourhood
-searched exactly (Ahuja et al., 2002); and a recruiter who is full is given
+searched exactly (Ahuja et al., 2002); as many guests as can be meeting
+one another, table after table, is the social golfer problem of CSPLib
+(`encounters`; Harvey, n.d.); and a recruiter who is full is given
 to a candidate who scores them better along a chain of places, each
 candidate on the way taking, at one of their times, an alternative they
 score as well or better, up to a recruiter with room: an ejection chain
@@ -2015,6 +2054,10 @@ trade events (Ernst et al., 2008).
 - Harvey, N. J. A., Ladner, R. E., Lovász, L., & Tamir, T. (2006).
   Semi-matchings for bipartite graphs and load balancing. *Journal of
   Algorithms, 59*(1), 53–78. https://doi.org/10.1016/j.jalgor.2005.01.003
+- Harvey, W. (n.d.). CSPLib problem 010: Social golfers problem. In
+  C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.),
+  *CSPLib: A problem library for constraints*.
+  http://www.csplib.org/Problems/prob010
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015

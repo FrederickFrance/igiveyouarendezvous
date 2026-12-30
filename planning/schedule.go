@@ -127,6 +127,7 @@ func (s *Schedule) Remaining(p *Problem) *Problem {
 		Organisations: p.Organisations,
 		Travel:        p.Travel,
 		Precedences:   p.Precedences,
+		Apart:         p.Apart,
 		Links:         p.Links,
 	}
 
@@ -699,6 +700,10 @@ func checkOverlaps(p *Problem, s *Schedule) error {
 		return err
 	}
 
+	if err := checkTablesHeld(p, s); err != nil {
+		return err
+	}
+
 	return checkRecruiterGaps(p, s)
 }
 
@@ -723,7 +728,7 @@ func checkSittings(p *Problem, s *Schedule) error {
 		}
 
 		for i, a := range list {
-			seated := 1
+			seated := p.seatsTaken(a.Candidate)
 
 			for k, b := range list {
 				if k == i || a.Start >= b.End || b.Start >= a.End {
@@ -743,14 +748,14 @@ func checkSittings(p *Problem, s *Schedule) error {
 					return fmt.Errorf("%s receives %s and %s together, who are not at the same place", r.Name, ca.Name, cb.Name)
 				}
 
-				seated++
+				seated += p.seatsTaken(b.Candidate)
 			}
 
 			if seats := seatsOf(p, a); seated > seats && len(a.Recruiters) > 1 {
-				return fmt.Errorf("%s receive %d candidates at %s, and have room for %d together",
-					recruiterNames(p, a.Recruiters), seated, Clock(a.Start), seats)
+				return fmt.Errorf("%s receive %s at %s, and have room for %d together",
+					recruiterNames(p, a.Recruiters), p.seatedText(seated), Clock(a.Start), seats)
 			} else if seated > seats {
-				return fmt.Errorf("%s receives %d candidates at %s, and has room for %d", r.Name, seated, Clock(a.Start), seats)
+				return fmt.Errorf("%s receives %s at %s, and has room for %d", r.Name, p.seatedText(seated), Clock(a.Start), seats)
 			}
 		}
 	}
@@ -1647,6 +1652,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return recruitersUsed(o, s, false) + waitScore(p, s, MinRecruiterBreaks)
 	case MinPanelSpread:
 		return panelSpread(p, s)
+	case MaxEncounters:
+		return encounters(p, s)
 	case MaxCompleteCandidates, MaxPriorities, MaxUrgency:
 		return completeCount(p, cr, held)
 	case MaxMeetings:
