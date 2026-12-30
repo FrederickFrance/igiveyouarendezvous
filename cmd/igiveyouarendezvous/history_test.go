@@ -38,6 +38,7 @@ func TestTheProgramTellsAHistoryMadeAgain(t *testing.T) {
 duration: 30m
 max-gap: unlimited
 min-gap: 2m
+objectives: [meetings, earliest]
 recruiters: {R1: , R2: , R3: , R4: }
 candidates:
   C00: {meet: [R1, R3, R4]}

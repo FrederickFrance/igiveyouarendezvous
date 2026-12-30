@@ -78,7 +78,7 @@ func (s *searcher) loadBounds(b []int) {
 		load[h] = int(fixed / time.Minute)
 	}
 
-	most, sure := s.heldBefore(b)
+	most, sure := s.heldBefore(b, s.loadFrom)
 	seated := make([]int, len(load)) // [recruiter]: the slots of the candidates they receive several at once
 
 	var tasks []loadTask
@@ -90,7 +90,7 @@ func (s *searcher) loadBounds(b []int) {
 
 		people, groups := s.sharers(c)
 
-		least, ok := s.leastTimes(c, most, people, groups)
+		least, ok := s.leastTimes(c, most, people, groups, false)
 		if !ok {
 			continue
 		}
@@ -134,15 +134,15 @@ func (s *searcher) loadBounds(b []int) {
 	}
 }
 
-// heldBefore tells what the criteria before those of MinRecruiterLoad
-// hold when they are at their bounds b: whether every candidate has as
+// heldBefore tells what the criteria before the one at upto hold when they
+// are at their bounds b: whether every candidate has as
 // many meetings as a plan of theirs can hold (see mostMeetings), and which
 // candidates are complete for sure.
-func (s *searcher) heldBefore(b []int) (most bool, sure []bool) {
+func (s *searcher) heldBefore(b []int, upto int) (most bool, sure []bool) {
 	sure = make([]bool, len(s.needMask))
 	able := func(c int) bool { return s.needMask[c] != 0 && s.possible[c]&s.needMask[c] == s.needMask[c] }
 
-	for i, cr := range s.crit[:s.loadFrom] {
+	for i, cr := range s.crit[:upto] {
 		switch {
 		case cr.required:
 			for c := range sure {
@@ -247,12 +247,19 @@ func (s *searcher) sharers(c int) (people []int, groups [][]int) {
 // leastTimes returns the least time, in slots, that the plans of candidate
 // c take of each of people, then of each of groups as a whole: over the
 // plans that hold all the candidate needs and, with most, as many meetings
-// as a plan can (see mostMeetings). It is not ok for a candidate with too
-// many parts to tabulate.
-func (s *searcher) leastTimes(c int, most bool, people []int, groups [][]int) (least []int, ok bool) {
+// as a plan can (see mostMeetings). With whole, two more come last: the
+// least time of the candidate themselves, and the fewest interviews. It is
+// not ok for a candidate with too many parts to tabulate.
+func (s *searcher) leastTimes(c int, most bool, people []int, groups [][]int, whole bool) (least []int, ok bool) {
 	k := bits.OnesCount64(s.fullMask[c])
 	opts := s.optionsOf[c]
-	sets := len(people) + len(groups)
+
+	involved := len(people) + len(groups)
+
+	sets := involved
+	if whole {
+		sets += 2
+	}
 
 	if k == 0 || k > maxFewest || sets == 0 || (1<<k)*len(opts)*sets > loadBoundWork {
 		return nil, false
@@ -264,7 +271,12 @@ func (s *searcher) leastTimes(c int, most bool, people []int, groups [][]int) (l
 	for i, o := range opts {
 		opt := &s.in.options[o]
 
-		for j := range sets {
+		if whole {
+			weight[i*sets+involved] = int32(opt.length) //nolint:gosec // a few slots
+			weight[i*sets+involved+1] = 1
+		}
+
+		for j := range involved {
 			set := []int{0}
 			if j < len(people) {
 				set[0] = people[j]

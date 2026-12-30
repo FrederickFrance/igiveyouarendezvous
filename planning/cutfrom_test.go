@@ -32,7 +32,7 @@ func heroes(n int) (*Problem, Options) {
 	return p, Options{
 		Day:        []Interval{{Start: 8 * time.Hour, End: 12 * time.Hour}},
 		MaxGap:     Gap{Duration: NoLimit},
-		Objectives: []Objective{MaxCompleteCandidates, MinRecruiterSpan},
+		Objectives: []Objective{MaxCompleteCandidates, MinRecruiterSpan, MinEndTimes}, // the last has no bound: the search is not over before its moves
 	}
 }
 

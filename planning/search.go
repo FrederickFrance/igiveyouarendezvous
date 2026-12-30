@@ -305,8 +305,8 @@ type Progress struct {
 // and so on.
 //
 // The schedule improves with time but its optimality is not proven, except
-// for objectives that reach an obvious bound (everybody served, for
-// instance). Search stops when ctx is done, after SearchOptions.Iterations
+// for objectives that reach a bound: everybody served, for instance, or the
+// time the meetings held take of the recruiters at least. Search stops when ctx is done, after SearchOptions.Iterations
 // moves, after SearchOptions.Patience without improvement, or when every
 // objective is proven optimal; set at least one of them.
 //
@@ -1380,6 +1380,18 @@ func newSearcher(in *instance, seed uint64) *searcher {
 
 	s.indexJuries()
 
+	s.halves = [2]int{0, in.g.perDay}
+	for t := range in.g.perDay {
+		halves := halfDaysOf(in.o, in.g.time(t), in.g.time(t)+in.g.step)
+		if halves[0] {
+			s.halves[0] = t + 1
+		}
+
+		if !halves[1] {
+			s.halves[1] = t + 1
+		}
+	}
+
 	s.bound = s.bounds()
 	s.fewest = s.fewestInterviews()
 
@@ -1390,18 +1402,6 @@ func newSearcher(in *instance, seed uint64) *searcher {
 			s.sessionEnd[t] = t + 1
 		default:
 			s.sessionEnd[t] = s.sessionEnd[t+1]
-		}
-	}
-
-	s.halves = [2]int{0, in.g.perDay}
-	for t := range in.g.perDay {
-		halves := halfDaysOf(in.o, in.g.time(t), in.g.time(t)+in.g.step)
-		if halves[0] {
-			s.halves[0] = t + 1
-		}
-
-		if !halves[1] {
-			s.halves[1] = t + 1
 		}
 	}
 
@@ -1865,7 +1865,7 @@ func (s *searcher) planTimes(c, minutes int, of []int) int {
 		}
 	}
 
-	if least, ok := s.leastTimes(c, false, people, [][]int{people}); ok {
+	if least, ok := s.leastTimes(c, false, people, [][]int{people}, false); ok {
 		for i, h := range people {
 			of[h] += least[i] * minutes
 		}
@@ -1976,6 +1976,7 @@ func (s *searcher) bounds() []int {
 
 	s.loadBounds(b)
 	s.shareBounds(b)
+	s.useBounds(b)
 
 	return b
 }
@@ -6141,10 +6142,11 @@ func (s *searcher) evaluate(sched *Schedule, score []int) {
 	for i, proven := range s.proven(score)[own : own+len(scores)] {
 		scores[i].Proven = proven
 
-		// The bound of a load, or of a share, holds while the objectives
-		// before it are at their best, and is no bound otherwise: it
-		// proves, and is kept in.
-		if bound, cr := s.bound[own+i], s.crit[own+i]; bound != 0 && cr.obj != MinRecruiterLoad && cr.obj != MaxFairShare && cr.obj != MaxRecruiterFairShare {
+		// The bound of a load, of a share, or of the time and the days of
+		// the recruiters, holds while the objectives before it are at their
+		// best, and is no bound otherwise: it proves, and is kept in.
+		if bound, cr := s.bound[own+i], s.crit[own+i]; bound != 0 && cr.obj != MinRecruiterLoad && cr.obj != MaxFairShare &&
+			cr.obj != MaxRecruiterFairShare && !countsUse(cr.obj) {
 			// The bound is of what the search places, and the value
 			// counts the interviews kept as well (see SearchOptions.Start):
 			// what they add, the value less the search's own count, is

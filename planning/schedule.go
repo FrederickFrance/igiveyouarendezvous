@@ -67,10 +67,10 @@ type Score struct {
 	// says how much room is left above a Value that is not proven — "147
 	// served, at most 154 possible" is of use, "147, not proven" is not. It
 	// counts the interviews kept from the schedule to start from, as Value
-	// does. Zero when nothing better than the obvious is known, and for
-	// MinRecruiterLoad: what bounds a load only holds for the schedules that
-	// do as well on the objectives before it, and proves without being
-	// told.
+	// does. Zero when nothing better than the obvious is known, and for the
+	// objectives whose bound only holds for the schedules that do as well on
+	// the objectives before it, such as MinRecruiterLoad or
+	// MinRecruiterSpan: it proves without being told.
 	Bound int
 }
 

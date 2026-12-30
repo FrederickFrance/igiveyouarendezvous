@@ -11,10 +11,11 @@ package planning
 type shareNet struct {
 	units  [][]int // [unit]: the servers that may hold it
 	holder []int   // [unit]: who asks for it
-	hold   []int   // [holder]: the most units they can hold
+	hold   []int   // [holder]: the most units they can hold, those given included
 	serve  []int   // [server]: the most units they can serve
 	asked  []int   // [holder]: the units they ask for, of which the share is
 	rooms  int     // the most units all the servers together serve, 0 for no limit
+	given  []int   // [holder]: those they hold already, not among units; nil for none
 }
 
 // flowNet is a network of integer capacities, with residual arcs; from
@@ -136,8 +137,10 @@ func (n *shareNet) fairest() []int {
 	got := make([]int, holders)
 	open := make([]bool, holders)
 
+	copy(got, n.given)
+
 	for h := range holders {
-		open[h] = n.asked[h] > 0 && n.hold[h] > 0
+		open[h] = got[h] < n.asked[h] && got[h] < n.hold[h]
 	}
 
 	for {

@@ -78,7 +78,7 @@
 //
 // [Search], a local search in pure Go, improves the schedule as long as it
 // runs (until a deadline, a number of moves or a patience) without proving
-// optimality, except for obvious bounds. It starts from a greedy schedule:
+// optimality, except where a bound is reached. It starts from a greedy schedule:
 // the highest priorities first, then the candidates with the fewest
 // requests, each at the first place found. It goes over it once, putting
 // each candidate back at their best place, the others staying where they

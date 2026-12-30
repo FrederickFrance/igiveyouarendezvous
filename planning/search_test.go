@@ -64,15 +64,18 @@ func TestSearchStopsWhenEverythingIsProven(t *testing.T) {
 	require.Less(t, time.Since(start), 10*time.Second)
 }
 
-func TestSearchProvesOnlyObviousBounds(t *testing.T) {
+func TestSearchProvesOnlyWhatHasABound(t *testing.T) {
 	t.Parallel()
 
-	s, err := planning.Search(context.Background(), together(t, exampleTable), planning.Options{}, planning.SearchOptions{Iterations: 200})
+	s, err := planning.Search(context.Background(), together(t, exampleTable), planning.Options{
+		Objectives: []planning.Objective{planning.MaxPriorities, planning.MaxMeetings, planning.MinRecruiters, planning.MinEndTimes},
+	}, planning.SearchOptions{Iterations: 200})
 	require.NoError(t, err)
 	require.Equal(t, []int{4, 8, 5}, values(s.Scores)[:3], "every recruiter is needed")
 	require.True(t, s.Scores[0].Proven)
 	require.True(t, s.Scores[1].Proven)
-	require.False(t, s.Scores[2].Proven, "the fewest recruiters has no obvious bound")
+	require.True(t, s.Scores[2].Proven, "each recruiter has a meeting to hold")
+	require.False(t, s.Scores[3].Proven, "the earliest interviews have no bound")
 }
 
 func TestSearchNeedsAStop(t *testing.T) {

@@ -127,12 +127,13 @@ func (s *searcher) recruiterShareBounds(b []int) {
 // allows, each interview holding as many meetings of recruiters as the most
 // any of theirs does, a joint one counting for each; a recruiter holds no
 // more than their time allows, for each of their seats; the rooms, when
-// they are counted, no more than roomsServe says. Nil with interviews kept
-// as they are, or with an organisation, whose meeting counts once
-// whichever delegate holds it.
+// they are counted, no more than roomsServe says. A meeting of an
+// organisation is one unit, which any of its delegates may hold. The
+// meetings of the interviews kept as they are, are given: their recruiters
+// hold them already, and have that much less time for the others.
 func (s *searcher) recruiterShareNet() *shareNet {
 	in := s.in
-	if len(s.fixed) > 0 || s.org != nil || len(in.options) == 0 {
+	if len(in.options) == 0 {
 		return nil
 	}
 
@@ -143,6 +144,9 @@ func (s *searcher) recruiterShareNet() *shareNet {
 
 	for o := range in.options {
 		opt := &in.options[o]
+		if s.keeps(opt.candidate) {
+			continue
+		}
 
 		for _, r := range opt.requests {
 			possible[r] = true
@@ -151,7 +155,7 @@ func (s *searcher) recruiterShareNet() *shareNet {
 
 	// The units are the meetings recruiterMeetings counts, as the shares
 	// are: n.asked[h] is what the share of h is out of.
-	s.recruiterUnits(n, possible)
+	s.recruiterUnits(n, possible, s.fixedUnits())
 
 	shortC, mostC := make([]int, candidates), make([]int, candidates) // the shortest interview, the most units one holds
 	shortR, mostR := make([]int, recruiters), make([]int, recruiters)
@@ -159,6 +163,9 @@ func (s *searcher) recruiterShareNet() *shareNet {
 
 	for o := range in.options {
 		opt := &in.options[o]
+		if s.keeps(opt.candidate) {
+			continue
+		}
 
 		units := map[rfUnit]bool{}
 
@@ -206,11 +213,13 @@ func (s *searcher) recruiterShareNet() *shareNet {
 
 	for h := range recruiters {
 		if shortR[h] > 0 && h < len(in.availR) {
-			n.hold[h] = count(in.availR[h]) / shortR[h] * max(1, in.p.Recruiters[h].Capacity) * mostR[h]
+			n.hold[h] = s.freeSlots(h) / shortR[h] * max(1, in.p.Recruiters[h].Capacity) * mostR[h]
 		}
+
+		n.hold[h] += n.given[h]
 	}
 
-	if in.o.Rooms > 0 && len(in.availR) > 0 {
+	if in.o.Rooms > 0 && len(in.availR) > 0 && short > 0 {
 		n.rooms = max(1, in.o.Rooms*(len(in.availR[0])/short)*most*in.mostSeats())
 	}
 
@@ -220,15 +229,16 @@ func (s *searcher) recruiterShareNet() *shareNet {
 // fairShares returns the evenest sharings of the networks of the shares:
 // the meetings each candidate holds there, for MaxFairShare, and each
 // recruiter, for MaxRecruiterFairShare, nil without the objective or the
-// network. Without interviews kept as they are, they depend on the problem
-// alone: they are worked out once, for every searcher of the instance,
-// which on a forum of a thousand candidates took a second each time.
+// network. They depend on the problem alone and on the interviews kept as
+// they are, the same for every searcher of the instance: they are worked
+// out once without those, for newSearcher, and once with, for apply, which
+// on a forum of a thousand candidates took a second each time.
 func (s *searcher) fairShares() (candidates, recruiters []int) {
+	f := &s.in.fair
 	if len(s.fixed) > 0 {
-		return nil, nil // no network: see candidateShareNet
+		f = &s.in.fairKept
 	}
 
-	f := &s.in.fair
 	f.once.Do(func() {
 		if s.fairFrom < s.fairTo {
 			if net := s.candidateShareNet(); net != nil {
@@ -264,14 +274,11 @@ type fairCache struct {
 // allows likewise, for each of their seats, an interview holding as many of
 // the requests asked of them as the most any of theirs does — one, but for
 // a candidate who asks for them twice at once. The rooms, when they are
-// counted, hold no more than roomsServe says. Nil with interviews kept as
-// they are, which the network does not tell.
+// counted, hold no more than roomsServe says. A candidate whose plan is
+// kept as it is counts the same in every schedule, and holds nothing here;
+// their recruiters have that much less time for the others.
 func (s *searcher) candidateShareNet() *shareNet {
 	in := s.in
-	if len(s.fixed) > 0 {
-		return nil
-	}
-
 	candidates, recruiters := len(in.p.Candidates), len(in.p.Recruiters)
 	n := &shareNet{hold: make([]int, candidates), serve: make([]int, recruiters), asked: in.p.meetingsAsked()}
 
@@ -281,6 +288,9 @@ func (s *searcher) candidateShareNet() *shareNet {
 
 	for o := range in.options {
 		opt := &in.options[o]
+		if s.keeps(opt.candidate) {
+			continue
+		}
 
 		for _, r := range opt.requests {
 			possible[r] = true
@@ -319,7 +329,7 @@ func (s *searcher) candidateShareNet() *shareNet {
 
 	for h := range recruiters {
 		if shortR[h] > 0 && h < len(in.availR) {
-			n.serve[h] = count(in.availR[h]) / shortR[h] * max(1, in.p.Recruiters[h].Capacity) * mostR[h]
+			n.serve[h] = s.freeSlots(h) / shortR[h] * max(1, in.p.Recruiters[h].Capacity) * mostR[h]
 		}
 	}
 
@@ -331,11 +341,51 @@ func (s *searcher) candidateShareNet() *shareNet {
 // rfUnit is a meeting asked of a recruiter, for MaxRecruiterFairShare.
 type rfUnit struct{ recruiter, meeting int }
 
+// keeps tells whether the plan of candidate c is kept as it is (see
+// SearchOptions.Start): the search never plans them.
+func (s *searcher) keeps(c int) bool { return c < len(s.pinned) && s.pinned[c] }
+
+// fixedUnits returns the meetings of the recruiters that the interviews
+// kept as they are hold, for MaxRecruiterFairShare.
+func (s *searcher) fixedUnits() map[rfUnit]bool {
+	kept := map[rfUnit]bool{}
+
+	for _, iv := range s.fixed {
+		for _, r := range iv.Requests {
+			if r >= 0 && r < len(s.rfMeeting) && s.rfMeeting[r] >= 0 {
+				kept[rfUnit{s.in.p.Requests[r].Recruiter, s.rfMeeting[r]}] = true
+			}
+		}
+	}
+
+	return kept
+}
+
+// freeSlots returns the slots recruiter h is there and in no interview kept
+// as it is, all those they are there when they receive several candidates
+// at once: others may join a sitting that is kept.
+func (s *searcher) freeSlots(h int) int {
+	n := 0
+
+	for t, there := range s.in.availR[h] {
+		if there && (s.fixedBusy == nil || s.in.p.sits(h) || !s.fixedBusy[h].has(t)) {
+			n++
+		}
+	}
+
+	return n
+}
+
 // recruiterUnits sets in n the units of the network of the recruiters'
 // shares: the meetings asked of each recruiter, each with the candidates of
 // its requests that some interview can hold (possible), and how many each
-// recruiter is asked.
-func (s *searcher) recruiterUnits(n *shareNet, possible []bool) {
+// recruiter is asked. The meetings held already (kept) are given, and no
+// units.
+func (s *searcher) recruiterUnits(n *shareNet, possible []bool, kept map[rfUnit]bool) {
+	n.given = make([]int, len(n.asked))
+	for u := range kept {
+		n.given[u.recruiter]++
+	}
 	unitOf := map[rfUnit]int{}
 
 	for r, m := range s.rfMeeting {
@@ -347,11 +397,20 @@ func (s *searcher) recruiterUnits(n *shareNet, possible []bool) {
 
 		u, seen := unitOf[rfUnit{req.Recruiter, m}]
 		if !seen {
-			u = len(n.units)
-			unitOf[rfUnit{req.Recruiter, m}] = u
-			n.units = append(n.units, nil)
-			n.holder = append(n.holder, req.Recruiter)
+			u = -1
 			n.asked[req.Recruiter]++
+
+			if !kept[rfUnit{req.Recruiter, m}] {
+				u = len(n.units)
+				n.units = append(n.units, nil)
+				n.holder = append(n.holder, req.Recruiter)
+			}
+
+			unitOf[rfUnit{req.Recruiter, m}] = u
+		}
+
+		if u < 0 {
+			continue
 		}
 
 		if possible[r] && !slices.Contains(n.units[u], req.Candidate) {

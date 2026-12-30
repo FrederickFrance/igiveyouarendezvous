@@ -7,6 +7,36 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.79.0] - 2026-12-30 "Hercule Poirot" 🧐
+
+More schedules proven the best there can be, and searches that stop as soon
+as they are.
+
+### Added
+
+- **Nine objectives are proven when the schedule is at its best**, as far as
+  the objectives before them say which meetings are held: `interviews`,
+  `recruiter-span`, `recruiters`, `recruiter-half-days`, `recruiter-places`,
+  `recruiter-visits`, `span`, and, over one day, `recruiter-breaks` and
+  `day-end`. The meetings held take some time at least of each recruiter, and
+  that time some days, and the lunch break when it does not fit on one side
+  of it: no schedule does better. The line says `proven optimal`, where it
+  said `not proven` of the same schedule.
+
+  **The search stops when every objective is proven**, as it did: with the
+  default objectives, a forum with room enough is now planned and proven at
+  once, where the search went on until its patience was over.
+
+- **The shares are proven with interviews kept as they are** (`-start`,
+  fixed), and the recruiters' shares (`recruiter-fair-share`) with
+  organisations: they never were.
+
+### Changed
+
+- A search that proves its schedule before its moves are made
+  (`-iterations`) gives the schedule it has: the scores are those of 0.78.0
+  or better, and the schedule may be another one with the same scores.
+
 ## [0.78.0] - 2026-12-30 "Emmet Brickowski" 🧱
 
 A new kind of move to try on your own problems: interviews that touch, moved

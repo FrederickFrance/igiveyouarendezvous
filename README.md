@@ -190,8 +190,14 @@ closes. Where these methods come from: [References](#references). The
 command runs one search per core.
 
 It stops after `-timeout`, after `-patience` without improvement, or as soon
-as every objective reaches an obvious bound (everybody served, for
-instance). Beyond those bounds, it does not prove optimality.
+as every objective is proven the best there can be: each reaches a bound that
+no schedule passes. These are everybody served, the shares and the loads,
+and, those meetings being held, what they take at least: the number of
+interviews, the time the recruiters are there, the lunch break included when
+their interviews do not fit on one side of it, the days and the half-days
+they come, their breaks, the end of the day. The line of the objective then
+says `proven optimal`. Elsewhere, as for the waits of the candidates, nothing
+is proven, even when the schedule is the best.
 
 The longer it runs, the better: on the hardest test case, 10 minutes with a
 patience of 3 minutes give 110 meetings out of an optimum of 111, against 103
