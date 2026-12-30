@@ -557,3 +557,59 @@ func TestDoubtsReportTheTimesOfAMeetingOfAnOrganisationOnce(t *testing.T) {
 	require.Equal(t, []string{"Acme: meets Wanda at times given to this meeting that cannot hold it: 20 min in a row at most " +
 		"within the hours of the day, and it lasts 30 min — it is never held"}, doubts())
 }
+
+// The members of a panel written as a list hold one interview: their times,
+// each long enough and never the same, are told once, as those of a visit
+// are, and so is a member whose times are too short for the longest of
+// them. With no panel, or with one who may be left out, there are two
+// interviews, or one without them, and nothing to tell.
+func TestDoubtsTakeTheTimesOfThePanelTogether(t *testing.T) {
+	t.Parallel()
+
+	at := func(from, to int) []planning.Interval {
+		return []planning.Interval{{Start: time.Duration(from) * time.Hour, End: time.Duration(to) * time.Hour}}
+	}
+
+	doubts := func(change func(p *planning.Problem)) []string {
+		p := &planning.Problem{
+			Recruiters: []planning.Recruiter{{Name: "Ed"}, {Name: "Flo"}, {Name: "Guy"}},
+			Candidates: []planning.Candidate{{Name: "Zoe", Duration: time.Hour}},
+			Panels:     [][]int{{0, 1}},
+			Requests: []planning.Request{
+				{Candidate: 0, Recruiter: 0, Availability: at(9, 10)},
+				{Candidate: 0, Recruiter: 1, Availability: at(14, 15)},
+				{Candidate: 0, Recruiter: 2, Availability: at(16, 17)},
+			},
+		}
+		o := planning.Options{Day: at(8, 19), MaxGap: planning.Gap{Duration: planning.NoLimit}}
+
+		change(p)
+		require.NoError(t, p.Validate(o))
+
+		var told []string
+
+		for _, d := range p.Doubts(o) {
+			if strings.Contains(d.Text, "times given to") {
+				told = append(told, d.String())
+			}
+		}
+
+		return told
+	}
+
+	const end = " in a row at most within the hours of the day, and it lasts "
+
+	require.Equal(t, []string{"Zoe: meets Ed and Flo in one meeting, at times given to each that are never the same for long enough: 0 min" +
+		end + "1h — it is never held"}, doubts(func(*planning.Problem) {}))
+	require.Equal(t, []string{"Zoe: meets Ed at times given to this meeting that cannot hold it: 1h" + end + "2h — it is never held"},
+		doubts(func(p *planning.Problem) { p.Requests[1].Duration, p.Requests[1].Availability = 2*time.Hour, nil }))
+	require.Empty(t, doubts(func(p *planning.Problem) { p.Requests[1].Availability = at(9, 10) }), "the same hour")
+	require.Empty(t, doubts(func(p *planning.Problem) { p.Panels = nil }), "two interviews")
+	require.Empty(t, doubts(func(p *planning.Problem) { p.Requests[1].Optional = true }), "Ed alone")
+	require.Empty(t, doubts(func(p *planning.Problem) {
+		p.Recruiters = append(p.Recruiters, planning.Recruiter{Name: "Hal"})
+		p.Panels = [][]int{{0, 1}, {2, 3}}
+		p.Requests[1].Availability = at(9, 10)
+		p.Requests = append(p.Requests, planning.Request{Candidate: 0, Recruiter: 3, Availability: at(16, 17)})
+	}), "two panels, each at an hour of its own")
+}

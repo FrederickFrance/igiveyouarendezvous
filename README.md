@@ -1150,10 +1150,11 @@ can only come on one date is not sacrificed for one who has others. The days
 left are counted on the dates only (whether everybody is free at the same
 time that day is not checked), and the command shows them as `last day`,
 `2 days left`… A meeting whose own times are by date is there on its dates
-only, as a person is. The dates counted are those the file writes: a
-candidate one of whose alternatives is by date, and another free every day,
-is counted on them all the same; and the sittings of a panel are not looked
-at.
+only, as a person is, and so is a panel met by its name on the dates of its
+sittings, and a team on those when the members it needs are there. A choice limits the candidate when too few of its alternatives are
+there every day for as many as it asks: one train by date and one bus every
+day, and they are not urgent for it. Nor is a candidate with no date left,
+whom nobody can serve.
 
 `fair-share` shares the meetings out between the candidates, **the worst
 served first**: the share of the meetings a candidate asked for that they

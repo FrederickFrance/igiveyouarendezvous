@@ -158,8 +158,9 @@ func TestTheChoicesReadBack(t *testing.T) {
 	require.Contains(t, cleaned.Dropped[0].Reason, "Ada meets Acme for two choices")
 }
 
-// The recruiters to choose among count for the days left, one of them
-// being enough on a date, as for one of a choice.
+// The recruiters to choose among count for the days left: as many as the
+// candidate chooses are enough on a date, and limit nobody when they are
+// there every day.
 func TestTheDaysLeftOfACandidateWhoChooses(t *testing.T) {
 	t.Parallel()
 
@@ -178,14 +179,18 @@ recruiters:
       2026-11-05: 09:00-12:00
 candidates:
   B: {choose: {among: [R2, R3]}}            # R2 or R3: the 3rd and the 5th
-  C: {choose: {count: 2, among: [R2, R1]}}  # R1 is there every day
+  C: {choose: {count: 2, among: [R2, R1]}}  # both: the days of R2
+  D: {choose: {count: 1, among: [R2, R1]}}  # R1 is there every day
+  E: {choose: {count: 2, among: [R2, R3, R1]}} # R1 and one of the others: the 3rd and the 5th
 `))
 	require.NoError(t, err)
 
 	p, _, err := f.Problem("2026-11-03", "")
 	require.NoError(t, err)
 	require.Equal(t, 2, p.Candidates[0].DaysLeft)
-	require.Equal(t, 3, p.Candidates[1].DaysLeft)
+	require.Equal(t, 2, p.Candidates[1].DaysLeft)
+	require.Equal(t, 0, p.Candidates[2].DaysLeft)
+	require.Equal(t, 2, p.Candidates[3].DaysLeft)
 }
 
 // The meetings a recruiter wants, at least and at most, are read from the

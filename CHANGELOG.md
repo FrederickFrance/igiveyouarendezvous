@@ -7,6 +7,32 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.76.0] - 2026-12-30 "Sadako Yamamura" 📼
+
+The days left of a candidate are those of the people they cannot do
+without.
+
+### Fixed
+
+- **`urgency` counts the days left as they are.** Two cases were wrong:
+  - a choice with an alternative by date and another free every day: the
+    candidate was counted on the dates, though they can come any day. A
+    choice now limits the candidate only when too few of its alternatives
+    are there every day, and then on the days when enough of them are;
+  - a panel or a team met by its name was not looked at: the candidate now
+    has the dates of the sittings and of the members of the panel, and
+    those of the members the team needs. A period that holds none of the
+    dates of a panel is told as it is for a person's.
+
+  **A file with `urgency` among its objectives may get other schedules**
+  than before, when it is in one of these cases. The others are unchanged,
+  seed for seed.
+
+- **`-check` takes the times of the members of a panel together** when the
+  panel is written as a list in `meet`: a time given to the meeting that
+  each member could hold, and that they are never all there for, is now
+  told. Each was looked at alone.
+
 ## [0.75.0] - 2026-12-28 "April Ryan" 📔
 
 The schedule as a page to read on a phone, to print, or to send to one

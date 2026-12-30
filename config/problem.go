@@ -452,6 +452,10 @@ func (f *File) datesGiven() (people, meetings []string) {
 		}
 	}
 
+	for _, g := range f.Panels.Named { // the sittings
+		add(&meetings, g.Value.Availability)
+	}
+
 	return people, meetings
 }
 
@@ -1189,23 +1193,22 @@ func groups(key string, names [][]string, recruiters map[string]int) ([][]int, e
 // has an availability by date. A meeting that has times of its own (an
 // entry of meet with an availability) is there on the dates of those times
 // only: the candidate who meets somebody on one date is the one who can
-// only come on that date. It does not check that they are free at the same
-// time.
+// only come on that date. A choice one of whose alternatives is there every
+// day limits nobody. It does not check that they are free at the same time.
 func (f *File) daysLeft(c Candidate, date string) int {
-	return f.daysLeftOf([]Availability{c.Availability}, append(slices.Clone(c.Meet), c.Choose.meets()...), c.Meetings, date)
+	return f.daysLeftOf([]Availability{c.Availability}, c.Meet, c.Choose, c.Meetings, date)
 }
 
 // daysLeftOf is daysLeft for whoever of people, any one of whom will do (the
 // delegates of an organisation), meeting the recruiters of meet and of
-// meetings.
-func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting, date string) int {
+// meetings, and as many of those of each choose as it asks for.
+func (f *File) daysLeftOf(people []Availability, meet Meets, choose Chooses, meetings []Meeting, date string) int {
 	// Each group is somebody to have: the candidate (one of the people), a
 	// recruiter, or the recruiters of one choice, any of whom will do. One
 	// of them is there on a date when all its availabilities give some
 	// time: the recruiter's, and the times of the meeting when it has some.
-	type one []Availability
-
 	groups := [][]one{{}}
+	needs := map[int]int{} // how many of a group are needed, when it is more than one
 	for _, a := range people {
 		groups[0] = append(groups[0], one{a})
 	}
@@ -1213,18 +1216,17 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 	choice := map[string]int{} // the group of each choice, by its key
 
 	add := func(name, key string, own Availability) {
-		i := slices.IndexFunc(f.Recruiters, func(e Entry[Recruiter]) bool { return e.Name == NormalizeName(name) })
-		if i < 0 {
+		as := f.whomIs(name)
+		if len(as) == 0 {
 			return
 		}
 
-		a := one{f.Recruiters[i].Value.Availability}
-		if own.IsSet() {
-			a = append(a, own)
+		if own.IsSet() { // a recruiter: neither a panel nor a team has times of the entry
+			as[0] = append(as[0], own)
 		}
 
 		if k, ok := choice[key]; ok && key != "" {
-			groups[k] = append(groups[k], a)
+			groups[k] = append(groups[k], as...)
 
 			return
 		}
@@ -1233,7 +1235,7 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 			choice[key] = len(groups)
 		}
 
-		groups = append(groups, []one{a})
+		groups = append(groups, as)
 	}
 
 	for _, m := range meet {
@@ -1244,6 +1246,16 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 
 		if !m.Optional { // a guest comes if they can: the candidate is complete without
 			add(m.Recruiter, key, m.Availability)
+		}
+	}
+
+	for k, c := range choose {
+		for _, a := range c.Among {
+			add(a.Recruiter, fmt.Sprintf("choose %d", k), Availability{})
+		}
+
+		if g, ok := choice[fmt.Sprintf("choose %d", k)]; ok {
+			needs[g] = c.Count
 		}
 	}
 
@@ -1258,11 +1270,33 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 		}
 	}
 
-	dated := func(a Availability) bool { return a.Dates != nil }
+	// Those of a group for whom f holds, and whether they are enough.
+	enough := func(g int, f func(one) bool) bool {
+		n := 0
 
-	if date == "" || !slices.ContainsFunc(groups, func(g []one) bool {
-		return slices.ContainsFunc(g, func(a one) bool { return slices.ContainsFunc(a, dated) })
-	}) {
+		for _, a := range groups[g] {
+			if f(a) {
+				n++
+			}
+		}
+
+		return n >= max(1, needs[g])
+	}
+
+	// A group limits the candidate when those of it who are there every day
+	// are not enough: the dates of the file are then all the dates there
+	// are to count. Without such a group, the candidate may come on a day
+	// the file does not write, and has no last day.
+	everyDay := func(a one) bool {
+		return !slices.ContainsFunc(a, func(a Availability) bool { return a.Dates != nil || !f.available(a, date) })
+	}
+
+	limited := false
+	for g := range groups {
+		limited = limited || !enough(g, everyDay)
+	}
+
+	if date == "" || !limited {
 		return 0
 	}
 
@@ -1273,12 +1307,72 @@ func (f *File) daysLeftOf(people []Availability, meet Meets, meetings []Meeting,
 			return !slices.ContainsFunc(a, func(a Availability) bool { return !f.available(a, d) })
 		}
 
-		if d >= date && f.working(d) && !slices.ContainsFunc(groups, func(g []one) bool { return !slices.ContainsFunc(g, there) }) {
+		all := d >= date && f.working(d)
+		for g := range groups {
+			all = all && enough(g, there)
+		}
+
+		if all {
 			days++
 		}
 	}
 
 	return days
+}
+
+// one is somebody, or some people at once, and the availabilities that must
+// all give some time for a meeting with them.
+type one []Availability
+
+// whomIs returns whom a name of meet is, and any one of whom will do: a
+// recruiter; a panel, all its members and its sittings at once; a team, the
+// members it cannot do without, or any one of the members of a team that
+// needs none in particular.
+func (f *File) whomIs(name string) []one {
+	name = NormalizeName(name)
+
+	of := func(names []string) one {
+		var a one
+
+		for _, member := range names {
+			for _, e := range f.Recruiters {
+				if e.Name == NormalizeName(member) {
+					a = append(a, e.Value.Availability)
+				}
+			}
+		}
+
+		return a
+	}
+
+	for _, e := range f.Panels.Named {
+		if e.Name == name {
+			return []one{append(of(e.Value.Members), e.Value.Availability)}
+		}
+	}
+
+	for _, e := range f.Teams {
+		switch required := e.Value.Required; {
+		case e.Name != name:
+		case required == nil:
+			return []one{of(e.Value.Members)}
+		case len(*required) > 0:
+			return []one{of(*required)}
+		default:
+			var each []one
+			for _, member := range e.Value.Members {
+				each = append(each, of([]string{member}))
+			}
+
+			return each
+		}
+	}
+
+	if a := of([]string{name}); len(a) > 0 {
+		return []one{a}
+	}
+
+	return nil
 }
 
 // available tells whether a gives some time on date.
