@@ -10,7 +10,6 @@ import (
 	"math/bits"
 	"math/rand/v2"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -965,6 +964,8 @@ type searcher struct {
 	// have no hall to run out of.
 	rooms  int
 	atSlot []int
+	// gapMinutes[recruiter] is Recruiter.MinGap, in minutes.
+	gapMinutes []int
 
 	// spread is Options.BreakSpread, -1 without one, and meets[h] how many
 	// interviews recruiter h has: a recruiter with fewer than two is left
@@ -1277,7 +1278,9 @@ func newSearcher(in *instance, seed uint64) *searcher {
 	s.indexShareSkips()
 	s.indexChanges()
 
-	for o, opt := range in.options {
+	for o := range in.options {
+		opt := &in.options[o]
+
 		for _, r := range opt.requests {
 			s.optMask[o] |= 1 << part[r]
 
@@ -1339,6 +1342,11 @@ func newSearcher(in *instance, seed uint64) *searcher {
 	}
 
 	s.seatRecruiters()
+
+	s.gapMinutes = make([]int, len(in.p.Recruiters))
+	for h := range s.gapMinutes {
+		s.gapMinutes[h] = int(in.p.Recruiters[h].MinGap / time.Minute)
+	}
 
 	if s.rooms = in.o.Rooms; s.rooms > 0 {
 		s.atSlot = make([]int, in.g.slots)
@@ -1407,7 +1415,8 @@ func newSearcher(in *instance, seed uint64) *searcher {
 func (in *instance) shortest() int {
 	shortest := 0
 
-	for _, opt := range in.options {
+	for o := range in.options {
+		opt := &in.options[o]
 		if opt.length > 0 && (shortest == 0 || opt.length < shortest) {
 			shortest = opt.length
 		}
@@ -1967,7 +1976,8 @@ func (s *searcher) bounds() []int {
 func (s *searcher) mostGuestTime() int {
 	longest := map[int]int{}
 
-	for _, opt := range s.in.options {
+	for o := range s.in.options {
+		opt := &s.in.options[o]
 		if len(opt.starts) == 0 {
 			continue
 		}
@@ -1992,7 +2002,8 @@ func (s *searcher) mostGuestTime() int {
 func (s *searcher) mostMembers() int {
 	held := map[int]bool{}
 
-	for _, opt := range s.in.options {
+	for o := range s.in.options {
+		opt := &s.in.options[o]
 		if len(opt.starts) == 0 {
 			continue
 		}
@@ -4335,7 +4346,7 @@ func (s *searcher) unit(h, t int) int {
 
 // endMinutes returns the end of length slots from slot t, in minutes.
 func (s *searcher) endMinutes(t, length int) int {
-	return s.in.minute[t] + length*int(s.in.g.step/time.Minute)
+	return s.in.minute[t] + length*s.in.stepMinutes
 }
 
 // clockEnd returns the end of length slots from slot t, as a time of day in
@@ -4407,7 +4418,7 @@ func (s *searcher) then(n node, o, t int) node {
 	n.start, n.end = t, end
 
 	if opt.guests > 0 {
-		n.guestTime += opt.guests * opt.length * int(s.in.g.step/time.Minute)
+		n.guestTime += opt.guests * opt.length * s.in.stepMinutes
 	}
 	n.endSum += s.endMinutes(t, opt.length)
 
@@ -4589,18 +4600,16 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 			continue
 		}
 
-		for _, t := range s.startsBefore(o) {
-			if nodes >= maxNodes {
-				return pick(randomPlan, bestPlan)
-			}
+		last := s.lastStart(o, len(s.in.day)-1)
 
-			if !s.free(o, t) {
-				continue
-			}
-
+		for t, ok := s.earliestFree(o, 0, last); ok; t, ok = s.earliestFree(o, t+1, last) {
 			nodes++
 			cur = append(cur[:0], placed{o, t})
 			grow(s.extend(node{}, o, t))
+
+			if nodes >= maxNodes {
+				return pick(randomPlan, bestPlan)
+			}
 		}
 	}
 
@@ -4662,19 +4671,6 @@ func (s *searcher) opens(o int) bool {
 		s.picks[o]&s.anchorPicks == 0 && s.pickFirst[o]&^s.anchorMask == 0
 }
 
-// startsBefore returns the starts of option o, without those that end after
-// the first interview of the end kept (see bestPlacementBetween).
-func (s *searcher) startsBefore(o int) []int {
-	starts := s.in.options[o].starts
-	if s.anchor == nil {
-		return starts
-	}
-
-	last := s.anchor[0].start - s.in.options[o].length
-
-	return starts[:sort.SearchInts(starts, last+1)]
-}
-
 // lastStart returns the last start of option o within to that ends before
 // the end kept (see bestPlacementBetween): to itself without one.
 func (s *searcher) lastStart(o, to int) int {
@@ -4734,7 +4730,7 @@ func (s *searcher) joins(c int, n node, cur []placed) bool {
 // their orders one by one and spends its budget there, and the candidate
 // is never placed.
 func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
-	g, o := s.in.g, s.in.o
+	g, o := &s.in.g, &s.in.o
 	rest := s.needMask[c] &^ (mask | s.anchorMask) // only what the candidate cannot do without
 	day, left := g.day(start), bits.OnesCount64(rest)
 
@@ -4772,7 +4768,7 @@ func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
 	}
 
 	latest := int(limit / time.Minute)
-	perSlot := int64(g.step / time.Minute)
+	perSlot := int64(s.in.stepMinutes)
 	spans := s.spans[:0]
 
 	// The end kept must still be reached, and what is left must be held
@@ -4797,17 +4793,18 @@ func (s *searcher) reachable(c int, mask uint64, start, end int) bool {
 				continue
 			}
 
-			k := sort.SearchInts(opt.starts, from)
-			if k == len(opt.starts) || s.endMinutes(opt.starts[k], opt.length) > latest {
+			// The last slot an interview that long may start in and still
+			// end in time.
+			lasting := opt.length * s.in.stepMinutes
+			until := s.in.firstSlot(latest - lasting + 1)
+
+			k := opt.open.next(from, until)
+			if k < 0 {
 				continue
 			}
 
-			// the last start that still ends in time
-			e := k + sort.Search(len(opt.starts)-k, func(i int) bool {
-				return s.endMinutes(opt.starts[k+i], opt.length) > latest
-			}) - 1
-
-			first, last := s.in.minute[opt.starts[k]], s.endMinutes(opt.starts[e], opt.length)
+			// The first start, and the last one that still ends in time.
+			first, last := s.in.minute[k], s.in.minute[opt.open.prev(from, until)]+lasting
 			share := int64(opt.length) * perSlot * shareScale / int64(bits.OnesCount64(s.optMask[op]))
 
 			if !found {
@@ -4867,7 +4864,12 @@ func fitsInTime(spans []span) bool {
 		lo, hi = min(lo, sp.first), max(hi, sp.last)
 	}
 
-	slices.SortFunc(spans, func(a, b span) int { return a.last - b.last })
+	// Sorted by hand, by insertion: a few spans, several times a placement.
+	for i := 1; i < len(spans); i++ {
+		for k := i; k > 0 && spans[k].last < spans[k-1].last; k-- {
+			spans[k], spans[k-1] = spans[k-1], spans[k]
+		}
+	}
 
 	sum := int64(0)
 	for _, sp := range spans {
@@ -4877,7 +4879,11 @@ func fitsInTime(spans []span) bool {
 		}
 	}
 
-	slices.SortFunc(spans, func(a, b span) int { return b.first - a.first })
+	for i := 1; i < len(spans); i++ {
+		for k := i; k > 0 && spans[k].first > spans[k-1].first; k-- {
+			spans[k], spans[k-1] = spans[k-1], spans[k]
+		}
+	}
 
 	sum = 0
 	for _, sp := range spans {
@@ -5351,7 +5357,7 @@ func (s *searcher) free(o, t int) bool {
 // enough from their other interviews for their gap and the journeys, nights
 // included.
 func (s *searcher) roomFor(busy bitset, h, c, place, t, length int) bool {
-	gap := int(s.in.p.Recruiters[h].MinGap / time.Minute)
+	gap := s.gapMinutes[h]
 
 	reach := gap
 	if s.in.travel {
@@ -5371,7 +5377,7 @@ func (s *searcher) roomFor(busy bitset, h, c, place, t, length int) bool {
 		return false
 	}
 
-	minute, step := s.in.minute, int(s.in.g.step/time.Minute)
+	minute, step := s.in.minute, s.in.stepMinutes
 	start, end := minute[t], s.endMinutes(t, length)
 
 	for u := busy.next(from, t); u >= 0; u = busy.next(u+1, t) {
@@ -5400,7 +5406,7 @@ func (s *searcher) journey(a, b int) int {
 // those that end less than gap minutes before its start, or start less
 // than gap minutes after its end, nights included.
 func (s *searcher) gapSlots(t, length, gap int) (from, to int) {
-	minute, step := s.in.minute, int(s.in.g.step/time.Minute)
+	minute, step := s.in.minute, s.in.stepMinutes
 	start, end := minute[t], s.endMinutes(t, length)
 
 	return min(t, s.in.firstSlot(start-gap-step+1)), max(t+length, s.in.firstSlot(end+gap))
@@ -5422,15 +5428,57 @@ func (in *instance) firstSlot(m int) int {
 
 // earliestFree returns the first possible start of option o in [from, latest].
 func (s *searcher) earliestFree(o, from, latest int) (int, bool) {
-	starts := s.in.options[o].starts
+	opt := &s.in.options[o]
+	past := latest + 1
 
-	for i := sort.SearchInts(starts, from); i < len(starts) && starts[i] <= latest; i++ {
-		if s.free(o, starts[i]) {
-			return starts[i], true
+	for t := opt.open.next(from, past); t >= 0; {
+		// Every start up to the last busy slot of the interview would hold
+		// that slot too: none of them is free. Each still counts as one
+		// test of a placement (see searcher.work): the yields, and with
+		// them the schedules of a seed, are those of a search that tries
+		// them one by one.
+		if until := s.takenUntil(opt, t); until > t {
+			s.work += int64(opt.open.countIn(t, min(until, past)))
+			t = opt.open.next(until, past)
+
+			continue
 		}
+
+		if s.free(o, t) {
+			return t, true
+		}
+
+		t = opt.open.next(t+1, past)
 	}
 
 	return 0, false
+}
+
+// takenUntil returns the slot after the last one that the recruiters of
+// opt are busy in during an interview from slot t, which is then not free
+// (see free): t itself when they are busy in none, or when somebody else's
+// interview may be one to join (see seatAt).
+func (s *searcher) takenUntil(opt *option, t int) int {
+	busy := s.busy
+
+	switch {
+	case s.sit != nil:
+		return t
+	case s.ignoreBusy && s.fixedBusy == nil:
+		return t
+	case s.ignoreBusy:
+		busy = s.fixedBusy
+	}
+
+	until := t
+
+	for _, h := range opt.recruiters {
+		if u := busy[h].prev(until, t+opt.length); u >= 0 {
+			until = u + 1
+		}
+	}
+
+	return until
 }
 
 // set replaces the plan of candidate c, logging the change.
@@ -6120,7 +6168,9 @@ func (s *searcher) schedule() *Schedule {
 	held := make([]bool, len(in.p.Requests))
 	possible := make([]bool, len(in.p.Requests))
 
-	for _, opt := range in.options {
+	for o := range in.options {
+		opt := &in.options[o]
+
 		for _, r := range opt.requests {
 			possible[r] = true
 		}
@@ -6254,6 +6304,49 @@ func (b bitset) next(from, to int) int {
 	}
 
 	return -1
+}
+
+// prev returns the last slot of the set in [from, to), or -1: next, from
+// the other end.
+func (b bitset) prev(from, to int) int {
+	for i := (to - 1) >> 6; from < to && i >= from>>6; i-- {
+		w := b[i]
+		if i == (to-1)>>6 {
+			w &= ^uint64(0) >> (63 - (to-1)&63)
+		}
+
+		if w == 0 {
+			continue
+		}
+
+		if u := i*64 + 63 - bits.LeadingZeros64(w); u >= from {
+			return u
+		}
+
+		return -1
+	}
+
+	return -1
+}
+
+// countIn returns the number of slots of the set in [from, to).
+func (b bitset) countIn(from, to int) int {
+	n := 0
+
+	for i := from >> 6; from < to && i <= (to-1)>>6; i++ {
+		w := b[i]
+		if i == from>>6 {
+			w &= ^uint64(0) << (from & 63)
+		}
+
+		if i == (to-1)>>6 {
+			w &= ^uint64(0) >> (63 - (to-1)&63)
+		}
+
+		n += bits.OnesCount64(w)
+	}
+
+	return n
 }
 
 // boundsIn returns the first and last slots of the set in [from, to), or

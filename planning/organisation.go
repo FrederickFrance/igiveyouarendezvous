@@ -334,7 +334,9 @@ func (s *searcher) indexOrganisations(part []int) {
 		t.partOf[r.Candidate][part[i]] = r.Shared
 	}
 
-	for o, opt := range s.in.options {
+	for o := range s.in.options {
+		opt := &s.in.options[o]
+
 		for _, r := range opt.requests {
 			if k := p.Requests[r].Shared; k > 0 && !slices.Contains(t.byOption[o], k) {
 				t.byOption[o] = append(t.byOption[o], k)

@@ -7,6 +7,22 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.77.0] - 2026-12-30 "Bartholomew Henry Allen" ⚡
+
+A faster search on large problems: the same schedules, sooner.
+
+### Changed
+
+- **The search makes more moves in the same time**: half as many again on
+  most large problems, twice as many on some, and little more on small
+  ones, which had time enough. Looking for the first hour somebody is free,
+  it now jumps over the hours they are busy instead of trying each of them;
+  the hours an interview may start at are read sixty-four at a time.
+
+  **The same schedules, seed for seed**, when the moves are given
+  (`-iterations`): those of 0.76.0, down to the last interview. With a time
+  limit the search goes further, and most often finds better ones.
+
 ## [0.76.0] - 2026-12-30 "Sadako Yamamura" 📼
 
 The days left of a candidate are those of the people they cannot do

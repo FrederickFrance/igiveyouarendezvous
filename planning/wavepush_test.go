@@ -49,7 +49,8 @@ func threeInARow(t *testing.T, step time.Duration) (*searcher, []placed) {
 func optionWith(t *testing.T, in *instance, h int) int {
 	t.Helper()
 
-	for o, opt := range in.options {
+	for o := range in.options {
+		opt := &in.options[o]
 		if len(opt.recruiters) == 1 && opt.recruiters[0] == h {
 			return o
 		}
