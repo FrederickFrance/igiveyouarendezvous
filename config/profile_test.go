@@ -91,6 +91,17 @@ long-start: true
 	_, err = config.ReadProfile([]byte("compound: 2\n"), "wrong")
 	require.ErrorContains(t, err, "compound is a share, between 0 and 1")
 
+	// The block move is a share of the moves.
+	pr, err = config.ReadProfile([]byte("block: 0.25\n"), "blocks")
+	require.NoError(t, err)
+
+	want = planning.DefaultProfile()
+	want.Name, want.Block = "blocks", 0.25
+	require.Equal(t, want, pr)
+
+	_, err = config.ReadProfile([]byte("block: 2\n"), "wrong")
+	require.ErrorContains(t, err, "block is a share, between 0 and 1")
+
 	// A share of the moves bounds the history of a search with a time
 	// limit: three hundredths by default, another with the key, and none
 	// with nought, said in a file.

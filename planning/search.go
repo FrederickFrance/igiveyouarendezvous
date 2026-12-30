@@ -1052,6 +1052,15 @@ type searcher struct {
 	kempeHeld    []int
 	kempeTodo    []int
 	kempeTop     []int // the best score of the times tried (see kempeBest)
+	// A block of interviews (see growBlock): those of its day; for each
+	// recruiter, then each candidate, the ones that hold them; the entries
+	// of that in use; the interviews still to grow from; and the best score
+	// of the times tried (see shiftBest).
+	blockPieces  []piece
+	blockHolding [][]int
+	blockHeld    []int
+	blockTodo    []int
+	blockTop     []int
 	// recomposing tells whether some team interview may change its
 	// members (see recompose).
 	recomposing bool

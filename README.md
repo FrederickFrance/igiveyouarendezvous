@@ -1458,6 +1458,7 @@ half-days, the output says when the candidates of each leave: `leave at
   long-start: false # true: start as if every meeting lasted the longest one
   grow-start: false # true: start with half of the candidates, then half of the rest
   compound: 0       # a share, from 0 to 1, of what the moves above leave: a candidate left out comes in where another gives way
+  block: 0          # a share, from 0 to 1, of what the moves above leave: interviews that touch move together
   history-share: 0.03 # a share, from 0 to 1, of the moves of a search: its history is no longer; 0: no share
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
@@ -1513,6 +1514,16 @@ half-days, the output says when the candidates of each leave: `leave at
   measured on, in the same time, it gave schedules neither better nor
   worse than the search without it. It is a setting to try on your own
   problems, and no part of the default profile.
+
+  `block` moves interviews that touch together: each begins when the one
+  before it ends, for somebody they share, and they go earlier or later by
+  the same time, with no wait opened between them. The first of them moved
+  alone would open one. On its share of what the moves above leave, it tries
+  every other time of the day for such a block, or for the interviews of it
+  that come before one of them or after. `-moves` counts it as `block`. On
+  the problems it was measured on, in the same time, it gave schedules
+  neither better nor worse than the search without it: a setting to try,
+  too, and no part of the default profile.
 
   `history-share` bounds the history of the acceptance by a share of the
   moves of a search. A move is kept when the schedule is no worse than it

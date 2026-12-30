@@ -7,6 +7,25 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.78.0] - 2026-12-30 "Emmet Brickowski" 🧱
+
+A new kind of move to try on your own problems: interviews that touch, moved
+together.
+
+### Added
+
+- **The setting `block` of a profile** (`-move-profile-file`), a share of
+  the moves from 0 to 1: interviews that follow one another without a wait
+  are moved together, earlier or later, like bricks that hold. The other
+  moves take the interviews one by one, or a day at a time. `-moves` counts
+  it as `block`.
+
+  **It is off by default**: measured on two families of problems, in the
+  same time, it gave schedules neither better nor worse than the search
+  without it. The schedules are those of 0.77.0, seed for seed.
+
+For the library: `Profile.Block`.
+
 ## [0.77.0] - 2026-12-30 "Bartholomew Henry Allen" ⚡
 
 A faster search on large problems: the same schedules, sooner.
