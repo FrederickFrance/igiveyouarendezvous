@@ -165,8 +165,10 @@
 // n.d.), the least regret of each found by the Hungarian method (Kuhn,
 // 1955), which also gives the interviews a few recruiters hold by such
 // choices back to their candidates the best way at once: a very
-// large-scale neighbourhood searched exactly (Ahuja et al., 2002). The
-// shares of the first two are proven after the lexicographically optimal
+// large-scale neighbourhood searched exactly (Ahuja et al., 2002). As many
+// guests as can be meeting one another, table after table, is the social
+// golfer problem of CSPLib, as an objective (MaxEncounters; Harvey, n.d.).
+// The shares of the first two are proven after the lexicographically optimal
 // flows of a network of capacities (Megiddo, 1974; Fujishige, 1980), in
 // whole meetings by marginal allocation (Federgruen & Groenevelt, 1986). The
 // organisations, any one of whose delegates may hold each of their
@@ -212,6 +214,10 @@
 //   - Harvey, N. J. A., Ladner, R. E., Lovász, L., & Tamir, T. (2006).
 //     Semi-matchings for bipartite graphs and load balancing. Journal of
 //     Algorithms, 59(1), 53–78. https://doi.org/10.1016/j.jalgor.2005.01.003
+//   - Harvey, W. (n.d.). CSPLib problem 010: Social golfers problem. In
+//     C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.),
+//     CSPLib: A problem library for constraints.
+//     http://www.csplib.org/Problems/prob010
 //   - Held, M., & Karp, R. M. (1962). A dynamic programming approach to
 //     sequencing problems. Journal of the Society for Industrial and Applied
 //     Mathematics, 10(1), 196–210. https://doi.org/10.1137/0110015

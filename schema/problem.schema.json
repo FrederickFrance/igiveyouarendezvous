@@ -270,6 +270,17 @@
         "maxItems": 2
       }
     },
+    "apart": {
+      "description": "Groups of candidates no two of whom ever sit together with a recruiter who receives several at once (see capacity, on a recruiter).",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 2
+      }
+    },
     "objectives": {
       "description": "The objectives, most important first (see igiveyouarendezvous -list-objectives).",
       "type": "array",
@@ -307,7 +318,8 @@
           "changed-agendas",
           "regret",
           "preferences",
-          "recruiter-shortfall"
+          "recruiter-shortfall",
+          "encounters"
         ]
       }
     },
@@ -349,6 +361,11 @@
           },
           "capacity": {
             "description": "How many candidates the recruiter receives at once, in one sitting, such as a group exercise or a presentation: they come and leave together and are of the same track (see track, on a candidate). It holds for every interview of the recruiter, who then sits alone: no joint interview, no panel, no guest. One at a time by default.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "min-capacity": {
+            "description": "The fewest seats a sitting of the recruiter is held with (see capacity): a dinner for four at least. No sitting is held with fewer, but one announced already (fixed). Any number by default.",
             "type": "integer",
             "minimum": 1
           },
@@ -571,6 +588,11 @@
             "type": "string",
             "minLength": 1,
             "description": "What the candidate comes for, such as the job: a recruiter who receives several candidates at once (see capacity, on a recruiter) only sits candidates of the same track together. None by default: the track of those who name none."
+          },
+          "seats": {
+            "description": "How many seats the candidate takes with a recruiter who receives several at once (see capacity, on a recruiter): 2 for a couple invited as one, 5 for a family. 1 by default.",
+            "type": "integer",
+            "minimum": 1
           },
           "required": {
             "type": "boolean",

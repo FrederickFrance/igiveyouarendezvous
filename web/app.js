@@ -11,6 +11,7 @@ const examples = [
   { file: "assessors.yaml", en: "One assessor among three", fr: "Un évaluateur parmi trois" },
   { file: "jobfair.yaml", en: "A job fair: three companies of six, by preference", fr: "Un forum des métiers : trois entreprises sur six, par préférence" },
   { file: "sitting.yaml", en: "A group exercise, then interviews", fr: "Un exercice collectif, puis des entretiens" },
+  { file: "dinners.yaml", en: "Dinners where the guests mix", fr: "Des dîners où les convives se mélangent" },
   { file: "team.yaml", en: "A hiring team, two candidates at a time", fr: "Une équipe de recrutement, deux candidats à la fois" },
   { file: "session.yaml", en: "A recruiting session by half-days", fr: "Une séance de recrutement par demi-journées" },
   { file: "defences.yaml", en: "Defences before one of three juries", fr: "Des soutenances devant l'un de trois jurys" },
@@ -58,6 +59,7 @@ const objectives = [
   { name: "regret", en: "Preferences shared out fairly, the worst served first", fr: "Préférences réparties équitablement, les moins bien servis d'abord" },
   { name: "preferences", en: "The best scores the candidates gave", fr: "Les meilleures notes données par les candidats" },
   { name: "recruiter-shortfall", en: "Each recruiter brought to their minimum of meetings", fr: "Chaque recruteur amené à son minimum de rencontres" },
+  { name: "encounters", en: "Most pairs of guests who sit together once", fr: "Le plus de convives qui se rencontrent" },
 ];
 
 const texts = {

@@ -7,6 +7,36 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.80.0] - 2026-12-30 "Hannibal Lecter" 🍷
+
+Dinners and groups: tables held with enough guests, couples, people kept
+apart, and guests who mix.
+
+### Added
+
+- **`min-capacity`, on a recruiter with a `capacity`**: the fewest seats
+  taken for a sitting to be held. With fewer candidates it is not held, and
+  they are placed elsewhere or left out. One announced already is held
+  whoever comes.
+- **`seats`, on a candidate**: the seats they take in a sitting, two for a
+  couple invited as one.
+- **`apart`**: groups of candidates who never sit together.
+- **The objective `encounters`** maximises the pairs of candidates who sit
+  together at least once: the guests of a series of dinners, who should
+  each meet as many of the others as they can.
+- **One may choose between recruiters who receive several at once**
+  (`choose`, or alternatives in `meet`): the dinner of the Monday or that of
+  the Tuesday. It was refused.
+- **An example of dinners**, `example/dinners.yaml`
+  (`example/fr/dinners.yaml` in French), in the demo too, and the section
+  "Dinners and groups" of the README.
+
+For the library: `Recruiter.MinCapacity`, `Candidate.Seats`,
+`Problem.Apart` and `MaxEncounters`.
+
+No schedule changes for a file without the new keys: they are those of
+0.79.0, seed for seed.
+
 ## [0.79.0] - 2026-12-30 "Hercule Poirot" 🧐
 
 More schedules proven the best there can be, and searches that stop as soon

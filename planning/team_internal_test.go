@@ -85,7 +85,11 @@ func TestTheTeamSittingsAreKeptThroughTheMoves(t *testing.T) {
 							continue
 						}
 
-						want[pl.start] = sitting{want[pl.start].n + 1, opt.length, s.track[c], int32(opt.place), opt.comp}
+						was := want[pl.start]
+						want[pl.start] = sitting{
+							n: was.n + 1, length: opt.length, track: s.track[c], place: int32(opt.place), comp: opt.comp,
+							seats: was.seats + s.takes[c], who: append(was.who, int32(c)),
+						}
 						busy.set(pl.start, pl.start+opt.length, true)
 					}
 				}
@@ -94,7 +98,7 @@ func TestTheTeamSittingsAreKeptThroughTheMoves(t *testing.T) {
 					require.Equal(t, want[u].n, st.n, "seed %d, move %d, %s, slot %d", seed, i, p.Recruiters[h].Name, u)
 
 					if st.n > 0 {
-						require.Equal(t, want[u], st, "seed %d, move %d, %s, slot %d", seed, i, p.Recruiters[h].Name, u)
+						require.Equal(t, inOrderOfWho(want[u]), inOrderOfWho(st), "seed %d, move %d, %s, slot %d", seed, i, p.Recruiters[h].Name, u)
 					}
 
 					if st.n > 1 {

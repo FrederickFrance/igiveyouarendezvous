@@ -48,7 +48,7 @@ func (d Doubt) String() string {
 
 // Doubts returns what looks like a mistake in the problem without being
 // one, in a stable order: the journeys first, then the availabilities, then
-// the people, then the guests, then the teams, then the objectives listed
+// the people, then the sittings, then the guests, then the teams, then the objectives listed
 // where they hold the meetings back, then the gaps the grid does not hold.
 // It returns nothing for a problem that does not hold together — that is
 // what [Problem.Validate] is for, and it comes first.
@@ -74,6 +74,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.availabilityDoubts(o)...)
 	out = append(out, p.precedenceDoubts(o)...)
 	out = append(out, p.peopleDoubts()...)
+	out = append(out, p.tableDoubts()...)
 	out = append(out, p.guestDoubts(o)...)
 	out = append(out, p.teamDoubts(o)...)
 	out = append(out, p.optionalTeamDoubts(o)...)
@@ -84,6 +85,95 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.linkDoubts()...)
 
 	return out
+}
+
+// tableDoubts reports the sittings that can never be held: those of a
+// recruiter whom too few candidates ask for to take the fewest seats (see
+// Recruiter.MinCapacity), all of one track, and those of a candidate who
+// takes more seats than the recruiter has.
+func (p *Problem) tableDoubts() []Doubt {
+	var out []Doubt
+
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
+		if !p.sits(h) {
+			continue
+		}
+
+		asking := map[int]bool{}
+		who := map[string][]int{} // by track, whose candidates sit together
+
+		var tracks []string
+
+		for i := range p.Requests {
+			c := p.Requests[i].Candidate
+			if p.Requests[i].Recruiter != h || asking[c] {
+				continue
+			}
+
+			asking[c] = true
+
+			cand := &p.Candidates[c]
+			if n := p.seatsTaken(c); n > r.Capacity {
+				out = append(out, Doubt{
+					About: cand.Name,
+					Text:  fmt.Sprintf("takes %d seats, and %s has %d: the two never meet", n, r.Name, r.Capacity),
+				})
+
+				continue
+			}
+
+			if who[cand.Track] == nil {
+				tracks = append(tracks, cand.Track)
+			}
+
+			who[cand.Track] = append(who[cand.Track], c)
+		}
+
+		most := 0
+		for _, track := range tracks {
+			most = max(most, p.seatsTogether(who[track]))
+		}
+
+		if most > 0 && most < r.MinCapacity {
+			out = append(out, Doubt{
+				About: r.Name,
+				Text: fmt.Sprintf("holds a sitting with %d seats taken at least, and those who ask for it take %d together: none is ever held",
+					r.MinCapacity, most),
+			})
+		}
+	}
+
+	return out
+}
+
+// seatsTogether returns the seats the candidates of who take in one sitting,
+// or more: of those of a group kept apart (see Problem.Apart) one comes at
+// most, the one who takes the most. A candidate counts in the first of
+// their groups only.
+func (p *Problem) seatsTogether(who []int) int {
+	seats, counted := 0, map[int]bool{}
+
+	for _, group := range p.Apart {
+		one := 0
+
+		for _, c := range group {
+			if slices.Contains(who, c) && !counted[c] {
+				counted[c] = true
+				one = max(one, p.seatsTaken(c))
+			}
+		}
+
+		seats += one
+	}
+
+	for _, c := range who {
+		if !counted[c] {
+			seats += p.seatsTaken(c)
+		}
+	}
+
+	return seats
 }
 
 // linkDoubts reports the groups of the links (see Problem.Links) that no
@@ -525,6 +615,8 @@ func (p *Problem) asksFor(obj Objective) (asked []bool, chooses bool) {
 			asked[c] = asked[c] || p.guest(r)
 		case MaxTeamMembers:
 			asked[c] = asked[c] || req.Team > 0
+		case MaxEncounters:
+			asked[c] = asked[c] || p.sits(req.Recruiter)
 		case MaxRecruiterFairShare:
 			asked[c] = asked[c] || named[r] >= 0
 		default:

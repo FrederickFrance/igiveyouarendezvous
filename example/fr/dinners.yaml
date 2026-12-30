@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../schema/problem.schema.json
+#
+# Quatre dîners dans la semaine, et des convives qui doivent en rencontrer
+# le plus possible. Un dîner est un recruteur qui reçoit plusieurs convives
+# à la fois (capacity), et qui n'a pas lieu pour trop peu de monde
+# (min-capacity). Chaque convive vient à deux des quatre, ceux qui arrangent
+# le planning (choose). Un couple est un seul convive qui prend deux places
+# (seats), et deux convives ne sont jamais à la même table (apart).
+# L'objectif encounters compte les paires de convives qui ont été à la même
+# table au moins une fois.
+
+from: 2027-03-08
+to: 2027-03-11
+day: 20:00-22:00
+duration: 2h
+max-gap: unlimited
+
+apart:
+  - [Iris, Jonas]                # pas à la même table, quel que soit le soir
+
+objectives: [complete-candidates, encounters]
+
+recruiters:
+  Dîner du lundi:    {capacity: 6, min-capacity: 4, availability: {2027-03-08: 20:00-22:00}}
+  Dîner du mardi:    {capacity: 6, min-capacity: 4, availability: {2027-03-09: 20:00-22:00}}
+  Dîner du mercredi: {capacity: 6, min-capacity: 4, availability: {2027-03-10: 20:00-22:00}}
+  Dîner du jeudi:    {capacity: 6, min-capacity: 4, availability: {2027-03-11: 20:00-22:00}}
+
+candidates:
+  Ada et Bert:
+    seats: 2                     # un couple : deux chaises
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}
+  Cleo:
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}
+  Dov:
+    availability: {2027-03-08: 20:00-22:00, 2027-03-10: 20:00-22:00, 2027-03-11: 20:00-22:00}
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}
+  Edda:
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}
+  Finn:
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}
+  Greta:
+    availability: {2027-03-09: 20:00-22:00, 2027-03-10: 20:00-22:00, 2027-03-11: 20:00-22:00}
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}
+  Hal:
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}
+  Iris:
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}
+  Jonas:
+    choose: {count: 2, among: [Dîner du lundi, Dîner du mardi, Dîner du mercredi, Dîner du jeudi]}

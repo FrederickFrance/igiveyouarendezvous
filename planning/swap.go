@@ -14,7 +14,8 @@ const swapShare = 0.2
 func (s *searcher) indexSwaps() {
 	p := s.in.p
 	s.swapping = slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Score > 0 }) ||
-		slices.ContainsFunc(p.Recruiters, func(r Recruiter) bool { return r.MaxMeetings > 0 || r.MinMeetings > 0 })
+		slices.ContainsFunc(p.Recruiters, func(r Recruiter) bool { return r.MaxMeetings > 0 || r.MinMeetings > 0 }) ||
+		s.encountersAt >= 0 && slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Choice > 0 && p.sits(r.Recruiter) })
 
 	if !s.swapping {
 		return

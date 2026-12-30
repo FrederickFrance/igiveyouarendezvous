@@ -154,8 +154,11 @@ type Recruiter struct {
 	// Candidate). It holds for every interview of the recruiter; a sitting
 	// may hold one candidate only, and how many sittings there are is left
 	// to the search. Zero or one: one candidate at a time. With more, the
-	// recruiter sits alone: none of their meetings is joint, optional, an
-	// alternative or part of a Meeting.
+	// recruiter sits alone: none of their meetings is joint, optional or
+	// part of a Meeting. One may be an alternative of a Choice: the dinner
+	// of the Monday or that of the Tuesday. A candidate may take several
+	// seats (see Candidate.Seats), and two of them may be kept apart (see
+	// Problem.Apart).
 	//
 	// A sitting is one interview of the recruiter wherever theirs are
 	// counted (Options.BreakSpread, MinRecruiterIdleSpread) and takes one
@@ -163,6 +166,12 @@ type Recruiter struct {
 	// (SearchOptions.Start), it keeps its free seats: the candidates
 	// planned later may join it.
 	Capacity int
+	// MinCapacity, for a recruiter who receives several candidates at once,
+	// is the fewest seats a sitting is held with: a dinner for four at
+	// least. A schedule holds no sitting with fewer, but one that holds an
+	// interview kept as it is (Interview.Fixed), which was announced. Zero
+	// or one: any number.
+	MinCapacity int
 	// MaxMeetings, when positive, is the most meetings held with this
 	// recruiter over the period: the requests naming them (Request.Recruiter)
 	// that the schedule holds, one per candidate met, whatever the sittings,
@@ -227,6 +236,10 @@ type Candidate struct {
 	// Recruiter.Capacity) only sits candidates of the same Track together.
 	// Empty is a track like another, that of those who name none.
 	Track string
+	// Seats is how many seats the candidate takes with a recruiter who
+	// receives several at once (see Recruiter.Capacity): two for a couple
+	// invited as one, five for a family. Zero is one.
+	Seats int
 	// Required makes the candidate a constraint and no longer an objective:
 	// a schedule without them is no answer at all, so Search refuses to
 	// return one and names them instead. It is for what a day is built
@@ -431,6 +444,11 @@ type Problem struct {
 	// Precedences order candidates against each other, which Request.Rank
 	// cannot do: a rank orders the interviews of one candidate.
 	Precedences []Precedence
+	// Apart lists candidates, by index, no two of whom ever sit together
+	// with a recruiter who receives several at once (see
+	// Recruiter.Capacity): two guests who no longer speak, the heads of two
+	// rival teams. It says nothing of their other meetings.
+	Apart [][]int
 
 	// Links are the choices made once for the whole schedule (see Link):
 	// of the groups of recruiters of a link, the schedule meets one at
@@ -793,7 +811,11 @@ func (p *Problem) checkRecruiters(o Options) error {
 		}
 	}
 
-	return p.checkSittings()
+	if err := p.checkSittings(); err != nil {
+		return err
+	}
+
+	return p.checkTables()
 }
 
 // sits tells whether recruiter h receives several candidates at once.
@@ -804,8 +826,7 @@ func (p *Problem) sits(h int) bool {
 // checkSittings verifies that the recruiters who receive several candidates
 // at once (see Recruiter.Capacity) sit alone, or with their team: they are
 // of no joint group and of no panel, and none of their meetings is
-// optional, an alternative, part of a Meeting, with others, or that of a
-// candidate who meets everybody Together, but for a team (see
+// optional, part of a Meeting, with others, or that of a candidate who meets everybody Together, but for a team (see
 // Problem.Teams).
 func (p *Problem) checkSittings() error {
 	for _, groups := range [][][]int{p.JointGroups, p.Panels} {
@@ -836,9 +857,9 @@ func (p *Problem) checkSittings() error {
 
 		// A team is the one meeting of several that they may sit in (see
 		// Problem.Teams): its own rules make its members sit together.
-		if r.Team == 0 && (r.Meeting != 0 || r.Optional) || r.Choice != 0 || len(r.With) > 0 {
+		if r.Team == 0 && (r.Meeting != 0 || r.Optional) || r.Team > 0 && r.Choice != 0 || len(r.With) > 0 {
 			return fmt.Errorf("planning: recruiter %s receives several candidates at once: a meeting with them cannot be "+
-				"optional, an alternative, part of a meeting or with others, but with a team", name)
+				"optional, part of a meeting or with others, but with a team", name)
 		}
 
 		if c := r.Candidate; c >= 0 && c < len(p.Candidates) && p.Candidates[c].Together {

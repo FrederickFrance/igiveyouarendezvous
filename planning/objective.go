@@ -341,6 +341,20 @@ const (
 	// as the lower bounds of the companies in the interview assignment
 	// problem of CSPLib (Simonis, n.d.).
 	MinShortfall
+	// MaxEncounters maximises the pairs of candidates who sit together at
+	// least once, with a recruiter who receives several at once (see
+	// Recruiter.Capacity): the guests of a series of dinners, or the
+	// players of a tournament, who should each see as many of the others
+	// as they can. Two who sit together three times are one pair. It is
+	// the social golfer problem of CSPLib (Harvey, n.d.), as an objective.
+	//
+	// References:
+	//
+	//   - Harvey, W. (n.d.). CSPLib problem 010: Social golfers problem. In
+	//     C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.),
+	//     CSPLib: A problem library for constraints.
+	//     http://www.csplib.org/Problems/prob010
+	MaxEncounters
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -376,6 +390,7 @@ var objectiveNames = map[Objective][2]string{
 	MinPreferences:         {"preferences", "minimise the scores the candidates give what they get, summed: 1 is the best"},
 	MinRegret:              {"regret", "share the preferences out fairly: lower the regret of the worst-served candidate, then the next, and so on"},
 	MinShortfall:           {"recruiter-shortfall", "minimise the meetings missing to bring each recruiter to their minimum (min-meetings)"},
+	MaxEncounters:          {"encounters", "maximise the pairs of candidates who sit together at least once"},
 }
 
 // AllObjectives lists every objective.
@@ -385,7 +400,7 @@ func AllObjectives() []Objective {
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterLoad, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
 		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
-		MinRegret, MinPreferences, MinShortfall,
+		MinRegret, MinPreferences, MinShortfall, MaxEncounters,
 	}
 }
 
@@ -687,10 +702,10 @@ func (p *Problem) shareLevels(obj Objective) []share {
 }
 
 // Maximised tells whether the objective is maximised, the more the better:
-// the candidates served, the meetings, the guests' time and the members of
-// the teams. The others are minimised.
+// the candidates served, the meetings, the guests' time, the members of
+// the teams and the pairs who meet. The others are minimised.
 func (o Objective) Maximised() bool {
-	return countsCandidates(o) || o == MaxMeetings || o == MaxGuestTime || o == MaxTeamMembers
+	return countsCandidates(o) || o == MaxMeetings || o == MaxGuestTime || o == MaxTeamMembers || o == MaxEncounters
 }
 
 // countsCandidates tells whether obj counts complete candidates.

@@ -292,7 +292,7 @@ func TestProblemFileErrors(t *testing.T) {
 		"recruiters:\n  '': {}\ncandidates: {}":                                 "line 2: an empty name",
 		"recruiters:\n  R: {duration: soon}\ncandidates: {}":                    "R: line 2: invalid duration",
 		"recruiters: {}\ncandidates: {}\nday: 25h-26h":                          "invalid time",
-		"recruiters:\n  R: {availability: 9h-12h, 14h-16h}\ncandidates: {}":     `unknown key "14h-16h" in recruiters > R (known: availability, capacity, continuous, desks, duration, ends-at, max-meetings, min-gap, min-meetings, starts-at); between braces, write the time spans between quotes`,
+		"recruiters:\n  R: {availability: 9h-12h, 14h-16h}\ncandidates: {}":     `unknown key "14h-16h" in recruiters > R (known: availability, capacity, continuous, desks, duration, ends-at, max-meetings, min-capacity, min-gap, min-meetings, starts-at); between braces, write the time spans between quotes`,
 		"{\"recruiters\": {}, \"candidates\": {}, \"x\": 1}":                    `unknown key "x"`,
 	} {
 		_, err := Parse([]byte(text))
@@ -921,6 +921,32 @@ func unscheduledBut(p *planning.Problem, held func(planning.Request) bool) *plan
 	}
 
 	return s
+}
+
+// Who is to be kept apart from somebody met already is kept apart from
+// those who are left: a group of one is no group.
+func TestTheNextFileKeepsApartThoseWhoAreLeft(t *testing.T) {
+	t.Parallel()
+
+	f, err := Parse([]byte(`apart: [[Ann, Ben], [Ann, Ben, Cy]]
+recruiters: {Sam: {capacity: 3}}
+candidates:
+  Ann: {meet: [Sam]}
+  Ben: {meet: [Sam]}
+  Cy: {meet: [Sam]}
+`))
+	require.NoError(t, err)
+
+	p, _, err := f.Problem("", "")
+	require.NoError(t, err)
+
+	next, err := f.Next(p, unscheduledBut(p, func(r planning.Request) bool { return r.Candidate == 0 }))
+	require.NoError(t, err)
+
+	np, no, err := next.Problem("", "")
+	require.NoError(t, err)
+	require.NoError(t, np.Validate(no))
+	require.Equal(t, [][]int{{0, 1}}, np.Apart, "Ben and Cy")
 }
 
 // The file of what is left reads back, and holds what is left: Alice, met,

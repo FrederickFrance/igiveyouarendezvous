@@ -117,7 +117,10 @@ type File struct {
 	Rooms         int                 `yaml:"rooms"`
 	// Precedences order candidates against each other, as pairs of their
 	// names: [a, b] asks for a to be over before b begins.
-	Precedences [][]string       `yaml:"precedences"`
+	Precedences [][]string `yaml:"precedences"`
+	// Apart lists candidates no two of whom ever sit together, with a
+	// recruiter who receives several at once (see planning.Problem.Apart).
+	Apart       [][]string       `yaml:"apart"`
 	BreakSpread *int             `yaml:"break-spread"`
 	Objectives  []string         `yaml:"objectives"`
 	Recruiters  Named[Recruiter] `yaml:"recruiters"`
@@ -146,6 +149,9 @@ type Recruiter struct {
 	// Capacity is how many candidates they receive at once, in one sitting
 	// (see planning.Recruiter.Capacity); nought or one, one at a time.
 	Capacity int `yaml:"capacity"`
+	// MinCapacity is the fewest seats a sitting with them is held with (see
+	// planning.Recruiter.MinCapacity); nought or one, any number.
+	MinCapacity int `yaml:"min-capacity"`
 	// MinMeetings and MaxMeetings are the fewest meetings held with them
 	// that the objective recruiter-shortfall asks for, and the most the
 	// schedule holds (see planning.Recruiter.MinMeetings and MaxMeetings):
@@ -191,6 +197,10 @@ type Candidate struct {
 	// candidates of the same track sit together with a recruiter who
 	// receives several at once (see planning.Candidate.Track).
 	Track string
+	// Seats is how many seats they take with a recruiter who receives
+	// several at once: two for a couple (see planning.Candidate.Seats);
+	// one when it is not given.
+	Seats int
 	// Required makes the candidate a constraint: the program refuses to
 	// return a schedule without them, and names them instead.
 	Required bool
@@ -215,6 +225,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 		Together     bool         `yaml:"together"`
 		Place        string       `yaml:"place"`
 		Track        string       `yaml:"track"`
+		Seats        *int         `yaml:"seats"`
 		Required     bool         `yaml:"required"`
 	}
 
@@ -239,6 +250,8 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 		return fmt.Errorf("line %d: together makes one meeting of meet: no interviews to choose besides", n.Line)
 	case raw.Priority != nil && *raw.Priority < 1:
 		return fmt.Errorf("line %d: the priority is 1 or more", n.Line)
+	case raw.Seats != nil && *raw.Seats < 1:
+		return fmt.Errorf("line %d: the seats a candidate takes are 1 or more", n.Line)
 	case raw.Together && slices.ContainsFunc(*raw.Meet, func(m Meet) bool { return m.Rank > 0 }):
 		return fmt.Errorf("line %d: together, everybody meets at once: no ranks in meet", n.Line)
 	case raw.Together && slices.ContainsFunc(*raw.Meet, func(m Meet) bool { return m.Duration > 0 && !m.Optional && m.Choice == "" }):
@@ -252,6 +265,10 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	}
 	if raw.Priority != nil {
 		c.Priority = *raw.Priority
+	}
+
+	if raw.Seats != nil {
+		c.Seats = *raw.Seats
 	}
 
 	return nil
@@ -316,9 +333,9 @@ var problemKeys = shape{
 	"one-of":        nil,
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
-	"rooms":         nil, "break-spread": nil, "precedences": nil,
-	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil}},
-	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "required": nil}},
+	"rooms":         nil, "break-spread": nil, "precedences": nil, "apart": nil,
+	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil}},
+	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "seats": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
 }
 
@@ -625,7 +642,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 		r := planning.Recruiter{
 			Name: e.Name, Duration: time.Duration(e.Value.Duration), MinGap: time.Duration(f.RecruiterMinGap),
-			Continuous: e.Value.Continuous, Capacity: e.Value.Capacity,
+			Continuous: e.Value.Continuous, Capacity: e.Value.Capacity, MinCapacity: e.Value.MinCapacity,
 			MinMeetings: e.Value.MinMeetings, MaxMeetings: e.Value.MaxMeetings, Desks: e.Value.Desks,
 		}
 		if e.Value.MinGap != nil {
@@ -664,7 +681,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 		cand := planning.Candidate{
 			Name: e.Name, Priority: e.Value.Priority, Duration: time.Duration(e.Value.Duration),
-			Together: e.Value.Together, Place: e.Value.Place, Track: e.Value.Track, Required: e.Value.Required,
+			Together: e.Value.Together, Place: e.Value.Place, Track: e.Value.Track, Seats: e.Value.Seats, Required: e.Value.Required,
 		}
 		if first != "" {
 			cand.DaysLeft = f.daysLeft(e.Value, first)
@@ -713,7 +730,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		p.Links = append(p.Links, planning.Link{Groups: gs})
 	}
 
-	if p.Precedences, err = precedences(f.Precedences, candidates); err != nil {
+	if err := f.betweenCandidates(p, candidates); err != nil {
 		return nil, o, err
 	}
 
@@ -1437,6 +1454,7 @@ func (f *File) Next(p *planning.Problem, s *planning.Schedule) (*File, error) {
 	}
 
 	restPrecedences(root, func(name string) bool { return left[name] && !bare[name] })
+	restApart(root, func(name string) bool { return left[name] && !bare[name] })
 
 	var keys []*yaml.Node
 
@@ -1645,6 +1663,33 @@ func restPrecedences(root *yaml.Node, staying func(string) bool) {
 	}
 }
 
+// restApart takes out of the groups of the key apart the candidates for whom
+// staying says false, and the groups of nobody else to keep apart.
+func restApart(root *yaml.Node, staying func(string) bool) {
+	groups := value(root, "apart")
+	if groups == nil || groups.Kind != yaml.SequenceNode {
+		return
+	}
+
+	var kept []*yaml.Node
+
+	for _, group := range groups.Content {
+		if group.Kind != yaml.SequenceNode {
+			continue
+		}
+
+		group.Content = slices.DeleteFunc(group.Content, func(n *yaml.Node) bool { return !staying(NormalizeName(n.Value)) })
+		if len(group.Content) > 1 {
+			kept = append(kept, group)
+		}
+	}
+
+	groups.Content = kept
+	if len(kept) == 0 {
+		groups.Style |= yaml.FlowStyle
+	}
+}
+
 // Write writes the file in format fm; in YAML, the comments of the file read
 // are kept.
 func (f *File) Write(w io.Writer, fm Format) error {
@@ -1732,6 +1777,45 @@ func clone(n *yaml.Node) *yaml.Node {
 	c.Alias = clone(n.Alias)
 
 	return &c
+}
+
+// betweenCandidates converts the keys that name candidates together: their
+// order, and those who never sit at one table.
+func (f *File) betweenCandidates(p *planning.Problem, candidates map[string]int) (err error) {
+	if p.Precedences, err = precedences(f.Precedences, candidates); err != nil {
+		return err
+	}
+
+	p.Apart, err = apart(f.Apart, candidates)
+
+	return err
+}
+
+// apart converts the key apart: groups of two candidates or more, by their
+// names.
+func apart(names [][]string, candidates map[string]int) ([][]int, error) {
+	var out [][]int
+
+	for _, group := range names {
+		if len(group) < 2 {
+			return nil, fmt.Errorf("apart: %q: a group is two candidates or more, who never sit together", group)
+		}
+
+		indexes := make([]int, 0, len(group))
+
+		for _, name := range group {
+			c, ok := candidates[NormalizeName(name)]
+			if !ok {
+				return nil, fmt.Errorf("apart: %q is not a candidate of the file", name)
+			}
+
+			indexes = append(indexes, c)
+		}
+
+		out = append(out, indexes)
+	}
+
+	return out, nil
 }
 
 // precedences converts the key precedences: pairs of candidate names. A

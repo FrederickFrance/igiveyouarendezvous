@@ -858,9 +858,30 @@ type searcher struct {
 	halfAt        int // index of MinRecruiterHalfDays in crit, or -1
 	placesAt      int // index of MinRecruiterPlaces in crit, or -1
 	panelSpreadAt int // index of MinPanelSpread in crit, or -1
-	visitsAt      int // index of MinRecruiterVisits in crit, or -1
-	endAt         int // index of MinDayEnds in crit, or -1
-	wholeAt       int // index of MinSpan in crit, or -1
+	encountersAt  int // index of MaxEncounters in crit, or -1
+	// takes[c] is the seats candidate c takes in a sitting, apart[c] those
+	// they never sit with, nil without any; short counts the sittings short
+	// of their fewest seats, and joining bars the placements from opening
+	// one (see dissolve). leastSeats is the most of the fewest seats of the
+	// recruiters, nought when a sitting of one is held everywhere; filling
+	// has a sitting filled before another opens, canFill the slots where one
+	// may (see fill), and opening bars the sittings held already (see
+	// openOne). met counts the sittings of each pair of
+	// candidates (see pairOf), nil without MaxEncounters, and pairs those
+	// who have one.
+	takes      []int
+	apart      [][]int32
+	short      int
+	joining    bool
+	leastSeats int
+	filling    bool
+	opening    bool
+	canFill    map[table]bitset
+	met        []int16
+	pairs      int
+	visitsAt   int // index of MinRecruiterVisits in crit, or -1
+	endAt      int // index of MinDayEnds in crit, or -1
+	wholeAt    int // index of MinSpan in crit, or -1
 	// completeFirst: complete candidates rank before meetings.
 	completeFirst bool
 	completeAt    int // index of the first criterion counting complete candidates, or -1
@@ -1235,6 +1256,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		halfAt:        indexOf(in.crit, MinRecruiterHalfDays),
 		placesAt:      indexOf(in.crit, MinRecruiterPlaces),
 		panelSpreadAt: indexOf(in.crit, MinPanelSpread),
+		encountersAt:  indexOf(in.crit, MaxEncounters),
 		visitsAt:      indexOf(in.crit, MinRecruiterVisits),
 		endAt:         indexOf(in.crit, MinDayEnds),
 		wholeAt:       indexOf(in.crit, MinSpan),
@@ -1351,6 +1373,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 	}
 
 	s.seatRecruiters()
+	s.indexTables()
 
 	s.gapMinutes = make([]int, len(in.p.Recruiters))
 	for h := range s.gapMinutes {
@@ -1964,6 +1987,8 @@ func (s *searcher) bounds() []int {
 			b[i] = -s.mostGuestTime()
 		case MaxTeamMembers:
 			b[i] = -s.mostMembers()
+		case MaxEncounters:
+			b[i] = -s.mostEncounters()
 		case MinChanges:
 			b[i] = s.fewestChanges()
 		case MinChangedAgendas:
@@ -2142,6 +2167,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 	ctx = timely(ctx)
 
 	s.refine(ctx, s.construct())
+	s.dissolve() // no schedule the search holds has a sitting short of its fewest seats
 	s.planStages(ctx, so)
 
 	s.log = s.log[:0]
@@ -2283,12 +2309,16 @@ func (s *searcher) construct() []int {
 
 	switch {
 	case s.grow && len(order) >= growFrom:
-		return s.growStart(order)
+		order = s.growStart(order)
 	case s.long != nil:
-		return s.longStart(order)
+		order = s.longStart(order)
+	default:
+		return s.placeAll(order)
 	}
 
-	return s.placeAll(order)
+	s.openTables(order)
+
+	return order
 }
 
 // greedy completes the schedule with additions only: the highest
@@ -2299,11 +2329,14 @@ func (s *searcher) construct() []int {
 func (s *searcher) greedy() []int { return s.placeAll(s.toPlace()) }
 
 // placeAll places the candidates of order, each at the first place found,
-// and returns order.
+// then opens the sittings nobody can open alone (see openTables), and
+// returns order.
 func (s *searcher) placeAll(order []int) []int {
 	for _, c := range order {
 		s.placeFirst(c)
 	}
+
+	s.openTables(order)
 
 	return order
 }
@@ -2423,6 +2456,8 @@ func (s *searcher) nextStage(it int, everybody bool) {
 		s.possible[c] = s.heldParts[i]
 		s.placeFirst(c)
 	}
+
+	s.openTables(s.heldOut[:next])
 
 	s.heldOut, s.heldParts = s.heldOut[next:], s.heldParts[next:]
 	s.inPlay += next
@@ -2978,6 +3013,8 @@ func prepare(in *instance, start *Schedule) *prepared {
 			pr.plans[c] = plan
 		}
 	}
+
+	pr.dropShortSittings(s, candidates)
 
 	// A last guard: the search must start from a valid schedule.
 	s.best = s.snapshot()
@@ -3537,7 +3574,17 @@ func (s *searcher) move() {
 	}
 
 	s.rnd.Shuffle(len(idle), func(i, j int) { idle[i], idle[j] = idle[j], idle[i] })
-	pool = append(pool, idle[:min(len(idle), len(pool)+5)]...)
+
+	filling, opening := s.leastSeats > 1 && len(idle) > 0 && s.rnd.IntN(2) == 0, false
+	if filling { // enough of them for a sitting nobody can open alone
+		pool = append(pool, s.party(idle)...)
+
+		if opening = s.rnd.IntN(2) == 0; opening {
+			pool = s.borrow(pool, idle[0])
+		}
+	} else {
+		pool = append(pool, idle[:min(len(idle), len(pool)+5)]...)
+	}
 
 	s.rnd.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
 
@@ -3561,7 +3608,17 @@ func (s *searcher) move() {
 		})
 	}
 
+	if filling {
+		s.fill(pool)
+
+		if opening {
+			pool = s.openOne(pool)
+		}
+	}
+
 	s.recreate(pool, true)
+
+	s.filling = false
 
 	// A move that drops what the day is built around is no move: it goes
 	// back rather than being weighed against the objectives. It is a
@@ -3588,6 +3645,11 @@ func (s *searcher) move() {
 // waiting to speak of, and counting their nought would pull the fewest down
 // and turn a rule about the spread into a cap on the most.
 func (s *searcher) fair() bool {
+	return s.short == 0 && s.fairButTables() // none short of its fewest seats
+}
+
+// fairButTables is fair, whatever the sittings short of their fewest seats.
+func (s *searcher) fairButTables() bool {
 	if s.brokenAt >= 0 && s.guestReturns(true, -1, nil) > 0 { // a continuous guest comes back
 		return false
 	}
@@ -3711,6 +3773,14 @@ func (s *searcher) recreate(pool []int, noise bool) {
 // the current one (see accepts).
 func (s *searcher) mend() {
 	if s.fair() {
+		return
+	}
+
+	// The sittings too few came to are not held: those who came are tried
+	// elsewhere, and the insertions of the others stay.
+	if s.dissolve() && s.fair() {
+		s.mended = true
+
 		return
 	}
 
@@ -4276,6 +4346,7 @@ type node struct {
 	blocks     int
 	requests   int // requests held: what MaxMeetings counts, a team counting one
 	members    int // members of the teams held: what MaxTeamMembers counts
+	faces      int // candidates met for the first time in the sittings: what MaxEncounters counts
 	guestTime  int // minutes the guests spend in the interviews: what MaxGuestTime counts
 	start      int // start of the last interview
 	end        int // end of the last interview (exclusive)
@@ -4426,6 +4497,10 @@ func (s *searcher) then(n node, o, t int) node {
 	n.requests += opt.meetings()
 	n.members += opt.members
 	n.start, n.end = t, end
+
+	if s.encountersAt >= 0 {
+		n.faces += s.newFaces(o, t)
+	}
 
 	if opt.guests > 0 {
 		n.guestTime += opt.guests * opt.length * s.in.stepMinutes
@@ -5026,7 +5101,7 @@ func (s *searcher) vectorOf(dst []int, c int, n *node, from, to int) {
 			dst[i] = n.halfDelta
 		case MinRecruiterPlaces:
 			dst[i] = n.placeDelta
-		case MinShortfall, MinPreferences, MinRegret:
+		case MinShortfall, MinPreferences, MinRegret, MaxEncounters:
 			dst[i] = s.choiceValue(*cr, c, n)
 		case MinPanelSpread, MaxFairShare, MaxRecruiterFairShare, MinRecruiterLoad: // the shares and the loads: never here (see vector)
 			dst[i] = 0 // a share of the whole, counted by score
@@ -5696,6 +5771,12 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 type sitting struct {
 	n, length          int
 	track, place, comp int32
+	// seats are those taken, who the candidates who take them, and kept
+	// tells that one of them is in an interview kept as it is: announced,
+	// the sitting is held however few come (see Recruiter.MinCapacity).
+	seats int
+	who   []int32
+	kept  bool
 }
 
 // seatRecruiters prepares the sittings of the recruiters who receive several
@@ -5741,6 +5822,7 @@ func (s *searcher) sits(h int) bool {
 // changes: with the first candidate in, and the last one out.
 func (s *searcher) seat(h, t int, opt *option, in bool) bool {
 	st := &s.sit[h][t]
+	s.join(h, st, opt.candidate, in)
 
 	if !in {
 		st.n--
@@ -5788,6 +5870,9 @@ type fixedSitting struct {
 func (s *searcher) seatFixed(seen map[fixedSitting]bool, h, from, to int, iv Interview) bool {
 	if g := s.in.g; g.time(from) == iv.Start && g.end(from, to-from) == iv.End {
 		st := &s.sit[h][from]
+		st.kept = true
+		s.join(h, st, iv.Candidate, true)
+
 		st.n++
 		st.length, st.track = to-from, s.track[iv.Candidate]
 		st.place = int32(s.in.trips.placeOfInterview(s.in.p, iv)) //nolint:gosec // an index of place
@@ -5825,9 +5910,16 @@ func (s *searcher) seatAt(opt *option, t int) (bool, bool) {
 		st := &s.sit[h][t]
 
 		switch {
+		case s.barredFrom(st, opt.candidate, s.seats(opt, h)):
+			return false, true
+		case st.n == 0 && (s.joining || s.filling) && s.in.p.Recruiters[h].MinCapacity > s.takes[opt.candidate] &&
+			!s.mayOpen(h, t, opt.candidate):
+			return false, true // a sitting more would be short of its fewest seats (see dissolve and fill)
 		case st.n == 0:
+		case s.opening && !st.kept && st.seats >= max(2, s.in.p.Recruiters[h].MinCapacity):
+			return false, true // held without them (see openOne)
 		case st.length != opt.length, st.track != s.track[opt.candidate], int(st.place) != opt.place,
-			st.comp != opt.comp, st.n >= s.seats(opt, h):
+			st.comp != opt.comp:
 			return false, true
 		default:
 			joined = true
@@ -5842,17 +5934,19 @@ func (s *searcher) seatAt(opt *option, t int) (bool, bool) {
 // once: they are then not in each other's way.
 func (s *searcher) sameSitting(pa placed, oa *option, pb placed, ob *option) bool {
 	if s.sit == nil || pa.start != pb.start || oa.length != ob.length || oa.place != ob.place || oa.comp != ob.comp ||
-		s.track[oa.candidate] != s.track[ob.candidate] {
+		s.track[oa.candidate] != s.track[ob.candidate] || s.keptApart(oa.candidate, ob.candidate) {
 		return false
 	}
 
+	taken := s.takes[oa.candidate] + s.takes[ob.candidate]
+
 	// The same members of the same team, who can all seat two at least.
 	if oa.comp > 0 {
-		return s.in.compCap[oa.comp] > 1
+		return taken <= s.in.compCap[oa.comp]
 	}
 
 	return len(oa.recruiters) == 1 && len(ob.recruiters) == 1 && oa.recruiters[0] == ob.recruiters[0] &&
-		s.sit[oa.recruiters[0]] != nil
+		s.sit[oa.recruiters[0]] != nil && taken <= s.in.p.Recruiters[oa.recruiters[0]].Capacity
 }
 
 // occupy counts an interview in, or out of, the slots [from, to).
@@ -5909,7 +6003,7 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 		}
 	}
 
-	for _, i := range []int{s.spanAt, s.gapAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
+	for _, i := range []int{s.spanAt, s.gapAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.encountersAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
 		if i >= 0 {
 			dst[i] = 0 // counted per recruiter or per day, by score
 		}
@@ -5994,9 +6088,7 @@ func (s *searcher) score() []int {
 		score[s.idleMaxAt] += s.idleTop
 	}
 
-	if s.panelSpreadAt >= 0 {
-		score[s.panelSpreadAt] += spreadOf(s.juryAt)
-	}
+	s.spreadAndPairs(score)
 
 	if s.rfLevel != nil {
 		s.recruiterFairShare(score)
@@ -6019,6 +6111,18 @@ func (s *searcher) score() []int {
 	}
 
 	return score
+}
+
+// spreadAndPairs sets in score what the juries and the pairs of candidates
+// count: MinPanelSpread and MaxEncounters.
+func (s *searcher) spreadAndPairs(score []int) {
+	if s.panelSpreadAt >= 0 {
+		score[s.panelSpreadAt] += spreadOf(s.juryAt)
+	}
+
+	if s.encountersAt >= 0 {
+		score[s.encountersAt] = -s.pairs
+	}
 }
 
 // guestReturns counts, for each guest and day, the times the guest is away
@@ -6524,9 +6628,11 @@ func (s *searcher) picked(o int, picked, mask uint64, cur []placed) bool {
 
 // choiceValue is what a placement of candidate c, summed up by n, counts
 // on a criterion of the choices with scores or of the counts of meetings:
-// MinShortfall, MinPreferences and MinRegret.
+// MinShortfall, MinPreferences and MinRegret, and MaxEncounters.
 func (s *searcher) choiceValue(cr criterion, c int, n *node) int {
 	switch cr.obj {
+	case MaxEncounters:
+		return -n.faces
 	case MinShortfall:
 		return n.shortDelta
 	case MinPreferences:
