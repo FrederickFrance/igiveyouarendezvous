@@ -58,9 +58,9 @@ func ExampleSearch() {
 	// 11:00-12:00 B [R1]
 	// priorities 3 true
 	// meetings 4 true
-	// recruiters 2 false
-	// recruiter-half-days 2 false
-	// interviews 3 false
+	// recruiters 2 true
+	// recruiter-half-days 2 true
+	// interviews 3 true
 	// recruiter-span 210 false
 	// left for tomorrow: 0
 }

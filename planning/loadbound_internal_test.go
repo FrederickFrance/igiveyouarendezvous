@@ -181,7 +181,7 @@ func TestWhatIsHeldBeforeTheLoad(t *testing.T) {
 	held := func(hours int, objectives ...Objective) (bool, []bool) {
 		s := boundSearcher(t, p, hours, objectives...)
 
-		return s.heldBefore(s.bound)
+		return s.heldBefore(s.bound, s.loadFrom)
 	}
 
 	most, sure := held(3, MaxMeetings, MinRecruiterLoad)
@@ -346,15 +346,15 @@ func TestTheLeastTimeOfTheRecruitersOfACandidate(t *testing.T) {
 	people, groups := s.sharers(0)
 	require.Equal(t, [][]int{{2, 3}}, groups)
 
-	least, ok := s.leastTimes(0, true, people, groups)
+	least, ok := s.leastTimes(0, true, people, groups, false)
 	require.True(t, ok)
 	require.Equal(t, []int{1, 1, 0, 0, 1}, least, "Sam, the guest, neither of the two for sure, one of them")
 
-	least, ok = s.leastTimes(0, false, people, groups)
+	least, ok = s.leastTimes(0, false, people, groups, false)
 	require.True(t, ok)
 	require.Equal(t, []int{1, 0, 0, 0, 1}, least, "the guest may stay at home")
 
-	_, ok = s.leastTimes(0, true, nil, nil)
+	_, ok = s.leastTimes(0, true, nil, nil, false)
 	require.False(t, ok, "nobody to count")
 
 	// More parts than are tabulated: the candidate is left out, which only
@@ -369,7 +369,7 @@ func TestTheLeastTimeOfTheRecruitersOfACandidate(t *testing.T) {
 	people, groups = s.sharers(0)
 	require.Len(t, people, maxFewest+1)
 
-	_, ok = s.leastTimes(0, true, people, groups)
+	_, ok = s.leastTimes(0, true, people, groups, false)
 	require.False(t, ok)
 
 	for _, bound := range s.bound[s.loadFrom:s.loadTo] {
@@ -401,7 +401,7 @@ func TestTheLeastTimeOfAPlanWithAMeetingOfAnOrganisation(t *testing.T) {
 	s := boundSearcher(t, p, 4, MaxMeetings, MinRecruiterLoad)
 	people := []int{0, 1, 2}
 
-	least, ok := s.leastTimes(0, true, people, nil)
+	least, ok := s.leastTimes(0, true, people, nil, false)
 	require.True(t, ok)
 	require.Equal(t, []int{1, 1, 0}, least, "Sam and Tom, for the most meetings; Victor, of the organisation, not for sure")
 }

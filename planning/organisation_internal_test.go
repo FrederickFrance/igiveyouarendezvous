@@ -120,8 +120,8 @@ func TestTheOrganisationsFollowThePlans(t *testing.T) {
 
 // requireScore compares the counts of the search, the complete candidates,
 // the meetings and the interviews, with those Evaluate finds on its plans,
-// the maxima counted downwards inside, and checks the plans and the
-// bounds.
+// the maxima counted downwards inside, and checks the plans, and the bounds
+// where they hold.
 func requireScore(t *testing.T, s *searcher, seed uint64, move int) {
 	t.Helper()
 
@@ -171,7 +171,12 @@ func requireScore(t *testing.T, s *searcher, seed uint64, move int) {
 		}
 
 		require.Equal(t, want, inside[i], "seed %d after move %d: %v", seed, move, cr.obj)
-		require.LessOrEqual(t, s.bound[i], inside[i], "seed %d after move %d: %v beyond its bound", seed, move, cr.obj)
+
+		// The bound of an objective is one of the schedules that hold those
+		// before it at theirs: past the first that is not, it says nothing.
+		if slices.Equal(s.bound[:i], inside[:i]) {
+			require.LessOrEqual(t, s.bound[i], inside[i], "seed %d after move %d: %v beyond its bound", seed, move, cr.obj)
+		}
 	}
 }
 

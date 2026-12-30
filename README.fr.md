@@ -203,8 +203,15 @@ viennent ces méthodes : [Références](#références). La commande lance une
 recherche par cœur.
 
 Elle s'arrête après `-timeout`, après `-patience` sans amélioration, ou dès
-que tous les objectifs atteignent une borne évidente (tout le monde servi,
-par exemple). Au-delà de ces bornes, elle ne prouve pas l'optimalité.
+que tous les objectifs sont prouvés les meilleurs possibles : chacun atteint
+une borne qu'aucun planning ne franchit. Ce sont tout le monde servi, les
+parts et les charges, et, une fois ces rencontres fixées, ce qu'elles
+prennent au moins : le nombre d'entretiens, le temps de présence des
+recruteurs, pause déjeuner comprise quand leurs entretiens ne tiennent pas
+d'un seul côté, les jours et les demi-journées où ils viennent, leurs trous,
+la fin de la journée. La ligne de l'objectif dit alors `proven optimal`.
+Ailleurs, comme pour l'attente des candidats, rien n'est prouvé, même quand
+le planning est le meilleur.
 
 Plus elle tourne, mieux c'est : sur le cas de test le plus dur, 10 minutes
 avec une patience de 3 minutes donnent 110 rencontres pour un optimum de 111,

@@ -234,7 +234,7 @@ func TestTheTurnsAreCountedWhenARequiredCandidateIsLeftOut(t *testing.T) {
 
 	o := planning.Options{
 		Day:        []planning.Interval{{Start: clock(9, 0), End: clock(18, 0)}},
-		Objectives: []planning.Objective{planning.MaxMeetings, planning.MinRecruiterSpan, planning.MinChanges},
+		Objectives: []planning.Objective{planning.MaxMeetings, planning.MinEndTimes, planning.MinChanges},
 	}
 
 	first, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 200, Workers: 1})

@@ -796,7 +796,7 @@ func TestTheMovesOfTheProgressAddUpOverThreeCombinations(t *testing.T) {
 		o := planning.Options{
 			Day:        []planning.Interval{{Start: clock(8, 0), End: clock(18, 0)}},
 			Duration:   30 * time.Minute,
-			Objectives: []planning.Objective{planning.MaxMeetings, planning.MinRecruiterSpan},
+			Objectives: []planning.Objective{planning.MaxMeetings, planning.MinEndTimes},
 		}
 
 		_, err := planning.Search(t.Context(), p, o, planning.SearchOptions{

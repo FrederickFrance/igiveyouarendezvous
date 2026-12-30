@@ -31,6 +31,9 @@ func crowd(rnd *rand.Rand, n int) (*Problem, Options) {
 		Days:     2,
 		Duration: 30 * time.Minute,
 		MaxGap:   Gap{Duration: NoLimit},
+		// The earliest interviews have no bound: a search is never over
+		// before its moves are.
+		Objectives: append(DefaultObjectives(), MinEndTimes),
 	}
 }
 
