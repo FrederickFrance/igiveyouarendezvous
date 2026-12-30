@@ -14,6 +14,7 @@ const (
 	reassignMove
 	robinMove
 	compoundMove
+	blockMove
 	retimeMove
 	waveMove
 	cutMove
@@ -88,6 +89,12 @@ var registry = [moveIDs]aMove{
 		drawn: func(s *searcher) bool { return s.rnd.Float64() < s.prof.Compound },
 		try:   (*searcher).compound,
 	},
+	blockMove: {
+		name:  "block",
+		suits: func(s *searcher) bool { return s.prof.Block > 0 }, // the setting (see Profile.Block)
+		drawn: func(s *searcher) bool { return s.rnd.Float64() < s.prof.Block },
+		try:   (*searcher).shiftBlock,
+	},
 	retimeMove: {name: "retime", suits: func(*searcher) bool { return true }},
 	waveMove:   {name: "wave", suits: func(s *searcher) bool { return s.prof.Wave != 0 }},
 	cutMove:    {name: "cut", suits: (*searcher).cuttable}, // some candidate has enough interviews
@@ -102,10 +109,11 @@ type MoveCount struct {
 	// "swap" (two candidates exchange their choices), "reassign" (a few
 	// recruiters' interviews given again at once), "chain" (a chain of
 	// places), "compound" (a candidate left out comes in where another
-	// meets a different recruiter of a choice), "retime" (a day re-timed),
-	// "wave" (an interview put back with
-	// its neighbours pushed apart), "cut" (a piece of a plan rebuilt) or
-	// "ruin" (a few candidates taken out and put back).
+	// meets a different recruiter of a choice), "block" (interviews that
+	// touch moved together), "retime" (a day re-timed), "wave" (an
+	// interview put back with its neighbours pushed apart), "cut" (a piece
+	// of a plan rebuilt) or "ruin" (a few candidates taken out and put
+	// back).
 	Move string
 	// Tried counts the moves of the kind drawn and tried; Made those that
 	// changed the schedule, a ruin always, even when a rule over several

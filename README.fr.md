@@ -1536,6 +1536,7 @@ average (morning 10:32, afternoon 15:32)`.
   long-start: false # true : partir comme si toute rencontre durait la plus longue
   grow-start: false # true : partir de la moitié des candidats, puis de la moitié du reste
   compound: 0       # une part, de 0 à 1, de ce que laissent les coups ci-dessus : un candidat écarté entre là où un autre lui cède la place
+  block: 0          # une part, de 0 à 1, de ce que laissent les coups ci-dessus : des entretiens qui se touchent se déplacent ensemble
   history-share: 0.03 # une part, de 0 à 1, des coups d'une recherche : son historique n'est pas plus long ; 0 : pas de part
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
@@ -1599,6 +1600,17 @@ average (morning 10:32, afternoon 15:32)`.
   mesuré, à temps égal, il n'a donné des plannings ni meilleurs ni moins
   bons que la recherche sans lui. C'est un réglage à essayer sur vos
   propres problèmes, et il ne fait pas partie du profil par défaut.
+
+  `block` déplace ensemble des entretiens qui se touchent : chacun commence
+  quand le précédent finit, pour quelqu'un qu'ils partagent, et ils
+  avancent ou reculent d'autant, sans qu'une attente s'ouvre entre eux. Le
+  premier déplacé seul en ouvrirait une. Sur sa part de ce que laissent les
+  coups ci-dessus, il essaie toutes les autres heures de la journée pour un
+  tel bloc, ou pour ceux de ses entretiens qui viennent avant l'un d'eux ou
+  après. `-moves` le compte sous le nom `block`. Sur les problèmes où il a
+  été mesuré, à temps égal, il n'a donné des plannings ni meilleurs ni moins
+  bons que la recherche sans lui : c'est aussi un réglage à essayer, et il
+  ne fait pas partie du profil par défaut.
 
   `history-share` borne l'historique de l'acceptation par une part des
   coups d'une recherche. Un coup est gardé quand le planning n'est pas

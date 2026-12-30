@@ -71,7 +71,7 @@ func requireMoveCounts(t *testing.T, counts []planning.MoveCount, moves int) {
 		require.GreaterOrEqual(t, c.Best, 0, c.Move)
 	}
 
-	require.Equal(t, []string{"exact", "kempe", "recompose", "swap", "reassign", "chain", "compound", "retime", "wave", "cut", "ruin"}, names)
+	require.Equal(t, []string{"exact", "kempe", "recompose", "swap", "reassign", "chain", "compound", "block", "retime", "wave", "cut", "ruin"}, names)
 	require.GreaterOrEqual(t, tried, moves, "a move tries one kind at least")
 }
 

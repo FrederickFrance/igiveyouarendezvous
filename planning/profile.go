@@ -117,6 +117,13 @@ type Profile struct {
 	// compound). Nought never does; it is for the problems with choices
 	// that leave candidates out.
 	Compound float64
+	// Block is the share of what the moves drawn before it leave to moving
+	// a block of interviews together (see shiftBlock): those that touch,
+	// from one to the next, each beginning when somebody they share comes
+	// out of the one before. It is for the days without a wait in the wrong
+	// place, which no single interview leaves without opening a wait.
+	// Nought never does.
+	Block float64
 	// GrowStart makes the search start, from an empty schedule, with half
 	// of the candidates, in the order of the construction: they are placed
 	// and refined, and the search moves them alone for a stage, the others
@@ -214,7 +221,7 @@ func (pr Profile) Validate() error {
 	for _, s := range []struct {
 		name string
 		v    float64
-	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}, {"history-share", pr.HistoryShare}} {
+	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}, {"block", pr.Block}, {"history-share", pr.HistoryShare}} {
 		if err := share(s.name, s.v); err != nil {
 			return err
 		}
