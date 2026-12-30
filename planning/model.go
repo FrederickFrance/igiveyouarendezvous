@@ -93,21 +93,22 @@ type instance struct {
 	// unreached[r] tells that some meeting holding request r has a time
 	// when everybody is free, which the journey from where a day starts,
 	// or to where it ends, forbids (see based): nil without such a place.
-	unreached  []bool
-	availQ     [][]bool // [request][slot], nil when the request has no availability of its own
-	day        []int    // [slot]: its day
-	minute     []int    // [slot]: its start, in minutes from the midnight of the first day
-	slotFrom   []int32  // [minute]: the first slot that starts then or later (see firstSlot)
-	session    []int    // [slot]: part of a day between breaks, -1 during a break
-	sessions   int      // number of sessions
-	requestsOf [][]int  // requests of each candidate
-	options    []option
-	comps      map[string]int32 // the compositions of the team interviews, by team and recruiters (see compOf)
-	compCap    []int            // [composition]: how many candidates it seats at once; 0 for none, outside the teams
-	fair       fairCache        // the evenest sharings of the networks of the shares (see fairShares)
-	crit       []criterion      // the objectives, MaxPriorities and MaxUrgency expanded by level
-	trips      journeys         // the journeys between the places of the candidates
-	travel     bool             // some journey takes time
+	unreached   []bool
+	availQ      [][]bool // [request][slot], nil when the request has no availability of its own
+	day         []int    // [slot]: its day
+	minute      []int    // [slot]: its start, in minutes from the midnight of the first day
+	stepMinutes int      // the length of a slot
+	slotFrom    []int32  // [minute]: the first slot that starts then or later (see firstSlot)
+	session     []int    // [slot]: part of a day between breaks, -1 during a break
+	sessions    int      // number of sessions
+	requestsOf  [][]int  // requests of each candidate
+	options     []option
+	comps       map[string]int32 // the compositions of the team interviews, by team and recruiters (see compOf)
+	compCap     []int            // [composition]: how many candidates it seats at once; 0 for none, outside the teams
+	fair        fairCache        // the evenest sharings of the networks of the shares (see fairShares)
+	crit        []criterion      // the objectives, MaxPriorities and MaxUrgency expanded by level
+	trips       journeys         // the journeys between the places of the candidates
+	travel      bool             // some journey takes time
 }
 
 // option is one possible interview: some requests of a candidate held
@@ -116,12 +117,13 @@ type option struct {
 	candidate  int
 	requests   []int
 	recruiters []int
-	length     int   // slots
-	starts     []int // slots where everybody involved is available
-	place      int   // where it is held (see journeys.placeOfRequests), -1 nowhere in particular
-	guests     int   // its guests (see MaxGuestTime): optional requests outside the teams
-	members    int   // the members of a team it holds (see MaxTeamMembers)
-	comp       int32 // its composition, for a team (see compOf); 0 outside the teams
+	length     int    // slots
+	starts     []int  // slots where everybody involved is available
+	open       bitset // the same, as a set
+	place      int    // where it is held (see journeys.placeOfRequests), -1 nowhere in particular
+	guests     int    // its guests (see MaxGuestTime): optional requests outside the teams
+	members    int    // the members of a team it holds (see MaxTeamMembers)
+	comp       int32  // its composition, for a team (see compOf); 0 outside the teams
 }
 
 // meetings returns what MaxMeetings counts of the option: its requests, a
@@ -297,6 +299,7 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 	}
 
 	in.slotFrom = slotsFrom(in.minute)
+	in.stepMinutes = int(step / time.Minute)
 
 	// Sessions: the parts of each day between breaks. Nobody is available
 	// during a break.
@@ -860,6 +863,11 @@ func (in *instance) addOption(c int, requests []int) {
 	}
 
 	if len(opt.starts) > 0 {
+		opt.open = newBitset(in.g.slots)
+		for _, t := range opt.starts {
+			opt.open.set(t, t+1, true)
+		}
+
 		in.options = append(in.options, opt)
 
 		return

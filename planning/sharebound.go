@@ -64,7 +64,9 @@ func (s *searcher) recruiterShareBounds(b []int) {
 
 	possible := make([]bool, len(s.in.p.Requests))
 
-	for _, opt := range s.in.options {
+	for o := range s.in.options {
+		opt := &s.in.options[o]
+
 		for _, r := range opt.requests {
 			possible[r] = true
 		}
@@ -139,7 +141,9 @@ func (s *searcher) recruiterShareNet() *shareNet {
 
 	possible := make([]bool, len(in.p.Requests)) // the requests some interview holds
 
-	for _, opt := range in.options {
+	for o := range in.options {
+		opt := &in.options[o]
+
 		for _, r := range opt.requests {
 			possible[r] = true
 		}
@@ -153,7 +157,9 @@ func (s *searcher) recruiterShareNet() *shareNet {
 	shortR, mostR := make([]int, recruiters), make([]int, recruiters)
 	short, most := 0, 0
 
-	for _, opt := range in.options {
+	for o := range in.options {
+		opt := &in.options[o]
+
 		units := map[rfUnit]bool{}
 
 		for _, r := range opt.requests {
@@ -273,7 +279,9 @@ func (s *searcher) candidateShareNet() *shareNet {
 	shortC, mostC := make([]int, candidates), make([]int, candidates) // the shortest interview, and the most meetings one holds
 	shortR, mostR := make([]int, recruiters), make([]int, recruiters)
 
-	for _, opt := range in.options {
+	for o := range in.options {
+		opt := &in.options[o]
+
 		for _, r := range opt.requests {
 			possible[r] = true
 		}
@@ -366,7 +374,9 @@ func (s *searcher) roomsServe() int {
 
 	short, most, slots := 0, 0, 0
 
-	for _, opt := range in.options {
+	for o := range in.options {
+		opt := &in.options[o]
+
 		if short == 0 || opt.length < short {
 			short = opt.length
 		}
