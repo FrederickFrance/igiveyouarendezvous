@@ -187,12 +187,9 @@ func TestTheReturnsAreBounded(t *testing.T) {
 	}
 }
 
-// Going back does what it is for: with the same moves, the search ends with
-// better schedules far more often than without, on days with little room
-// where nobody should wait.
-func TestGoingBackFindsBetterSchedules(t *testing.T) {
-	t.Parallel()
-
+// meetings is a problem of forty candidates who each meet three of sixteen
+// recruiters, where everybody can be served and nobody should wait.
+func meetings() (*Problem, Options) {
 	rnd := rand.New(rand.NewPCG(9, 81))
 	p := &Problem{Recruiters: make([]Recruiter, 16), Candidates: make([]Candidate, 40)}
 
@@ -208,12 +205,21 @@ func TestGoingBackFindsBetterSchedules(t *testing.T) {
 		}
 	}
 
-	o := Options{
+	return p, Options{
 		Day:        []Interval{{Start: 8 * time.Hour, End: 18 * time.Hour}},
 		Duration:   30 * time.Minute,
 		Rooms:      7,
 		Objectives: []Objective{MaxMeetings, MinRecruiterBreaks},
 	}
+}
+
+// Going back does what it is for: with the same moves, the search ends with
+// better schedules far more often than without, on days with little room
+// where nobody should wait.
+func TestGoingBackFindsBetterSchedules(t *testing.T) {
+	t.Parallel()
+
+	p, o := meetings()
 
 	better, worse := 0, 0
 

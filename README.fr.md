@@ -179,7 +179,10 @@ planning un peu moins bon sort la recherche des impasses. Un mouvement qui a
 dû ressortir des candidats n'est accepté qu'au premier titre. Quelques fois
 en chemin, la recherche revient au meilleur planning qu'elle a trouvé et
 oublie ce qui précédait, pour chercher autour (`go-back`, parmi les réglages
-des profils).
+des profils). À partir de là, une fois ce planning au mieux possible sur le
+premier objectif — tout le monde reçu, par exemple —, un mouvement est accepté
+d'après sa distance au meilleur planning, une distance qui diminue jusqu'à
+rien au fil de la recherche (`deviation`).
 
 Il y a deux autres sortes de mouvements. Un re-horodatage prend une journée
 entière, garde qui rencontre qui et resserre les entretiens autant que
@@ -1548,13 +1551,13 @@ average (morning 10:32, afternoon 15:32)`.
   `-seed 1 -workers 2 -iterations 20000` :
   ```
   move            tried       made       kept     better       best
-  kempe            3929       3929       3929          0          0
-  swap             7168       7168       2973         43          2
-  reassign        14410      11223      11223        216         10
-  chain            5291         87         87         87          3
-  retime           8981       8981       8981          0          0
-  wave             6923       6271       6271          3          0
-  ruin             2341       2341       1540          4          1
+  kempe            3952       3952       3952          0          0
+  swap             7212       7212       3462        103          2
+  reassign        14354      11248      11248        458         10
+  chain            5252        270        270        270          3
+  retime           8093       8093       8093          0          0
+  wave             5694       5142       5142          3          0
+  ruin             4083       4083       2717          7          1
   ```
   Cela va aussi sur la sortie d'erreur, et ne change rien à la recherche.
   Sous le tableau vient une ligne par historique raccourci
@@ -1589,6 +1592,7 @@ average (morning 10:32, afternoon 15:32)`.
   block: 0          # une part, de 0 à 1, de ce que laissent les coups ci-dessus : des entretiens qui se touchent se déplacent ensemble
   history-share: 0.03 # une part, de 0 à 1, des coups d'une recherche : son historique n'est pas plus long ; 0 : pas de part
   go-back: 3        # combien de fois la recherche revient à son meilleur planning en chemin ; 0 : jamais
+  deviation: 0.2    # une part, de 0 à 1 : de combien la recherche s'écarte de son meilleur planning quand il est au mieux sur le premier objectif ; 0 : selon son historique
   ```
   `-exact`, `-kempe`, `-cut-from` et `-retime`, quand ils sont donnés,
   passent par-dessus le profil. Avec `-moves`, qui montre ce qu'a fait
@@ -1674,12 +1678,32 @@ average (morning 10:32, afternoon 15:32)`.
   (`stall`), et chaque retour prend pour limite le meilleur trouvé depuis :
   elle cherche d'abord un bon endroit, puis tire le meilleur parti du meilleur.
   Une recherche qui s'arrête plus tôt, par sa patience par exemple, peut
-  n'être jamais revenue. Cela fait partie du profil par
+  n'être jamais revenue. Avec `deviation`, plus bas, elle peut s'en écarter de
+  nouveau un peu. Cela fait partie du profil par
   défaut depuis la 0.81.0, trois fois, avec un worker ou plusieurs, et dans
   la démo. Ce choix a été mesuré avec des graines appariées et une règle de
   décision écrite d'avance : de meilleurs plannings sur beaucoup de
   problèmes, et de moins bons sur aucun. `go-back: 0` rend la recherche
   d'avant.
+
+  `deviation` change ce que la recherche accepte une fois que son meilleur
+  planning est prouvé le meilleur possible sur le premier objectif, tout le
+  monde reçu par exemple, et qu'elle y est revenue (`go-back`). Jusque-là, la
+  recherche doit parfois perdre sur cet objectif pour y gagner à la fin, et
+  l'historique le lui permet. Ensuite, seuls les objectifs suivants restent à
+  améliorer, et elle le fait plus près de son meilleur planning : un coup est
+  gardé quand il n'est pas moins bon que lui de plus d'un écart. Les objectifs
+  n'ont pas d'échelle commune : l'écart n'est donc pas une quantité, mais
+  l'une des 200 dernières aggravations rencontrées, d'après son rang dans
+  l'ordre des objectifs. `0.2` est un cinquième d'entre elles, les plus
+  légères d'abord, au début de la recherche, et diminue régulièrement jusqu'à
+  rien à la fin de ses coups ou de son temps : environ 15 % quand il sert pour
+  la première fois, au premier retour. Rien ne change pour une recherche dont
+  le meilleur planning n'est pas prouvé le meilleur sur le premier objectif.
+  Il fait partie du profil par défaut depuis la 0.82.0, mesuré comme l'a été
+  `go-back` : beaucoup moins de trous sur des rencontres entre entreprises, et
+  aucun problème, parmi ceux essayés, aux plannings nettement moins bons.
+  `deviation: 0` rend la recherche d'avant.
 
   `history-share` borne l'historique de l'acceptation par une part des
   coups d'une recherche. Un coup est gardé quand le planning n'est pas
@@ -2113,47 +2137,50 @@ et ça nomme les erreurs qu'un modèle commet sur ce format.
 La recherche assemble des méthodes de la littérature, listées ici selon la
 norme APA 7 et citées dans la documentation du code là où chacune sert :
 accepter un mouvement qui n'est pas pire que le planning d'il y a un certain
-nombre de mouvements (Burke & Bykov, 2017) ; retirer quelques candidats et les
-remettre (Schrimpf et al., 2000), choisis parmi des candidats liés, comme
-ceux qui partagent un recruteur ou une plage horaire (Shaw, 1998), ou un
-morceau du planning d'un candidat qui a beaucoup d'entretiens, son début, sa
-fin ou les entretiens autour de celui qui ouvre ou ferme la journée d'un
-recruteur (`-cut-from`), comme on retire des suites de clients d'une tournée
-(Christiaens & Vanden Berghe, 2020) ; faire entrer de force un candidat
-laissé de côté et sortir ceux qui gênent, comme des clients attendent dans
-une réserve d'être réinsérés (Lim & Zhang, 2007) ; les sortes de mouvements
-choisies d'après ce qu'elles ont récemment apporté (Ropke & Pisinger,
-2006) ; des
-objectifs dans un ordre strict (Ehrgott, 2005) ; le re-horodatage exact de
-la journée d'un recruteur (`-exact`), une programmation dynamique sur les
-sous-ensembles de ses entretiens (Held & Karp, 1962) ; deux heures échangées
-le long d'une chaîne d'entretiens (`-kempe`), un chemin alterné d'une
-coloration des arêtes (Gabow & Kariv, 1982), comme à un salon de l'emploi
-(Bartholdi & McCroan, 1990) ; pour savoir quand aucun planning ne peut
-recevoir plus de candidats, un sac à dos des heures de chaque recruteur
-(Kellerer et al., 2004) ; et, pour savoir quand aucun ne répartit mieux le
-travail, un semi-couplage optimal du travail que plusieurs recruteurs
-peuvent faire (Harvey et al., 2006). Cinq objectifs en viennent aussi : le
-minimax lexicographique de l'allocation équitable, sur les rencontres des
-candidats et des recruteurs, sur le temps des recruteurs en entretien et
-sur les regrets des candidats (`fair-share`, `recruiter-fair-share`,
-`recruiter-load` et `regret` ; Luss, 1999), et le problème de la
-perturbation minimale des emplois du temps (`changes` ; Müller et al.,
-2005). Les notes que les candidats donnent aux recruteurs parmi lesquels
-ils choisissent, et le regret, sont ceux du problème d'affectation
-d'entretiens de CSPLib (`preferences` et `regret` ; Simonis, s.d.), le
-moindre regret de chacun étant trouvé par la méthode hongroise (Kuhn,
-1955), qui rend aussi d'un coup, au mieux, les entretiens que quelques
-recruteurs tiennent par ces choix à leurs candidats : un très grand
+nombre de mouvements (Burke & Bykov, 2017), puis, une fois le premier
+objectif au mieux possible, un planning pas trop loin du meilleur trouvé
+(Dueck, 1993 ; Santini et al., 2018), par un seuil tiré des aggravations
+rencontrées (Winker & Fang, 1997) dans l'ordre des objectifs (Geiger, 2012 ;
+Bent & Van Hentenryck, 2004, pour le premier objectif, puis le suivant) ;
+retirer quelques candidats et les remettre (Schrimpf et al., 2000), choisis
+parmi des candidats liés, comme ceux qui partagent un recruteur ou une plage
+horaire (Shaw, 1998), ou un morceau du planning d'un candidat qui a beaucoup
+d'entretiens, son début, sa fin ou les entretiens autour de celui qui ouvre
+ou ferme la journée d'un recruteur (`-cut-from`), comme on retire des suites
+de clients d'une tournée (Christiaens & Vanden Berghe, 2020) ; faire entrer
+de force un candidat laissé de côté et sortir ceux qui gênent, comme des
+clients attendent dans une réserve d'être réinsérés (Lim & Zhang, 2007) ;
+les sortes de mouvements choisies d'après ce qu'elles ont récemment apporté
+(Ropke & Pisinger, 2006) ; des objectifs dans un ordre strict (Ehrgott,
+2005) ; le re-horodatage exact de la journée d'un recruteur (`-exact`), une
+programmation dynamique sur les sous-ensembles de ses entretiens (Held &
+Karp, 1962) ; deux heures échangées le long d'une chaîne d'entretiens
+(`-kempe`), un chemin alterné d'une coloration des arêtes (Gabow & Kariv,
+1982), comme à un salon de l'emploi (Bartholdi & McCroan, 1990) ; pour
+savoir quand aucun planning ne peut recevoir plus de candidats, un sac à dos
+des heures de chaque recruteur (Kellerer et al., 2004) ; et, pour savoir
+quand aucun ne répartit mieux le travail, un semi-couplage optimal du
+travail que plusieurs recruteurs peuvent faire (Harvey et al., 2006). Cinq
+objectifs en viennent aussi : le minimax lexicographique de l'allocation
+équitable, sur les rencontres des candidats et des recruteurs, sur le temps
+des recruteurs en entretien et sur les regrets des candidats (`fair-share`,
+`recruiter-fair-share`, `recruiter-load` et `regret` ; Luss, 1999), et le
+problème de la perturbation minimale des emplois du temps (`changes` ;
+Müller et al., 2005). Les notes que les candidats donnent aux recruteurs
+parmi lesquels ils choisissent, et le regret, sont ceux du problème
+d'affectation d'entretiens de CSPLib (`preferences` et `regret` ; Simonis,
+s.d.), le moindre regret de chacun étant trouvé par la méthode hongroise
+(Kuhn, 1955), qui rend aussi d'un coup, au mieux, les entretiens que
+quelques recruteurs tiennent par ces choix à leurs candidats : un très grand
 voisinage exploré exactement (Ahuja et al., 2002) ; faire se rencontrer le
 plus de convives possible, table après table, est le problème des golfeurs
 sociables de CSPLib (`encounters` ; Harvey, s.d.) ; et un recruteur plein
 est donné à un candidat qui le note mieux le long d'une chaîne de places,
 chaque candidat du chemin prenant, à l'un de ses créneaux, une alternative
-qu'il note aussi bien ou mieux, jusqu'à un recruteur qui a de la place :
-une chaîne d'éjection (Glover, 1996). Les organisations, dont
-n'importe quel délégué peut tenir chacune des rencontres, sont les
-préférences complexes des salons professionnels (Ernst et al., 2008).
+qu'il note aussi bien ou mieux, jusqu'à un recruteur qui a de la place : une
+chaîne d'éjection (Glover, 1996). Les organisations, dont n'importe quel
+délégué peut tenir chacune des rencontres, sont les préférences complexes
+des salons professionnels (Ernst et al., 2008).
 
 - Ahuja, R. K., Ergun, Ö., Orlin, J. B., & Punnen, A. P. (2002). A survey of
   very large-scale neighborhood search techniques. *Discrete Applied
@@ -2162,12 +2189,18 @@ préférences complexes des salons professionnels (Ernst et al., 2008).
 - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
   job fair. *Operations Research, 38*(6), 951–960.
   https://doi.org/10.1287/opre.38.6.951
+- Bent, R., & Van Hentenryck, P. (2004). A two-stage hybrid local search for
+  the vehicle routing problem with time windows. *Transportation Science,
+  38*(4), 515–530. https://doi.org/10.1287/trsc.1030.0049
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012
 - Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by string
   removals for vehicle routing problems. *Transportation Science, 54*(2),
   417–433. https://doi.org/10.1287/trsc.2019.0914
+- Dueck, G. (1993). New optimization heuristics: The great deluge algorithm
+  and the record-to-record travel. *Journal of Computational Physics,
+  104*(1), 86–92. https://doi.org/10.1006/jcph.1993.1010
 - Ehrgott, M. (2005). *Multicriteria optimization* (2nd ed.). Springer.
   https://doi.org/10.1007/3-540-27659-9
 - Ernst, A., Singh, G., & Weiskircher, R. (2008). Scheduling meetings at trade
@@ -2184,6 +2217,10 @@ préférences complexes des salons professionnels (Ernst et al., 2008).
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
+- Geiger, M. J. (2012). Applying the threshold accepting metaheuristic to
+  curriculum based course timetabling: A contribution to the second
+  international timetabling competition ITC 2007. *Annals of Operations
+  Research, 194*(1), 189–202. https://doi.org/10.1007/s10479-010-0703-4
 - Glover, F. (1996). Ejection chains, reference structures and alternating
   path methods for traveling salesman problems. *Discrete Applied
   Mathematics, 65*(1–3), 223–253.
@@ -2221,6 +2258,10 @@ préférences complexes des salons professionnels (Ernst et al., 2008).
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.
   https://doi.org/10.1287/trsc.1050.0135
+- Santini, A., Ropke, S., & Hvattum, L. M. (2018). A comparison of
+  acceptance criteria for the adaptive large neighbourhood search
+  metaheuristic. *Journal of Heuristics, 24*(5), 783–815.
+  https://doi.org/10.1007/s10732-018-9377-x
 - Schrimpf, G., Schneider, J., Stamm-Wilbrandt, H., & Dueck, G. (2000). Record
   breaking optimization results using the ruin and recreate principle.
   *Journal of Computational Physics, 159*(2), 139–171.
@@ -2233,6 +2274,10 @@ préférences complexes des salons professionnels (Ernst et al., 2008).
 - Simonis, H. (n.d.). CSPLib problem 062: Interview assignment problem. In
   C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.), *CSPLib:
   A problem library for constraints*. http://www.csplib.org/Problems/prob062
+- Winker, P., & Fang, K.-T. (1997). Application of threshold-accepting to
+  the evaluation of the discrepancy of a set of points. *SIAM Journal on
+  Numerical Analysis, 34*(5), 2028–2042.
+  https://doi.org/10.1137/S0036142995286076
 
 ## Licence
 

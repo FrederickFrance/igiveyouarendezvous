@@ -1189,6 +1189,17 @@ type searcher struct {
 	current    solution
 	best       solution
 	history    [][]int
+
+	// For the deviation from the record (see Profile.Deviation): whether the
+	// run may accept by it and whether it does yet, the last worsenings the
+	// moves brought, how many were noted in all, and the one now allowed;
+	// nil allows none.
+	mayDeviate bool
+	deviates   bool
+	worsened   [][]int
+	worsenedAt int
+	allowed    []int
+
 	// paced and pace, for a history that is a share of the moves of a run
 	// with a time limit alone: when the run started, and the time after
 	// which it tells how many moves it makes; nought once told, or when
@@ -2182,6 +2193,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 	s.best = s.current
 	s.startHistory(ctx, so)
 	s.startGoingBack(ctx)
+	s.startDeviation(so.Iterations)
 
 	improved, settled := time.Now(), 0
 
@@ -2221,6 +2233,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 		}
 
 		s.paceHistory(it)
+		s.paceDeviation(it, so.Iterations)
 
 		if s.stageOver(it, stale) {
 			s.nextStage(it-1, false)
@@ -3821,6 +3834,8 @@ func (s *searcher) accepts(score []int, slot int) bool {
 		return true
 	case s.mended:
 		return false
+	case s.deviates:
+		return s.deviated(score)
 	default:
 		return compare(score, s.history[slot]) <= 0
 	}

@@ -51,13 +51,14 @@ func (s *searcher) goBackDue(it, iterations int) bool {
 // drifts away from the best schedule it found, for good when time is short.
 // With nothing in the history but the score of its best schedule, it keeps
 // from there nothing worse than that schedule, but for a shake (see
-// Profile.Stall): it looks for a good place first, then makes the most of the
-// best one. It may still keep a move worse than the schedule it has, once
-// that one is better than the one it went back to; the next return takes the
-// best found since for limit. A growing start holds candidates out, whose best
-// schedule is not one of the whole problem: its returns are let go by. Its
-// stages take the first quarter of the search: with three returns, the first
-// comes as the last candidates do.
+// Profile.Stall) and for Profile.Deviation: it looks for a good place
+// first, then makes the most of the best one. It may still keep a move
+// worse than the schedule it has, once that one is better than the one it
+// went back to; the next return takes the best found since for limit. A
+// growing start holds candidates out, whose best schedule is not one of the
+// whole problem: its returns are let go by. Its stages take the first
+// quarter of the search: with three returns, the first comes as the last
+// candidates do.
 func (s *searcher) goBack() {
 	s.wentBack++
 
