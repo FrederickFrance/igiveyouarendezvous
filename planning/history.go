@@ -116,7 +116,7 @@ func (s *searcher) resetHistory(length int) {
 	s.history = make([][]int, length)
 
 	for i := range s.history {
-		s.history[i] = s.current.score
+		s.history[i] = s.current
 	}
 }
 

@@ -108,8 +108,8 @@ func TestTheCompoundMoveBringsInACandidateNoInsertionPlaces(t *testing.T) {
 
 	require.Equal(t, 1, moved, "one of the two meets the second recruiter, and one only")
 
-	s.current = s.snapshot()
-	s.best = s.current
+	s.best = s.snapshot()
+	s.current = s.best.score
 
 	sched := s.schedule()
 	require.NoError(t, Check(p, o, sched))
@@ -219,8 +219,8 @@ func TestTheCompoundMoveUndoesATryThatFails(t *testing.T) {
 		require.Equal(t, 0, with(0), "seed %d: Ann, at nine, still meets the first recruiter", seed)
 		require.Equal(t, 1, with(1), "seed %d: Ben, at ten, gave way", seed)
 
-		s.current = s.snapshot()
-		s.best = s.current
+		s.best = s.snapshot()
+		s.current = s.best.score
 		require.NoError(t, Check(p, o, s.schedule()), "seed %d", seed)
 	}
 }
@@ -269,8 +269,8 @@ func TestTheOneWhoGivesWayMeetsTheOtherRecruiterAtAnotherHour(t *testing.T) {
 		require.True(t, s.compound(), "seed %d", seed)
 		require.Equal(t, 0, metBy(t, s, 2), "seed %d: Cy is in", seed)
 
-		s.current = s.snapshot()
-		s.best = s.current
+		s.best = s.snapshot()
+		s.current = s.best.score
 
 		sched := s.schedule()
 		require.NoError(t, Check(p, o, sched), "seed %d", seed)
@@ -334,8 +334,8 @@ func TestTheTriesAreForTheInterviewsThatCanMakeRoom(t *testing.T) {
 		require.True(t, s.compound(), "seed %d", seed)
 		require.Equal(t, 0, metBy(t, s, 2), "seed %d: Cy is in", seed)
 
-		s.current = s.snapshot()
-		s.best = s.current
+		s.best = s.snapshot()
+		s.current = s.best.score
 		require.NoError(t, Check(p, o, s.schedule()), "seed %d", seed)
 	}
 }

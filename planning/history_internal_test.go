@@ -244,7 +244,7 @@ func TestTheHistoryIsPacedOnce(t *testing.T) {
 
 	s := sharing(t, p, o, 0.1)
 	s.construct()
-	s.current = s.snapshot()
+	s.current = s.score()
 	s.startHistory(ctx, SearchOptions{})
 
 	var told [][4]int
@@ -277,7 +277,7 @@ func TestTheHistoryIsPacedOnce(t *testing.T) {
 	require.Len(t, s.history, 1000, "twenty moves do not tell a pace")
 	require.Empty(t, told, "nothing is told before the history is made again")
 
-	s.current.score = []int{7}
+	s.current = []int{7}
 	s.paceHistory(101)
 	require.Len(t, s.history, 150)
 	require.Zero(t, s.pace)
@@ -313,12 +313,12 @@ func TestARunLongEnoughKeepsTheHistoryItHas(t *testing.T) {
 
 	s := sharing(t, p, o, 0.1)
 	s.construct()
-	s.current = s.snapshot()
+	s.current = s.score()
 	s.startHistory(ctx, SearchOptions{})
 
-	before := s.current.score
+	before := s.current
 	s.history[3] = []int{9}
-	s.current.score = []int{7}
+	s.current = []int{7}
 	s.paced = time.Now().Add(-4 * time.Minute)
 	s.shortened = func(bool, int, int, int, int) { require.Fail(t, "a history that is kept is told as made again") }
 
@@ -344,7 +344,7 @@ func TestARunDoesNotTakeThePaceOfTheRunBefore(t *testing.T) {
 
 	s := sharing(t, p, o, 0.1)
 	s.construct()
-	s.current = s.snapshot()
+	s.current = s.score()
 
 	s.startHistory(ctx, SearchOptions{})
 	require.Positive(t, s.pace)

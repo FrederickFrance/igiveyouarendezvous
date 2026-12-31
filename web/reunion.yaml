@@ -1,0 +1,35 @@
+# You found it: the release names are here for an interview.
+# Press "Plan": it is a real problem, and a real schedule.
+#
+# Terminator comes back three times. Keitarō Urashima waits all day, as he
+# always did. Mary Poppins leaves as soon as the wind changes. The White
+# Rabbit is late, and Gudetama is not getting up before two.
+
+day: 09:00-17:00
+duration: 30m
+max-gap: unlimited      # Keitarō would not mind
+
+recruiters:
+  Hippolyte Kurtzmann:
+    availability: 09:00-12:00, 14:00-17:00
+  Angus MacGyver:
+  Samuel Vimes:
+    availability: 09:00-11:00, 13:00-17:00
+
+candidates:
+  Terminator:
+    meet: [Hippolyte Kurtzmann, Angus MacGyver, Samuel Vimes]
+  Keitarō Urashima:
+    meet: [Hippolyte Kurtzmann, Samuel Vimes]
+    availability: 09:00-09:30, 16:30-17:00
+  Mary Poppins:
+    meet: [Angus MacGyver, Samuel Vimes]
+    availability: 09:00-10:30
+  White Rabbit:
+    meet: [Angus MacGyver]
+    availability: 11:30-12:30
+  Gudetama:
+    meet: [Hippolyte Kurtzmann, Angus MacGyver]
+    availability: 14:00-17:00
+
+objectives: [meetings, candidate-day-end, recruiter-breaks]

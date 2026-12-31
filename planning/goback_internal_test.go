@@ -104,8 +104,8 @@ func TestAReturnWaitsForWhatAShakeFound(t *testing.T) {
 	t.Parallel()
 
 	s := crowdSearcher(t)
-	s.current = s.snapshot()
-	s.best = s.current
+	s.best = s.snapshot()
+	s.current = s.best.score
 	s.prof.GoBack = 1
 	require.True(t, s.goBackDue(60, 100))
 
@@ -129,11 +129,11 @@ func TestTheSearchGoesBackToItsBestSchedule(t *testing.T) {
 		s.move()
 	}
 
-	s.current = s.snapshot()
-	require.Positive(t, compare(s.current.score, best.score), "the moves left the schedule as good")
+	s.current = s.score()
+	require.Positive(t, compare(s.current, best.score), "the moves left the schedule as good")
 
 	for i := range s.history {
-		s.history[i] = s.current.score
+		s.history[i] = s.current
 	}
 
 	s.wentBack = 0
@@ -141,7 +141,7 @@ func TestTheSearchGoesBackToItsBestSchedule(t *testing.T) {
 
 	require.Equal(t, 1, s.wentBack)
 	require.Empty(t, s.log, "nothing to undo")
-	require.Equal(t, best.score, s.current.score)
+	require.Equal(t, best.score, s.current)
 	require.Equal(t, best.score, s.score(), "what the searcher counts is that of the schedule")
 
 	for c := range best.plans {

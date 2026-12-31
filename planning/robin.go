@@ -101,7 +101,7 @@ func (s *searcher) robin() bool {
 
 		var chain []relay
 		if to := s.in.p.company(s.in.p.Requests[rx].Recruiter); s.full(to) {
-			if chain = s.robinPath(a, s.in.p.company(s.in.p.Requests[rw].Recruiter), to, nil, &budget); chain == nil {
+			if chain = s.robinPath(a, s.in.p.company(s.in.p.Requests[rw].Recruiter), to, make([]relay, 0, robinDepth), &budget); chain == nil {
 				continue
 			}
 		}
@@ -200,9 +200,9 @@ func (s *searcher) robinPath(a, left, from int, chain []relay, budget *int) []re
 				continue
 			}
 
-			next := append(chain, relay{b, pb, rb, start}) //nolint:gocritic // the path so far, cloned once found
+			next := append(chain, relay{b, pb, rb, start}) //nolint:gocritic // one buffer for every depth, the caller's
 			if to == left || !s.full(to) {
-				return slices.Clone(next)
+				return next
 			}
 
 			if found := s.robinPath(a, left, to, next, budget); found != nil {

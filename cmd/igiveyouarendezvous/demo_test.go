@@ -298,6 +298,35 @@ func TestTheDemoOffersTheExamplesItCopies(t *testing.T) {
 // have Node.
 func TestTheBoardOfTheDemo(t *testing.T) {
 	t.Parallel()
+	nodeTest(t, "board_test.js")
+}
+
+// The hat of the season and the cheat code (web/season.js), checked the same
+// way; the page loads them.
+func TestTheSeasonOfTheDemo(t *testing.T) {
+	t.Parallel()
+	nodeTest(t, "season_test.js")
+
+	page, err := os.ReadFile(filepath.Join("..", "..", "web", "index.html"))
+	require.NoError(t, err)
+	require.Contains(t, string(page), `<script src="season.js" defer></script>`)
+}
+
+// The problem the cheat code loads is a real one: everybody is met.
+func TestTheHiddenProblemOfTheDemo(t *testing.T) {
+	t.Parallel()
+
+	problem, err := os.ReadFile(filepath.Join("..", "..", "web", "reunion.yaml"))
+	require.NoError(t, err)
+
+	output, _, err := runInMemory(t.Context(), []string{"-iterations", "2000"}, string(problem), nil, io.Discard, nil)
+	require.NoError(t, err)
+	require.Contains(t, output, "All meetings are planned.")
+}
+
+// nodeTest runs a test of testdata with Node (see TestTheBoardOfTheDemo).
+func nodeTest(t *testing.T, file string) {
+	t.Helper()
 
 	if runtime.GOOS == "js" {
 		t.Skip("no program to start from WebAssembly")
@@ -308,7 +337,7 @@ func TestTheBoardOfTheDemo(t *testing.T) {
 		t.Skip("node is not installed")
 	}
 
-	out, err := exec.CommandContext(t.Context(), node, "--test", filepath.Join("testdata", "board_test.js")).CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), node, "--test", filepath.Join("testdata", file)).CombinedOutput()
 	require.NoError(t, err, "%s", out)
 }
 

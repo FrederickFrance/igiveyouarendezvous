@@ -16,7 +16,7 @@ func TestTheDeviationFollowsTheOrderOfTheObjectives(t *testing.T) {
 
 	s := &searcher{}
 	s.best.score = []int{-5, 2, 0}
-	s.current.score = []int{-5, 3, 0}
+	s.current = []int{-5, 3, 0}
 
 	for _, c := range []struct {
 		allowed, score []int
@@ -38,7 +38,7 @@ func TestTheDeviationFollowsTheOrderOfTheObjectives(t *testing.T) {
 
 	// Worse than the current schedule alone, as after a shake: the best one
 	// is what counts.
-	s.allowed, s.current.score = nil, []int{-6, 0, 0}
+	s.allowed, s.current = nil, []int{-6, 0, 0}
 	require.True(t, s.deviated([]int{-5, 2, 0}), "as good as the best one")
 }
 
@@ -48,7 +48,7 @@ func TestTheLastWorseningsAreKept(t *testing.T) {
 	t.Parallel()
 
 	s := &searcher{}
-	s.best.score, s.current.score = []int{0}, []int{10}
+	s.best.score, s.current = []int{0}, []int{10}
 
 	for i := range worsenings + 3 {
 		s.deviated([]int{11 + i})
@@ -128,7 +128,7 @@ func TestWhenTheDeviationAccepts(t *testing.T) {
 	// A mended move is kept when it is no worse than the current schedule
 	// only, and what it is worse by is no measure of the others.
 	s = &searcher{deviates: true, mended: true, allowed: []int{9}}
-	s.best.score, s.current.score = []int{0}, []int{1}
+	s.best.score, s.current = []int{0}, []int{1}
 	require.False(t, s.accepts([]int{2}, 0))
 	require.Empty(t, s.worsened)
 
@@ -147,8 +147,8 @@ func TestTheDeviationWaitsForTheFirstObjective(t *testing.T) {
 
 	s := crowdSearcher(t)
 	s.prof.Deviation = 0.05
-	s.current = s.snapshot()
-	s.best = s.current
+	s.best = s.snapshot()
+	s.current = s.best.score
 	s.best.score = slices.Clone(s.bound)
 	s.best.score[0]++ // short of its bound by one
 	s.wentBack = 1
