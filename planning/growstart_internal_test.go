@@ -47,8 +47,8 @@ func grown(t *testing.T, p *Problem, o Options, seed uint64) *searcher {
 
 	s := growingSearcher(t, p, o, seed)
 	s.construct()
-	s.current = s.snapshot()
-	s.best = s.current
+	s.best = s.snapshot()
+	s.current = s.best.score
 	require.True(t, s.growing())
 
 	return s
@@ -95,12 +95,12 @@ func TestTheGrowingStartHoldsTheOthersOutStageAfterStage(t *testing.T) {
 		require.Equal(t, order[20:], s.heldOut, "seed %d", seed)
 		require.True(t, s.growing())
 
-		s.current = s.snapshot()
-		s.best = s.current
+		s.best = s.snapshot()
+		s.current = s.best.score
 		s.history = make([][]int, s.prof.History)
 
 		for i := range s.history {
-			s.history[i] = s.current.score
+			s.history[i] = s.current
 		}
 
 		it := 0
@@ -135,11 +135,11 @@ func TestTheGrowingStartHoldsTheOthersOutStageAfterStage(t *testing.T) {
 			s.nextStage(it, false)
 
 			// The search goes on from the schedule of those now in play.
-			require.Equal(t, s.score(), s.current.score, "seed %d", seed)
-			require.Equal(t, s.current.score, s.best.score, "seed %d: the best was of fewer candidates", seed)
+			require.Equal(t, s.score(), s.current, "seed %d", seed)
+			require.Equal(t, s.current, s.best.score, "seed %d: the best was of fewer candidates", seed)
 
 			for _, past := range s.history {
-				require.Equal(t, s.current.score, past, "seed %d: the history starts again", seed)
+				require.Equal(t, s.current, past, "seed %d: the history starts again", seed)
 			}
 		}
 
@@ -346,8 +346,8 @@ func TestTheGrowingStartProvesNothingBeforeEverybodyIsInPlay(t *testing.T) {
 
 	s := growingSearcher(t, p, o, 3)
 	s.construct()
-	s.current = s.snapshot()
-	s.best = s.current
+	s.best = s.snapshot()
+	s.current = s.best.score
 
 	require.True(t, s.growing())
 

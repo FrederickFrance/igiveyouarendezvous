@@ -129,8 +129,10 @@ func (s *searcher) kempeBest(c int, pl placed) bool {
 	day := s.in.day[pl.start]
 	best, ties := -1, 0
 
+	s.kempeLike(pl, day*s.perDay, (day+1)*s.perDay)
+
 	for b := day * s.perDay; b < (day+1)*s.perDay; b++ {
-		if !s.kempeAt(c, pl, b) {
+		if !s.kempeWith(c, pl, b) {
 			continue
 		}
 
@@ -149,7 +151,23 @@ func (s *searcher) kempeBest(c int, pl placed) bool {
 		}
 	}
 
-	return best >= 0 && s.kempeAt(c, pl, best)
+	return best >= 0 && s.kempeWith(c, pl, best)
+}
+
+// kempeLike lists the interviews of the slots [from, to) as long as pl, the
+// only ones its chains may hold (see kempeWith): one pass over the plans for
+// all the times tried, which leave the schedule as they found it.
+func (s *searcher) kempeLike(pl placed, from, to int) {
+	s.kempeDay = s.kempeDay[:0]
+	length := s.in.options[pl.option].length
+
+	for c, plan := range s.plans {
+		for i, pl := range plan {
+			if pl.start >= from && pl.start < to && s.in.options[pl.option].length == length {
+				s.kempeDay = append(s.kempeDay, link{c, i, false})
+			}
+		}
+	}
 }
 
 // kempeAt exchanges the time a of interview pl of candidate c with time b,
@@ -176,8 +194,22 @@ func (s *searcher) kempeBest(c int, pl placed) bool {
 //     for a job fair. Operations Research, 38(6), 951–960.
 //     https://doi.org/10.1287/opre.38.6.951
 func (s *searcher) kempeAt(c int, pl placed, b int) bool {
-	a, length := pl.start, s.in.options[pl.option].length
-	if b < 0 || b >= len(s.in.day) || a < b+length && b < a+length {
+	s.kempeLike(pl, 0, len(s.in.day))
+
+	return s.kempeWith(c, pl, b)
+}
+
+// kempeWith is kempeAt, once the interviews its chain may hold are listed
+// (see kempeLike).
+func (s *searcher) kempeWith(c int, pl placed, b int) bool {
+	a, opt := pl.start, &s.in.options[pl.option]
+	if b < 0 || b >= len(s.in.day) || a < b+opt.length && b < a+opt.length {
+		return false
+	}
+
+	// pl is of its own chain: most of the times fall here, before a chain
+	// is followed for nothing.
+	if _, open := slices.BinarySearch(opt.starts, b); !open {
 		return false
 	}
 
@@ -202,19 +234,18 @@ func (s *searcher) kempeAt(c int, pl placed, b int) bool {
 		s.kempeHolding[who] = append(s.kempeHolding[who], k)
 	}
 
-	for c, plan := range s.plans {
-		for i, pl := range plan {
-			if pl.start != a && pl.start != b || s.in.options[pl.option].length != length {
-				continue
-			}
+	for _, l := range s.kempeDay {
+		at := s.plans[l.candidate][l.index]
+		if at.start != a && at.start != b {
+			continue
+		}
 
-			k := len(s.kempeChain)
-			s.kempeChain = append(s.kempeChain, link{c, i, false})
-			hold(recruiters+c, k)
+		k := len(s.kempeChain)
+		s.kempeChain = append(s.kempeChain, l)
+		hold(recruiters+l.candidate, k)
 
-			for _, h := range s.in.options[pl.option].recruiters {
-				hold(h, k)
-			}
+		for _, h := range s.in.options[at.option].recruiters {
+			hold(h, k)
 		}
 	}
 
@@ -248,57 +279,43 @@ func (s *searcher) kempeAt(c int, pl placed, b int) bool {
 		}
 	}
 
-	// The new plans, each interview of the chain on the other side, as long
-	// as its option may start there.
-	moved := map[int][]placed{}
+	// The interviews of the chain, in the order of the candidates, each to
+	// go to the other side, as long as its option may start there.
+	s.kempeChain = slices.DeleteFunc(s.kempeChain, func(l link) bool { return !l.in })
 
 	for _, l := range s.kempeChain {
-		if !l.in {
-			continue
-		}
-
-		plan, ok := moved[l.candidate]
-		if !ok {
-			plan = slices.Clone(s.plans[l.candidate])
-			moved[l.candidate] = plan
-		}
-
-		pl := &plan[l.index]
-		if pl.start == a {
-			pl.start = b
-		} else {
-			pl.start = a
-		}
-
-		if _, open := slices.BinarySearch(s.in.options[pl.option].starts, pl.start); !open {
+		at := s.plans[l.candidate][l.index]
+		if _, open := slices.BinarySearch(s.in.options[at.option].starts, a+b-at.start); !open {
 			return false
 		}
 	}
 
-	// Everybody out first, so that the two sides never meet on a slot;
-	// then back in, in the order of the candidates, each plan in the order
-	// of its times again: a candidate busy at both times swaps the order of
-	// those two interviews.
-	candidates := make([]int, 0, len(moved))
-	for c, plan := range moved {
-		candidates = append(candidates, c)
-		slices.SortFunc(plan, func(x, y placed) int { return x.start - y.start })
+	// Everybody out first, so that the two sides never meet on a slot, with
+	// the new plans, each in the order of its times again: a candidate busy
+	// at both times swaps the order of those two interviews.
+	s.kempeNew = s.kempeNew[:0]
+
+	for _, l := range s.kempeChain {
+		if n := len(s.kempeNew); n == 0 || s.kempeNew[n-1].candidate != l.candidate {
+			s.kempeNew = append(s.kempeNew, change{l.candidate, slices.Clone(s.plans[l.candidate])})
+			s.set(l.candidate, nil)
+		}
+
+		at := &s.kempeNew[len(s.kempeNew)-1].plan[l.index]
+		at.start = a + b - at.start
 	}
 
-	slices.Sort(candidates)
+	// Then back in, in the order of the candidates.
+	for _, back := range s.kempeNew {
+		slices.SortFunc(back.plan, func(x, y placed) int { return x.start - y.start })
 
-	for _, c := range candidates {
-		s.set(c, nil)
-	}
-
-	for _, c := range candidates {
-		if !s.fit(c, moved[c]) {
+		if !s.fit(back.candidate, back.plan) {
 			s.undo()
 
 			return false
 		}
 
-		s.set(c, moved[c])
+		s.set(back.candidate, back.plan)
 	}
 
 	return true

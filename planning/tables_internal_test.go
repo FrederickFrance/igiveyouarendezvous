@@ -93,8 +93,8 @@ func TestWhatTheSearchCountsOfTheTables(t *testing.T) {
 				}
 			}
 
-			s.current = s.snapshot()
-			s.best = s.current
+			s.best = s.snapshot()
+			s.current = s.best.score
 			sched := s.schedule()
 			require.NoError(t, Check(p, o, sched), "seed %d move %d", seed, move)
 			require.Equal(t, encounters(p, sched), s.pairs, "seed %d move %d", seed, move)

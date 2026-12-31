@@ -102,8 +102,8 @@ func TestABlockOfInterviewsMovesTogether(t *testing.T) {
 	require.True(t, s.shiftBest(s.growBlock(1, 0, blockWhole)))
 	require.Equal(t, []time.Duration{8 * time.Hour, 8*time.Hour + 30*time.Minute, 9 * time.Hour}, startsOf(s))
 
-	s.current = s.snapshot()
-	s.best = s.current
+	s.best = s.snapshot()
+	s.current = s.best.score
 	require.NoError(t, Check(p, o, s.schedule()))
 
 	// Undone, the move leaves the schedule as it was.

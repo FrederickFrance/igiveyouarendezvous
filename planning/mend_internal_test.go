@@ -146,7 +146,7 @@ func TestAMendedMoveIsKeptOnlyWhenNoWorse(t *testing.T) {
 
 	s := twoWaiting(t, true, MaxMeetings)
 	s.history = make([][]int, lahcHistory)
-	s.current.score = []int{-3}
+	s.current = []int{-3}
 	s.history[7] = []int{-1}
 
 	for _, mended := range []bool{false, true} {

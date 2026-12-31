@@ -335,7 +335,7 @@ function setLanguage(next) {
   store.set("igy.lang", next);
   applyTexts();
 
-  if (untouched) {
+  if (untouched && currentExample) {
     loadExample(currentExample); // the same example, in the new language
   }
 }

@@ -1070,14 +1070,19 @@ type searcher struct {
 	exact    float64 // SearchOptions.Exact
 	kempe    float64 // SearchOptions.Kempe
 	pairing  bool    // whether kempe is to become Profile.KempePairs (see paceKempe)
-	// A Kempe exchange (see kempeAt): the interviews at its two times; for
+	path     []node  // the exploration of the placements of a candidate, a buffer (see bestPlacementFrom)
+	served   []int   // the candidates with an interview, a buffer (see ruin)
+	// A Kempe exchange (see kempeAt): the interviews of its day as long as
+	// the one drawn, for all the times tried; those at its two times; for
 	// each recruiter, then each candidate, the links of the chain they
 	// hold; the entries of that in use; the links still to follow.
+	kempeDay     []link
 	kempeChain   []link
 	kempeHolding [][]int
 	kempeHeld    []int
 	kempeTodo    []int
-	kempeTop     []int // the best score of the times tried (see kempeBest)
+	kempeNew     []change // the plans of the chain once exchanged
+	kempeTop     []int    // the best score of the times tried (see kempeBest)
 	// A block of interviews (see growBlock): those of its day; for each
 	// recruiter, then each candidate, the ones that hold them; the entries
 	// of that in use; the interviews still to grow from; and the best score
@@ -1190,7 +1195,7 @@ type searcher struct {
 	log        []change // changes of the current move, to undo it
 	ignoreBusy bool     // placements ignore the other candidates (see eject)
 	noisy      bool     // bestPlacement returns a random complete placement (see recreate)
-	current    solution
+	current    []int    // the score of the schedule the search holds, its plans being those of plans
 	best       solution
 	history    [][]int
 
@@ -2193,8 +2198,8 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 	s.planStages(ctx, so)
 
 	s.log = s.log[:0]
-	s.current = s.snapshot()
-	s.best = s.current
+	s.best = s.snapshot()
+	s.current = s.best.score
 	s.startHistory(ctx, so)
 	s.startGoingBack(ctx)
 	s.startDeviation(so.Iterations)
@@ -2267,9 +2272,9 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 				s.credit(false)
 			}
 
-			s.current = s.snapshot()
+			s.current = s.score()
 			for i := range s.history {
-				s.history[i] = s.current.score
+				s.history[i] = s.current
 			}
 
 			settled = it
@@ -2282,18 +2287,18 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 
 		score := s.score()
 		slot := it % len(s.history)
-		better := compare(score, s.current.score) < 0
+		better := compare(score, s.current) < 0
 
 		kept := s.accepts(score, slot)
 		if kept {
-			s.current = s.snapshot()
+			s.current = score
 		} else {
 			s.undo()
 		}
 
 		s.credit(better)
 
-		s.history[slot] = s.current.score
+		s.history[slot] = s.current
 
 		if kept && s.moved != noMove {
 			s.held[s.moved]++
@@ -2303,12 +2308,12 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 			}
 		}
 
-		if compare(s.current.score, s.best.score) < 0 {
+		if compare(s.current, s.best.score) < 0 {
 			if kept && s.moved != noMove { // not a shake's, kept before it (see Profile.Stall)
 				s.bests[s.moved]++
 			}
 
-			s.best = s.current
+			s.best = s.snapshot()
 			improved, settled = time.Now(), it
 
 			tell(it)
@@ -2497,11 +2502,11 @@ func (s *searcher) nextStage(it int, everybody bool) {
 	// The search goes on from that schedule: the best one so far was of
 	// fewer candidates, and the history of the acceptance of theirs.
 	s.log = s.log[:0]
-	s.current = s.snapshot()
-	s.best = s.current
+	s.best = s.snapshot()
+	s.current = s.best.score
 
 	for i := range s.history {
-		s.history[i] = s.current.score
+		s.history[i] = s.current
 	}
 }
 
@@ -3835,7 +3840,7 @@ func (s *searcher) mend() {
 // candidates it took back, are worse ones it would take step after step and
 // drift down with.
 func (s *searcher) accepts(score []int, slot int) bool {
-	switch c := compare(score, s.current.score); {
+	switch c := compare(score, s.current); {
 	case c <= 0:
 		return true
 	case s.mended:
@@ -3863,13 +3868,15 @@ func (s *searcher) accepts(score []int, slot int) bool {
 //     in Computer Science, Vol. 1520, pp. 417–431). Springer.
 //     https://doi.org/10.1007/3-540-49481-2_30
 func (s *searcher) ruin() []int {
-	var served []int
+	served := s.served[:0]
 
 	for c, plan := range s.plans {
 		if len(plan) > 0 {
 			served = append(served, c)
 		}
 	}
+
+	s.served = served
 
 	if len(served) == 0 {
 		return nil
@@ -4471,6 +4478,13 @@ func (s *searcher) clockEnd(t, length int) int {
 
 // then returns n followed by option o at slot t.
 func (s *searcher) then(n node, o, t int) node {
+	s.follow(&n, o, t)
+
+	return n
+}
+
+// follow is then, in place (see add).
+func (s *searcher) follow(n *node, o, t int) {
 	opt := &s.in.options[o]
 	end := t + opt.length
 
@@ -4539,8 +4553,6 @@ func (s *searcher) then(n node, o, t int) node {
 		n.guestTime += opt.guests * opt.length * s.in.stepMinutes
 	}
 	n.endSum += s.endMinutes(t, opt.length)
-
-	return n
 }
 
 // bestPlacement returns the best way to insert candidate c, who has no
@@ -4601,7 +4613,7 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 
 	complete := 0
 
-	consider := func(n node) {
+	consider := func(n *node) {
 		if !s.wholePlan(c, n.mask, cur) {
 			return
 		}
@@ -4613,7 +4625,7 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 			}
 		}
 
-		s.vector(vec, c, &n)
+		s.vector(vec, c, n)
 		s.recruiterSharesOf(vec, cur)
 
 		share := s.shareAt(c, n.requests)
@@ -4638,28 +4650,39 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 
 	// land considers the plan of n, joined to the end kept when there is
 	// one (see joins).
-	land := func(n node) {
+	land := func(n *node) {
 		if s.anchor == nil {
 			consider(n)
 
 			return
 		}
 
-		if !s.joins(c, n, cur) {
+		if !s.joins(c, *n, cur) {
 			return
 		}
 
 		k := len(cur)
-		n, cur = s.withAnchor(n, cur)
+		joined, all := s.withAnchor(*n, cur)
+		cur = all
 
-		consider(n)
+		consider(&joined)
 
 		cur = cur[:k]
 	}
 
-	var grow func(n node)
+	// The nodes from the first interview to the last one placed, one per
+	// interview: each is written over by the next placement tried there. No
+	// plan holds more interviews than the candidate has requests.
+	path := s.path
+	if most := bits.OnesCount64(s.fullMask[c]) + len(from) + 2; len(path) < most {
+		path = make([]node, most)
+		s.path = path
+	}
 
-	grow = func(n node) {
+	var grow func(at int)
+
+	grow = func(at int) {
+		n := &path[at]
 		land(n)
 
 		// A complete plan keeps growing while an optional request is left to
@@ -4690,27 +4713,29 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 
 				nodes++
 				cur = append(cur, placed{o, t})
-				grow(s.extend(n, o, t))
+				path[at+1] = *n
+				s.add(&path[at+1], o, t)
+				grow(at + 1)
 				cur = cur[:len(cur)-1]
 			}
 		}
 	}
 
 	if len(from) > 0 {
-		var n node
+		path[0] = node{}
 
 		for _, pl := range from {
 			cur = append(cur, pl)
-			n = s.extend(n, pl.option, pl.start)
+			s.add(&path[0], pl.option, pl.start)
 		}
 
-		grow(n)
+		grow(0)
 
 		return pick(randomPlan, bestPlan)
 	}
 
 	if s.anchor != nil {
-		land(node{}) // the end alone, when what was cut was only optional
+		land(&node{}) // the end alone, when what was cut was only optional
 	}
 
 	for _, o := range s.optionsOf[c] {
@@ -4723,7 +4748,9 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 		for t, ok := s.earliestFree(o, 0, last); ok; t, ok = s.earliestFree(o, t+1, last) {
 			nodes++
 			cur = append(cur[:0], placed{o, t})
-			grow(s.extend(node{}, o, t))
+			path[0] = node{}
+			s.add(&path[0], o, t)
+			grow(0)
 
 			if nodes >= maxNodes {
 				return pick(randomPlan, bestPlan)
@@ -4737,6 +4764,14 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 // extend returns n followed by option o at slot t, with what it adds to the
 // objectives.
 func (s *searcher) extend(n node, o, t int) node {
+	s.add(&n, o, t)
+
+	return n
+}
+
+// add is extend, in place: the exploration weighs placements by the
+// thousand, and a node is large to copy.
+func (s *searcher) add(n *node, o, t int) {
 	opt := &s.in.options[o]
 	offset := t - s.in.day[t]*s.perDay
 
@@ -4757,17 +4792,19 @@ func (s *searcher) extend(n node, o, t int) node {
 	// Counted like an interview of its own, it would look like free time
 	// taken back, and the more so the fuller the sitting.
 	if joined, _ := s.seatAt(opt, t); joined {
-		return s.then(n, o, t)
+		s.follow(n, o, t)
+
+		return
 	}
 
 	n.rangeDelta += s.spreadIncrease(opt, t)
 	n.topDelta += s.idleMaxIncrease(opt, t)
 
 	for _, h := range opt.recruiters {
-		s.recruiterDeltas(&n, opt, h, t, offset)
+		s.recruiterDeltas(n, opt, h, t, offset)
 	}
 
-	return s.then(n, o, t)
+	s.follow(n, o, t)
 }
 
 // withAnchor returns n and cur followed by the end kept (see
@@ -5168,7 +5205,7 @@ func (s *searcher) ownValue(cr criterion, c int, n node) int {
 
 // endIncrease is the growth of the ends of the days, in minutes, if node n
 // is followed by an interview of length slots at slot t.
-func (s *searcher) endIncrease(n node, t, length int) int {
+func (s *searcher) endIncrease(n *node, t, length int) int {
 	if s.endAt < 0 {
 		return 0
 	}
@@ -5213,19 +5250,28 @@ func countGaps(busy bitset, first, last, from, to int) int {
 		return 0
 	}
 
-	gaps, inGap := 0, false
+	// A run starts at a free slot after a busy one, or at first: 64 slots at
+	// a time, before being the last slot of the word before, free or not.
+	gaps, before := 0, uint64(0)
 
-	for t := first; t <= last; t++ {
-		switch {
-		case busy.has(t) || t >= from && t < to:
-			inGap = false
-		case !inGap:
-			inGap = true
-			gaps++
-		}
+	for i := first >> 6; i <= last>>6; i++ {
+		window := wordMask(i, first, last+1)
+		free := window &^ (busy[i] | wordMask(i, from, to))
+		gaps += bits.OnesCount64(free &^ (free<<1 | before))
+		before = free >> 63
 	}
 
 	return gaps
+}
+
+// wordMask returns the slots of [from, to) that word i of a bitset holds.
+func wordMask(i, from, to int) uint64 {
+	from, to = max(from-i*64, 0), min(to-i*64, 64)
+	if from >= to {
+		return 0
+	}
+
+	return ^uint64(0) << from & (^uint64(0) >> (64 - to))
 }
 
 // gapIncrease is the growth of the runs of free time of unit u if recruiter
@@ -5660,10 +5706,8 @@ func (s *searcher) refresh(u int) {
 		was := s.idle[u]
 		s.idle[u] = 0
 
-		for t := s.first[u]; s.first[u] >= 0 && t <= s.last[u]; t++ {
-			if !s.busy[h].has(t) {
-				s.idle[u]++
-			}
+		if s.first[u] >= 0 {
+			s.idle[u] = s.span[u] - s.busy[h].countIn(s.first[u], s.last[u]+1)
 		}
 
 		if s.idleCount != nil {

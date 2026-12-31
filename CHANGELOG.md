@@ -7,6 +7,29 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.84.0] - 2026-12-31 "Eugene H. Krabs" 🦀
+
+The same schedules, for less: the search makes more moves in the same time.
+
+### Changed
+
+- **The search spends less on each move.** Nothing it decides has changed:
+  given its moves (`-iterations`), it gives the schedules of 0.83.0, seed for
+  seed. Given a time, it tries more. What it no longer pays for:
+  - a copy of the whole schedule at each move it keeps: only the best one is
+    copied, when it changes;
+  - the list of the interviews at two times, made again for every time an
+    exchange tries: it is made once, and a time where the interview may not
+    start is passed over before the rest is looked at;
+  - the breaks of a day counted slot by slot: they are counted 64 slots at a
+    time;
+  - the memory of each step of a chain of places given on;
+  - the state of a placement being tried, copied several times for each
+    interview added to it: it is copied once.
+
+  The gain depends on the problem: most for juries and meetings of two,
+  little for a few interviews on a short day.
+
 ## [0.83.0] - 2026-12-31 "Panoramix" 🧪
 
 Meetings of two, as at a business forum, get fewer breaks for the

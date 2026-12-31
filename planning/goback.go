@@ -30,7 +30,7 @@ func (s *searcher) startGoingBack(ctx context.Context) {
 // moves. One waits while the current schedule is better than the best one
 // noted: a shake has just found it, and the next move notes it.
 func (s *searcher) goBackDue(it, iterations int) bool {
-	if s.wentBack >= s.prof.GoBack || compare(s.current.score, s.best.score) < 0 {
+	if s.wentBack >= s.prof.GoBack || compare(s.current, s.best.score) < 0 {
 		return false
 	}
 
@@ -69,11 +69,11 @@ func (s *searcher) goBack() {
 	s.log = s.log[:0]
 	s.putAll(s.best.plans)
 
-	s.current = s.snapshot()
+	s.current = s.score()
 	s.log = s.log[:0]
 
 	for i := range s.history {
-		s.history[i] = s.current.score
+		s.history[i] = s.current
 	}
 }
 

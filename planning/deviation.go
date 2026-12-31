@@ -141,7 +141,7 @@ func (s *searcher) paceDeviation(it, iterations int) {
 func (s *searcher) deviated(score []int) bool {
 	worse := make([]int, len(score))
 	for i := range score {
-		worse[i] = score[i] - s.current.score[i]
+		worse[i] = score[i] - s.current[i]
 	}
 
 	if len(s.worsened) < worsenings {
