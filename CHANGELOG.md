@@ -7,6 +7,41 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.83.0] - 2026-12-31 "Panoramix" 🧪
+
+Meetings of two, as at a business forum, get fewer breaks for the
+participants, with as many meetings held.
+
+### Added
+
+- **Meetings of two are searched with many more exchanges of two times, once
+  who is met is settled.** When each candidate stands for a meeting of two
+  recruiters at once, with neither choice nor team, all of one length and on
+  one day, as at a business forum, the meetings are the edges of a graph, and
+  giving them times is colouring its edges. An exchange carries a whole chain
+  of meetings from one time to another, which is how a colouring is changed
+  without undoing it: four moves in five are now exchanges there, in place of
+  one in ten.
+
+  An exchange brings nobody in, though. So this waits until the objectives
+  that only look at who is met (everybody served, the priorities, the shares)
+  are proven at their best, all those listed before the first one that looks
+  at the times: one or several, as the file orders them.
+
+  Measured with paired seeds and a rule of decision written first: far fewer
+  breaks on the meetings between companies, and clearly worse on no problem.
+  Forums of a dozen people, and large ones with much room, gain little.
+
+  Everywhere else nothing changes, and the schedules are those of 0.82.0. A
+  search given its moves (`-iterations`) still gives one schedule for a seed.
+
+- **The setting `kempe-pairs` of a profile** (`-move-profile-file`): the
+  share of these exchanges there, `0.8` by default, `0` for the share of
+  `kempe` everywhere, which gives the schedules of 0.82.0, seed for seed.
+  `-kempe`, when given, goes over both.
+
+For the library: `Profile.KempePairs`.
+
 ## [0.82.0] - 2026-12-31 "Linus van Pelt" 🧣
 
 Once everybody is served, the search stays closer to its best schedule: far

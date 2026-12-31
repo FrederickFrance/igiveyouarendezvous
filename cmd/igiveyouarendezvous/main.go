@@ -158,7 +158,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.IntVar(&o.iterations, "iterations", 0, "search: maximum moves per worker (0: no limit)")
 	fs.Float64Var(&o.retime, "retime", -1, "search, for measurements: share of the moves that re-time a whole day, from 0 to 1, or negative for the search's own choice (default: the profile's, the search's own choice in the default profile)")
 	fs.Float64Var(&o.exact, "exact", 0, "search, experimental: share of the moves that re-time one recruiter's day to the fewest breaks, from 0 to 1")
-	fs.Float64Var(&o.kempe, "kempe", planning.DefaultKempe, "search, for measurements: share of the moves that exchange two times of the schedule along a chain of interviews, from 0 (never) to 1")
+	fs.Float64Var(&o.kempe, "kempe", planning.DefaultKempe, "search, for measurements: share of the moves that exchange two times of the schedule along a chain of interviews, from 0 (never) to 1; not given, 0.8 for the meetings of two recruiters at once of a business forum, once the objectives on who is met that come first are proven")
 	fs.IntVar(&o.cutFrom, "cut-from", planning.DefaultCutFrom, "search, for measurements: interviews a candidate needs for the moves that cut a piece of their plan and rebuild it (0: never)")
 	fs.IntVar(&o.workers, "workers", runtime.NumCPU(), "search: number of searches run in parallel")
 	fs.BoolVar(&o.moves, "moves", false, "search, for measurements: once it is over, print what each kind of move did")

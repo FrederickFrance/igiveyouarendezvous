@@ -12,7 +12,7 @@ import (
 // profileKeys are the keys of a profile file (see ReadProfile).
 var profileKeys = shape{
 	"name": nil, "base": nil,
-	"retime": nil, "wave": nil, "exact": nil, "kempe": nil, "swap": nil, "reassign": nil, "chain": nil,
+	"retime": nil, "wave": nil, "exact": nil, "kempe": nil, "kempe-pairs": nil, "swap": nil, "reassign": nil, "chain": nil,
 	"recompose": nil, "cut-from": nil,
 	"history": nil, "stall": nil, "shake": nil, "noise": nil, "ruin": nil,
 	"long-start": nil,
@@ -27,26 +27,27 @@ var profileKeys = shape{
 
 // profileFile is a profile file: the settings it changes on its base.
 type profileFile struct {
-	Name      *string  `yaml:"name"`
-	Base      *string  `yaml:"base"`
-	Retime    *float64 `yaml:"retime"`
-	Wave      *float64 `yaml:"wave"`
-	Exact     *float64 `yaml:"exact"`
-	Kempe     *float64 `yaml:"kempe"`
-	Swap      *float64 `yaml:"swap"`
-	Reassign  *float64 `yaml:"reassign"`
-	Chain     *float64 `yaml:"chain"`
-	Recompose *int     `yaml:"recompose"`
-	CutFrom   *int     `yaml:"cut-from"`
-	History   *int     `yaml:"history"`
-	Stall     *int     `yaml:"stall"`
-	Shake     *int     `yaml:"shake"`
-	Noise     *int     `yaml:"noise"`
-	Ruin      *int     `yaml:"ruin"`
-	LongStart *bool    `yaml:"long-start"`
-	GrowStart *bool    `yaml:"grow-start"`
-	Compound  *float64 `yaml:"compound"`
-	Block     *float64 `yaml:"block"`
+	Name       *string  `yaml:"name"`
+	Base       *string  `yaml:"base"`
+	Retime     *float64 `yaml:"retime"`
+	Wave       *float64 `yaml:"wave"`
+	Exact      *float64 `yaml:"exact"`
+	Kempe      *float64 `yaml:"kempe"`
+	KempePairs *float64 `yaml:"kempe-pairs"`
+	Swap       *float64 `yaml:"swap"`
+	Reassign   *float64 `yaml:"reassign"`
+	Chain      *float64 `yaml:"chain"`
+	Recompose  *int     `yaml:"recompose"`
+	CutFrom    *int     `yaml:"cut-from"`
+	History    *int     `yaml:"history"`
+	Stall      *int     `yaml:"stall"`
+	Shake      *int     `yaml:"shake"`
+	Noise      *int     `yaml:"noise"`
+	Ruin       *int     `yaml:"ruin"`
+	LongStart  *bool    `yaml:"long-start"`
+	GrowStart  *bool    `yaml:"grow-start"`
+	Compound   *float64 `yaml:"compound"`
+	Block      *float64 `yaml:"block"`
 
 	HistoryShare *float64 `yaml:"history-share"`
 	GoBack       *int     `yaml:"go-back"`
@@ -61,6 +62,7 @@ type profileFile struct {
 //	base: default
 //	exact: 0.05     # a share, from 0 to 1
 //	kempe: 0
+//	kempe-pairs: 0.5 # in its place for the meetings of two recruiters; 0: kempe there too
 //	history: 2000   # moves
 //	long-start: true # start as if every meeting lasted the longest one
 //	grow-start: true # start with half of the candidates, then half of the rest
@@ -111,7 +113,7 @@ func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	for _, s := range []struct {
 		to   *float64
 		from *float64
-	}{{&pr.Retime, f.Retime}, {&pr.Wave, f.Wave}, {&pr.Exact, f.Exact}, {&pr.Kempe, f.Kempe}, {&pr.Swap, f.Swap}, {&pr.Reassign, f.Reassign}, {&pr.Chain, f.Chain}, {&pr.Compound, f.Compound}, {&pr.Block, f.Block}, {&pr.HistoryShare, f.HistoryShare}, {&pr.Deviation, f.Deviation}} {
+	}{{&pr.Retime, f.Retime}, {&pr.Wave, f.Wave}, {&pr.Exact, f.Exact}, {&pr.Kempe, f.Kempe}, {&pr.KempePairs, f.KempePairs}, {&pr.Swap, f.Swap}, {&pr.Reassign, f.Reassign}, {&pr.Chain, f.Chain}, {&pr.Compound, f.Compound}, {&pr.Block, f.Block}, {&pr.HistoryShare, f.HistoryShare}, {&pr.Deviation, f.Deviation}} {
 		if s.from != nil {
 			*s.to = *s.from
 		}

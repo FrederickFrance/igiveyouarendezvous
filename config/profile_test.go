@@ -21,6 +21,7 @@ retime: 0.4
 wave: 0
 exact: 0.05
 kempe: 0
+kempe-pairs: 0.5
 swap: 0.1
 reassign: 0.25
 chain: 0.6
@@ -38,7 +39,7 @@ long-start: true
 `), "forums")
 	require.NoError(t, err)
 	require.Equal(t, planning.Profile{
-		Name: "forums", Retime: 0.4, Wave: 0, Exact: 0.05, Kempe: 0, Swap: 0.1, Reassign: 0.25, Chain: 0.6,
+		Name: "forums", Retime: 0.4, Wave: 0, Exact: 0.05, Kempe: 0, KempePairs: 0.5, Swap: 0.1, Reassign: 0.25, Chain: 0.6,
 		Recompose: 3, CutFrom: 0, History: 2500, HistoryShare: 0.2, Stall: 500, Shake: 7, Noise: 0, Ruin: 4, GoBack: 5, Deviation: 0.1, LongStart: true,
 	}, pr)
 
@@ -181,6 +182,7 @@ func TestAWrongProfileFileIsRefused(t *testing.T) {
 		{"ruin: 0\n", "ruin is at least 1 candidate, not 0"},
 		{"go-back: -1\n", "go-back is how many times the search goes back to its best schedule, from 0 to 1000, not -1"},
 		{"go-back: 1001\n", "from 0 to 1000, not 1001"},
+		{"kempe-pairs: 2\n", "kempe-pairs is a share, between 0 and 1, not 2"},
 		{"deviation: 1.5\n", "deviation is a share, between 0 and 1, not 1.5"},
 		{"deviation: -0.1\n", "deviation is a share, between 0 and 1, not -0.1"},
 		{"recompose: -1\n", "recompose is one in how many moves, 0 for never, not -1"},

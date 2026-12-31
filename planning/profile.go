@@ -35,6 +35,13 @@ type Profile struct {
 	// Kempe is the share of the moves that exchange two times along a
 	// chain of interviews (see SearchOptions.Kempe).
 	Kempe float64
+	// KempePairs is the share used in place of Kempe on the problems made
+	// of meetings of two recruiters, as at a business forum, once who is
+	// met is settled (see paceKempe): one day, interviews of one length, and two recruiters at once for each candidate, without
+	// a choice or a team (see ofPairs). Nought is Kempe there too, and a Kempe of
+	// nought turns the exchanges off everywhere. SearchOptions.Kempe, when
+	// it is given, goes over both.
+	KempePairs float64
 	// Swap is the share of the moves that exchange the choices of two
 	// candidates (see swapChoices), on a problem with scores or a least or
 	// most of meetings.
@@ -174,6 +181,7 @@ func DefaultProfile() Profile {
 		Wave:         -1,
 		Exact:        0,
 		Kempe:        DefaultKempe,
+		KempePairs:   kempePairs,
 		Swap:         swapShare,
 		Reassign:     reassignShare,
 		Chain:        robinShare,
@@ -245,7 +253,7 @@ func (pr Profile) Validate() error {
 	for _, s := range []struct {
 		name string
 		v    float64
-	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}, {"block", pr.Block}, {"history-share", pr.HistoryShare}, {"deviation", pr.Deviation}} {
+	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"kempe-pairs", pr.KempePairs}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}, {"block", pr.Block}, {"history-share", pr.HistoryShare}, {"deviation", pr.Deviation}} {
 		if err := share(s.name, s.v); err != nil {
 			return err
 		}
@@ -313,7 +321,7 @@ func (so SearchOptions) profile() (Profile, error) {
 			return Profile{}, errKempe
 		}
 
-		pr.Kempe = *so.Kempe
+		pr.Kempe, pr.KempePairs = *so.Kempe, 0
 	}
 
 	if so.CutFrom != nil {
