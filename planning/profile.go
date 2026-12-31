@@ -124,14 +124,27 @@ type Profile struct {
 	// place, which no single interview leaves without opening a wait.
 	// Nought never does.
 	Block float64
-	// GoBack is how many times a search goes back to its best schedule on the
-	// way, at equal parts of its moves or of its time, and forgets the history
-	// of the acceptance (see goBack): it then keeps nothing worse than that
-	// schedule, but for a shake (see Stall). Nought never does, nor does a
-	// search given neither moves nor a time limit. A search that ends before
-	// its moves or its time, by its patience for one, may go back less often,
-	// or not at all.
+	// GoBack is how many times a search goes back to its best schedule on
+	// the way, at equal parts of its moves or of its time, and forgets the
+	// history of the acceptance (see goBack): it then keeps nothing worse
+	// than that schedule, but for a shake (see Stall) and by Deviation.
+	// Nought never does, nor does a search given neither moves nor a time
+	// limit. A search that ends before its moves or its time, by its
+	// patience for one, may go back less often, or not at all.
 	GoBack int
+	// Deviation, when positive, accepts a move by its distance to the best
+	// schedule found, in place of the history, from the first return to
+	// that schedule on (see GoBack) and once it is proven the best there is
+	// on the first objective: everybody served, for instance. A move worse
+	// than the current schedule is then kept when it is not worse than the
+	// best one by more than a deviation, one of the last worsenings the
+	// search met, by its rank among them in the order of the objectives
+	// (see paceDeviation). Deviation is that rank, a share of them, which
+	// shrinks evenly along the moves or the time, from the start of the
+	// search, to nothing at its end. A search that never goes back, or
+	// whose first objective never reaches its bound, keeps the history.
+	// Nought is the history all along; a fifth is the default.
+	Deviation float64
 	// GrowStart makes the search start, from an empty schedule, with half
 	// of the candidates, in the order of the construction: they are placed
 	// and refined, and the search moves them alone for a stage, the others
@@ -169,6 +182,7 @@ func DefaultProfile() Profile {
 		History:      lahcHistory,
 		HistoryShare: historyShare,
 		GoBack:       goBackTimes,
+		Deviation:    deviationShare,
 		Stall:        stallMoves,
 		Shake:        kickMoves,
 		Noise:        noiseRate,
@@ -231,7 +245,7 @@ func (pr Profile) Validate() error {
 	for _, s := range []struct {
 		name string
 		v    float64
-	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}, {"block", pr.Block}, {"history-share", pr.HistoryShare}} {
+	}{{"exact", pr.Exact}, {"kempe", pr.Kempe}, {"swap", pr.Swap}, {"reassign", pr.Reassign}, {"chain", pr.Chain}, {"compound", pr.Compound}, {"block", pr.Block}, {"history-share", pr.HistoryShare}, {"deviation", pr.Deviation}} {
 		if err := share(s.name, s.v); err != nil {
 			return err
 		}

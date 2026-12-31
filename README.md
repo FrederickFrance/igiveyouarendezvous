@@ -168,7 +168,10 @@ schedule now and then gets the search out of dead ends. A move that had to
 take candidates out again is accepted on the first ground only. A few times
 on the way, the search goes back to the best schedule it found and forgets
 what it was before, to search around it (`go-back`, among the settings of
-the profiles).
+the profiles). From there, once that schedule is the best there can be on the
+first objective — everybody served, for instance —, a move is accepted by
+its distance to the best schedule instead, a distance that shrinks to nothing
+along the search (`deviation`).
 
 There are two other kinds of moves. A re-timing takes a whole day, keeps
 who meets whom and packs the interviews as tight as they go. A wave takes
@@ -1466,13 +1469,13 @@ half-days, the output says when the candidates of each leave: `leave at
   on `example/jobfair.yaml`, with `-seed 1 -workers 2 -iterations 20000`:
   ```
   move            tried       made       kept     better       best
-  kempe            3929       3929       3929          0          0
-  swap             7168       7168       2973         43          2
-  reassign        14410      11223      11223        216         10
-  chain            5291         87         87         87          3
-  retime           8981       8981       8981          0          0
-  wave             6923       6271       6271          3          0
-  ruin             2341       2341       1540          4          1
+  kempe            3952       3952       3952          0          0
+  swap             7212       7212       3462        103          2
+  reassign        14354      11248      11248        458         10
+  chain            5252        270        270        270          3
+  retime           8093       8093       8093          0          0
+  wave             5694       5142       5142          3          0
+  ruin             4083       4083       2717          7          1
   ```
   It goes to the standard error output too, and changes nothing in the
   search. Under the table comes a line for each history shortened
@@ -1507,6 +1510,7 @@ half-days, the output says when the candidates of each leave: `leave at
   block: 0          # a share, from 0 to 1, of what the moves above leave: interviews that touch move together
   history-share: 0.03 # a share, from 0 to 1, of the moves of a search: its history is no longer; 0: no share
   go-back: 3        # how many times the search goes back to its best schedule on the way; 0: never
+  deviation: 0.2    # a share, from 0 to 1: how far from its best schedule the search strays once that one is the best there is on the first objective; 0: by its history
   ```
   `-exact`, `-kempe`, `-cut-from` and `-retime`, when given, go over the
   profile. With `-moves`, which shows what each kind of move did, it is the
@@ -1582,11 +1586,29 @@ half-days, the output says when the candidates of each leave: `leave at
   for a shake (`stall`), and each return takes the best found since for
   limit: it looks for a good place first, then makes the most of the best one. A
   search that ends sooner, by its patience for one, may not have gone back.
+  With `deviation`, below, it may stray a little from that schedule again.
   It is part of the default profile since
   0.81.0, three times, with one worker or several, and in the demo. It was
   measured with paired seeds and a rule of decision written first: better
   schedules on many problems, and worse on none. `go-back: 0` gives the
   search there was before.
+
+  `deviation` changes what the search accepts once its best schedule is proven
+  the best there is on the first objective, everybody served for instance, and
+  it has gone back to it (`go-back`). Until then the search has to lose on
+  that objective now and then to win on it in the end, and the history lets
+  it. Afterwards only the next objectives are left to better, and the search
+  does it closer to its best schedule: a move is kept when it is no worse than
+  that schedule by more than a deviation. The objectives have no common scale,
+  so the deviation is no amount: it is one of the last 200 worsenings the
+  moves brought, by its rank in the order of the objectives. `0.2` is a fifth
+  of them, the mildest first, at the start of the search, and it shrinks
+  evenly to none at the end of its moves or of its time: some 15% when it
+  first applies, at the first return. Nothing changes for a search whose best
+  schedule is not proven the best on the first objective. It is part of the
+  default profile since 0.82.0, measured as `go-back` was: far fewer breaks on
+  meetings between companies, and clearly worse schedules on none of the
+  problems tried. `deviation: 0` gives the search there was before.
 
   `history-share` bounds the history of the acceptance by a share of the
   moves of a search. A move is kept when the schedule is no worse than it
@@ -1999,28 +2021,32 @@ names the mistakes a model makes on this format.
 
 The search puts together methods of the literature, listed here in the style
 of APA 7 and cited in the documentation of the code where each is used:
-accepting a move not worse than the schedule of so many moves ago (Burke
-& Bykov, 2017); removing some candidates and putting them back (Schrimpf et
-al., 2000), chosen among related ones, such as those sharing a recruiter or
-a time window (Shaw, 1998), or a piece of the plan of a candidate with many
-interviews, its beginning, its end or the interviews around one that opens
-or closes the day of a recruiter (`-cut-from`), as strings of customers are
-taken out of routes (Christiaens & Vanden Berghe, 2020); forcing a candidate
-left out into the schedule and taking out those in the way, as customers
-wait in a pool to be inserted again (Lim & Zhang, 2007); the kinds of moves
-chosen by what they lately brought (Ropke & Pisinger, 2006); objectives in a
-strict order (Ehrgott, 2005); the exact re-timing of one recruiter's day
-(`-exact`), a dynamic programme over the subsets of its interviews (Held &
-Karp, 1962); two times exchanged along a chain of interviews (`-kempe`), an
-alternating path of an edge colouring (Gabow & Kariv, 1982), as at a job
-fair (Bartholdi & McCroan, 1990); to know when no schedule can serve more
-candidates, a knapsack of each recruiter's hours (Kellerer et al., 2004);
-and, to know when none shares the work out better, an optimal
-semi-matching of the work that several recruiters can do (Harvey et al.,
-2006). Five objectives come from it too: the lexicographic minimax of
-equitable allocation, on the meetings of the candidates and of the
-recruiters, on the recruiters' time in interviews and on the regrets of the
-candidates (`fair-share`, `recruiter-fair-share`, `recruiter-load` and
+accepting a move not worse than the schedule of so many moves ago (Burke &
+Bykov, 2017), then, once the first objective is the best there is, one not
+too far from the best schedule found (Dueck, 1993; Santini et al., 2018), by
+a threshold drawn from the worsenings met (Winker & Fang, 1997) in the order
+of the objectives (Geiger, 2012; Bent & Van Hentenryck, 2004, for the first
+objective, then the next); removing some candidates and putting them back
+(Schrimpf et al., 2000), chosen among related ones, such as those sharing a
+recruiter or a time window (Shaw, 1998), or a piece of the plan of a
+candidate with many interviews, its beginning, its end or the interviews
+around one that opens or closes the day of a recruiter (`-cut-from`), as
+strings of customers are taken out of routes (Christiaens & Vanden Berghe,
+2020); forcing a candidate left out into the schedule and taking out those
+in the way, as customers wait in a pool to be inserted again (Lim & Zhang,
+2007); the kinds of moves chosen by what they lately brought (Ropke &
+Pisinger, 2006); objectives in a strict order (Ehrgott, 2005); the exact
+re-timing of one recruiter's day (`-exact`), a dynamic programme over the
+subsets of its interviews (Held & Karp, 1962); two times exchanged along a
+chain of interviews (`-kempe`), an alternating path of an edge colouring
+(Gabow & Kariv, 1982), as at a job fair (Bartholdi & McCroan, 1990); to know
+when no schedule can serve more candidates, a knapsack of each recruiter's
+hours (Kellerer et al., 2004); and, to know when none shares the work out
+better, an optimal semi-matching of the work that several recruiters can do
+(Harvey et al., 2006). Five objectives come from it too: the lexicographic
+minimax of equitable allocation, on the meetings of the candidates and of
+the recruiters, on the recruiters' time in interviews and on the regrets of
+the candidates (`fair-share`, `recruiter-fair-share`, `recruiter-load` and
 `regret`; Luss, 1999), and the minimal perturbation problem of timetabling
 (`changes`; Müller et al., 2005). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
@@ -2028,15 +2054,14 @@ assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
 also gives the interviews a few recruiters hold by such choices back to
 their candidates the best way at once: a very large-scale neighbourhood
-searched exactly (Ahuja et al., 2002); as many guests as can be meeting
-one another, table after table, is the social golfer problem of CSPLib
-(`encounters`; Harvey, n.d.); and a recruiter who is full is given
-to a candidate who scores them better along a chain of places, each
-candidate on the way taking, at one of their times, an alternative they
-score as well or better, up to a recruiter with room: an ejection chain
-(Glover, 1996). The organisations, any one of whose
-delegates may hold each of their meetings, are the complex preferences of
-trade events (Ernst et al., 2008).
+searched exactly (Ahuja et al., 2002); as many guests as can be meeting one
+another, table after table, is the social golfer problem of CSPLib
+(`encounters`; Harvey, n.d.); and a recruiter who is full is given to a
+candidate who scores them better along a chain of places, each candidate on
+the way taking, at one of their times, an alternative they score as well or
+better, up to a recruiter with room: an ejection chain (Glover, 1996). The
+organisations, any one of whose delegates may hold each of their meetings,
+are the complex preferences of trade events (Ernst et al., 2008).
 
 - Ahuja, R. K., Ergun, Ö., Orlin, J. B., & Punnen, A. P. (2002). A survey of
   very large-scale neighborhood search techniques. *Discrete Applied
@@ -2045,12 +2070,18 @@ trade events (Ernst et al., 2008).
 - Bartholdi, J. J., III, & McCroan, K. L. (1990). Scheduling interviews for a
   job fair. *Operations Research, 38*(6), 951–960.
   https://doi.org/10.1287/opre.38.6.951
+- Bent, R., & Van Hentenryck, P. (2004). A two-stage hybrid local search for
+  the vehicle routing problem with time windows. *Transportation Science,
+  38*(4), 515–530. https://doi.org/10.1287/trsc.1030.0049
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012
 - Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by string
   removals for vehicle routing problems. *Transportation Science, 54*(2),
   417–433. https://doi.org/10.1287/trsc.2019.0914
+- Dueck, G. (1993). New optimization heuristics: The great deluge algorithm
+  and the record-to-record travel. *Journal of Computational Physics,
+  104*(1), 86–92. https://doi.org/10.1006/jcph.1993.1010
 - Ehrgott, M. (2005). *Multicriteria optimization* (2nd ed.). Springer.
   https://doi.org/10.1007/3-540-27659-9
 - Ernst, A., Singh, G., & Weiskircher, R. (2008). Scheduling meetings at trade
@@ -2067,6 +2098,10 @@ trade events (Ernst et al., 2008).
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
+- Geiger, M. J. (2012). Applying the threshold accepting metaheuristic to
+  curriculum based course timetabling: A contribution to the second
+  international timetabling competition ITC 2007. *Annals of Operations
+  Research, 194*(1), 189–202. https://doi.org/10.1007/s10479-010-0703-4
 - Glover, F. (1996). Ejection chains, reference structures and alternating
   path methods for traveling salesman problems. *Discrete Applied
   Mathematics, 65*(1–3), 223–253.
@@ -2104,6 +2139,10 @@ trade events (Ernst et al., 2008).
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.
   https://doi.org/10.1287/trsc.1050.0135
+- Santini, A., Ropke, S., & Hvattum, L. M. (2018). A comparison of
+  acceptance criteria for the adaptive large neighbourhood search
+  metaheuristic. *Journal of Heuristics, 24*(5), 783–815.
+  https://doi.org/10.1007/s10732-018-9377-x
 - Schrimpf, G., Schneider, J., Stamm-Wilbrandt, H., & Dueck, G. (2000). Record
   breaking optimization results using the ruin and recreate principle.
   *Journal of Computational Physics, 159*(2), 139–171.
@@ -2116,6 +2155,10 @@ trade events (Ernst et al., 2008).
 - Simonis, H. (n.d.). CSPLib problem 062: Interview assignment problem. In
   C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.), *CSPLib:
   A problem library for constraints*. http://www.csplib.org/Problems/prob062
+- Winker, P., & Fang, K.-T. (1997). Application of threshold-accepting to
+  the evaluation of the discrepancy of a set of points. *SIAM Journal on
+  Numerical Analysis, 34*(5), 2028–2042.
+  https://doi.org/10.1137/S0036142995286076
 
 ## License
 

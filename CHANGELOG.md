@@ -7,6 +7,40 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.82.0] - 2026-12-31 "Linus van Pelt" 🧣
+
+Once everybody is served, the search stays closer to its best schedule: far
+fewer breaks where every meeting can be held.
+
+### Added
+
+- **Once its first objective is the best there is, the search accepts by
+  the distance to its best schedule** rather than by its history. As long as
+  more could be served, it often has to lose on that objective to win on it
+  in the end, and nothing changes. When its best schedule is proven the best
+  there is on it, everybody served for instance, only the next objectives are
+  left to better: from its first return to that schedule on, it strays from
+  it by less and less, down to nothing.
+
+  The objectives have no common scale, and the distance needs none: it is
+  one of the worsenings the search has just met, by its rank in the order of
+  the objectives.
+
+  It was measured before it was made the default, with paired seeds and a
+  rule of decision written first: far fewer breaks for the participants of
+  meetings between companies, as many meetings held, and clearly worse
+  schedules on none of the problems tried, twenty of them drawn for that.
+  Where the first objective is not proven at its best, the schedules are
+  those of 0.81.0. **The others are not**; a search given its moves
+  (`-iterations`) still gives one schedule for a seed.
+
+- **The setting `deviation` of a profile** (`-move-profile-file`): the share
+  of the last worsenings it draws from, which shrinks along the search, `0.2`
+  by default, `0` for never, which gives the schedules of 0.81.0, seed for
+  seed.
+
+For the library: `Profile.Deviation`.
+
 ## [0.81.0] - 2026-12-30 "Leonard Shelby" 📸
 
 The search goes back to its best schedule on the way: better schedules in

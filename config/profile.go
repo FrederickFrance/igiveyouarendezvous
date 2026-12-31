@@ -22,6 +22,7 @@ var profileKeys = shape{
 	// a share of the moves for the history
 	"history-share": nil,
 	"go-back":       nil,
+	"deviation":     nil,
 }
 
 // profileFile is a profile file: the settings it changes on its base.
@@ -49,6 +50,7 @@ type profileFile struct {
 
 	HistoryShare *float64 `yaml:"history-share"`
 	GoBack       *int     `yaml:"go-back"`
+	Deviation    *float64 `yaml:"deviation"`
 }
 
 // ReadProfile reads a profile of the search (see planning.Profile), in
@@ -66,6 +68,7 @@ type profileFile struct {
 //	block: 0.05     # a share: interviews that touch move together
 //	history-share: 0 # a share of the moves of a search bounds its history; 0: none does
 //	go-back: 0      # how many times the search goes back to its best schedule; 0: never
+//	deviation: 0.05 # a share: how far from its best schedule the search strays, once that one is the best there is on the first objective; 0: by its history
 func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	doc, err := parse(data)
 	if err != nil {
@@ -108,7 +111,7 @@ func ReadProfile(data []byte, name string) (planning.Profile, error) {
 	for _, s := range []struct {
 		to   *float64
 		from *float64
-	}{{&pr.Retime, f.Retime}, {&pr.Wave, f.Wave}, {&pr.Exact, f.Exact}, {&pr.Kempe, f.Kempe}, {&pr.Swap, f.Swap}, {&pr.Reassign, f.Reassign}, {&pr.Chain, f.Chain}, {&pr.Compound, f.Compound}, {&pr.Block, f.Block}, {&pr.HistoryShare, f.HistoryShare}} {
+	}{{&pr.Retime, f.Retime}, {&pr.Wave, f.Wave}, {&pr.Exact, f.Exact}, {&pr.Kempe, f.Kempe}, {&pr.Swap, f.Swap}, {&pr.Reassign, f.Reassign}, {&pr.Chain, f.Chain}, {&pr.Compound, f.Compound}, {&pr.Block, f.Block}, {&pr.HistoryShare, f.HistoryShare}, {&pr.Deviation, f.Deviation}} {
 		if s.from != nil {
 			*s.to = *s.from
 		}
