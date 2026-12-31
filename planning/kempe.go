@@ -6,6 +6,95 @@ import "slices"
 // chain in the default profile (see Profile.Kempe): one move in ten.
 const DefaultKempe = 0.1
 
+const (
+	// kempePairs is that share on the problems made of meetings of two
+	// recruiters, once who is met is settled (see paceKempe): four moves in
+	// five.
+	kempePairs = 0.8
+	// pairsEvery is how often the search looks whether it is, in moves.
+	pairsEvery = 50
+)
+
+// startKempe readies the run for the share of the exchanges along a chain.
+func (s *searcher) startKempe() {
+	s.kempe = s.prof.Kempe
+	s.pairing = s.kempe > 0 && s.prof.KempePairs > 0 && s.ofPairs()
+}
+
+// paceKempe turns, before move it, to the share of the exchanges for the
+// meetings of two recruiters (see ofPairs), once only the times are left to
+// better (see onlyTimes).
+//
+// An exchange changes the time of the meetings held, and brings in none: as
+// long as an objective on who is met can still be better, everybody served
+// for instance, four moves in five would not work for it. The best schedule
+// never loses such an objective, as it comes first: the change is made once.
+func (s *searcher) paceKempe(it int) {
+	if s.pairing && it%pairsEvery == 0 && s.onlyTimes() {
+		s.kempe, s.pairing = s.prof.KempePairs, false
+	}
+}
+
+// onlyTimes tells whether the next objective to better is one that the times
+// decide: those listed before the first of them, which only look at who is
+// met and by whom, are all proven the best there is, and so is what the
+// search puts before them (the candidates required, for instance). How many
+// they are depends on the list of the user: none, one or several.
+func (s *searcher) onlyTimes() bool {
+	if s.growing() {
+		return false
+	}
+
+	for i, proven := range s.proven(s.best.score) {
+		if cr := s.crit[i]; cr.returns || timed(cr.obj) {
+			return true
+		}
+
+		if !proven {
+			return false
+		}
+	}
+
+	return false
+}
+
+// timed tells whether the times of the meetings change an objective, on one
+// day and with the same people in each: the others only look at who is met.
+func timed(obj Objective) bool {
+	return countsSlots(obj) || obj == MinChanges || obj == MinChangedAgendas
+}
+
+// ofPairs tells whether the problem is one of meetings of two recruiters, as
+// at a business forum: each candidate stands for a meeting, held in one way
+// only, by two recruiters at once, and all the meetings are of one length,
+// on one day.
+//
+// The meetings are then the edges of a graph whose vertices are the people,
+// and the times are the colours of the edges. Two colours only make paths
+// and cycles there, and exchanging them along one of these is how a
+// colouring is changed without undoing it (Gabow & Kariv, 1982). With one
+// recruiter a meeting and one meeting a candidate, the chain is one meeting
+// or two, which other moves take elsewhere as well. With three recruiters,
+// it soon holds most of the meetings of the two times. An exchange stays in
+// one day and among interviews of one length, and never changes who is met:
+// with several days, several lengths, a choice or a team, it only sees a
+// part of what the other moves see. It is a matter of what may be planned,
+// not of what is: the answer is the same all along the search.
+func (s *searcher) ofPairs() bool {
+	for o := range s.in.options {
+		opt, first := &s.in.options[o], &s.in.options[0] // each has a start at least
+		day := s.in.day[first.starts[0]]
+
+		if len(s.optionsOf[opt.candidate]) != 1 || s.optMask[o] != s.fullMask[opt.candidate] ||
+			len(opt.recruiters) != 2 || opt.comp != 0 || opt.length != first.length ||
+			s.in.day[opt.starts[0]] != day || s.in.day[opt.starts[len(opt.starts)-1]] != day {
+			return false
+		}
+	}
+
+	return len(s.in.options) > 0
+}
+
 // kempeExchange exchanges two times of the schedule along a chain, when the
 // draw falls to it (SearchOptions.Kempe): it draws an interview and exchanges
 // its time with the best other time of its day (see kempeBest). It tells

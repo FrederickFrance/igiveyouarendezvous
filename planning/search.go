@@ -214,9 +214,10 @@ type SearchOptions struct {
 	// no move of one interview can do, when each one moved opens a wait for
 	// the wait it closes. It applies to interviews of one length, two times
 	// of one day apart; one that cannot come back, by any rule, undoes it.
-	// Nil leaves it to the profile (see Profile.Kempe), whose default is
-	// DefaultKempe; nought never tries it, and leaves the moves of each seed
-	// what they were before it existed.
+	// Nil leaves it to the profile (see Profile.Kempe and
+	// Profile.KempePairs), whose default is DefaultKempe, and more for the
+	// meetings of two recruiters at once; nought never tries it, and leaves the moves of
+	// each seed what they were before it existed.
 	//
 	// The chain is an alternating path of an edge colouring (Gabow & Kariv,
 	// 1982), as in the scheduling of a job fair (Bartholdi & McCroan, 1990).
@@ -298,8 +299,10 @@ type Progress struct {
 // a whole day, or takes one interview out and puts it back with its
 // neighbours pushed apart (a wave), or removes some candidates, at random
 // or among related ones, and inserts them back in the best place (ruin and
-// recreate; Schrimpf et al., 2000; Shaw, 1998), or, one in ten, exchanges
-// two times of a day along a chain of interviews (see SearchOptions.Kempe).
+// recreate; Schrimpf et al., 2000; Shaw, 1998), or exchanges two times of a
+// day along a chain of interviews: one move in ten, and four in five on the
+// meetings of two recruiters once who is met is settled (see
+// SearchOptions.Kempe and Profile.KempePairs).
 // The search gives more moves to the kind that lately improved the schedule
 // most for the work it took (Ropke & Pisinger, 2006). The objectives are
 // compared lexicographically (Ehrgott, 2005): the first one decides, the
@@ -1066,6 +1069,7 @@ type searcher struct {
 	shortest int
 	exact    float64 // SearchOptions.Exact
 	kempe    float64 // SearchOptions.Kempe
+	pairing  bool    // whether kempe is to become Profile.KempePairs (see paceKempe)
 	// A Kempe exchange (see kempeAt): the interviews at its two times; for
 	// each recruiter, then each candidate, the links of the chain they
 	// hold; the entries of that in use; the links still to follow.
@@ -2194,6 +2198,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 	s.startHistory(ctx, so)
 	s.startGoingBack(ctx)
 	s.startDeviation(so.Iterations)
+	s.startKempe()
 
 	improved, settled := time.Now(), 0
 
@@ -2234,6 +2239,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 
 		s.paceHistory(it)
 		s.paceDeviation(it, so.Iterations)
+		s.paceKempe(it)
 
 		if s.stageOver(it, stale) {
 			s.nextStage(it-1, false)

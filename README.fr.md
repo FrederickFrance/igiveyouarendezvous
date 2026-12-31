@@ -204,9 +204,16 @@ essayé. Un mouvement sur dix (`-kempe`) échange deux heures du planning
 le long d'une chaîne d'entretiens, chacun partageant quelqu'un avec le
 suivant : seuls les bouts de la chaîne changent d'heure, ce qui déplace une
 attente d'un bout à l'autre, ou en ferme deux d'un coup, là où déplacer un
-seul entretien ouvrirait une attente pour chacune qu'il ferme. D'où
-viennent ces méthodes : [Références](#références). La commande lance une
-recherche par cœur.
+seul entretien ouvrirait une attente pour chacune qu'il ferme. Quatre
+mouvements sur cinq sont de tels échanges quand chaque rencontre réunit deux
+recruteurs à la fois, toutes de même durée et le même jour, comme dans un
+forum d'affaires : leur donner des heures, c'est colorier les arêtes d'un
+graphe, où deux couleurs ne forment que des chemins et des cycles. Mais ils
+changent l'heure des rencontres tenues et n'en font entrer aucune : cela
+attend que les objectifs qui ne regardent que qui est reçu, placés avant le
+premier qui regarde les heures, soient prouvés au mieux (tout le monde reçu,
+par exemple). D'où viennent ces méthodes : [Références](#références). La
+commande lance une recherche par cœur.
 
 Elle s'arrête après `-timeout`, après `-patience` sans amélioration, ou dès
 que tous les objectifs sont prouvés les meilleurs possibles : chacun atteint
@@ -259,7 +266,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-iterations N` | nombre maximal de mouvements de chaque recherche (0 : sans limite) |
 | `-retime S` | pour les mesures : la part des mouvements qui re-horodatent une journée entière, de `0` à `1` ; la recherche choisit quand il est omis |
 | `-exact S` | pour les mesures, expérimental : la part des mouvements qui re-horodatent la journée d'un recruteur au moins de trous possible, de `0` (par défaut : jamais) à `1` |
-| `-kempe S` | pour les mesures : la part des mouvements qui échangent deux heures du planning le long d'une chaîne d'entretiens de même durée, de `0` à `1` (par défaut `0.1` ; `0` : jamais) |
+| `-kempe S` | pour les mesures : la part des mouvements qui échangent deux heures du planning le long d'une chaîne d'entretiens de même durée, de `0` à `1` (par défaut `0.1`, et `0.8` pour des rencontres de deux recruteurs à la fois, de même durée, le même jour, une fois prouvés les objectifs de tête qui portent sur qui est reçu ; `0` : jamais) |
 | `-cut-from N` | pour les mesures : le nombre d'entretiens qu'il faut à un candidat pour les mouvements qui coupent un morceau de son planning (son début, sa fin, ou autour du premier ou du dernier entretien de la journée d'un recruteur) et le reconstruisent (par défaut `8` ; `0` : jamais) |
 | `-moves` | pour les mesures : une fois la recherche finie, affiche ce qu'a fait chaque sorte de mouvement (voir plus bas) |
 | `-move-profile default` | pour les mesures : le profil des mouvements intégré (voir plus bas) |
@@ -1576,6 +1583,7 @@ average (morning 10:32, afternoon 15:32)`.
   wave: 0           # des reconstructions ; négatif : la recherche choisit
   exact: 0.05       # des parts, de 0 à 1
   kempe: 0
+  kempe-pairs: 0.8  # à la place de kempe pour des rencontres de deux recruteurs à la fois, de même durée, le même jour, une fois prouvés les objectifs de tête qui portent sur qui est reçu ; 0, ou kempe à 0 : pas de changement
   swap: 0.2
   reassign: 0.5     # de ce que laissent les échanges
   chain: 0.3        # de ce que laissent les échanges et réaffectations
@@ -1601,6 +1609,25 @@ average (morning 10:32, afternoon 15:32)`.
   meilleur peut rester nécessaire : elle déplace la recherche à score égal,
   pour que les autres l'améliorent. Seule une mesure sur des graines
   appariées le dit.
+
+  `kempe-pairs` est la part des échanges de deux heures sur les problèmes
+  faits de rencontres de deux recruteurs, comme dans un forum d'affaires :
+  chaque candidat représente une rencontre, avec deux recruteurs à la fois
+  (`together`), sans choix ni équipe, et toutes les rencontres ont la même
+  durée, le même jour. Les rencontres sont alors les arêtes d'un graphe, les
+  recruteurs ses sommets et les heures les couleurs des arêtes, et un échange
+  est la façon de changer un coloriage sans le défaire. Un échange ne fait
+  entrer personne : cette part prend donc la place de `kempe` une fois que les
+  objectifs qui ne regardent que qui est reçu, jusqu'au premier qui regarde
+  les heures, sont prouvés au mieux : un avec `[meetings, recruiter-breaks]`,
+  deux avec `[recruiter-shortfall, meetings, recruiter-breaks]`, et ainsi de
+  suite. Ailleurs un échange vaut moins : avec un recruteur par rencontre et
+  une rencontre par candidat, il déplace un entretien ou en échange deux,
+  avec trois recruteurs il emporte la plupart des entretiens des deux
+  heures, et il ne passe jamais d'un jour à l'autre, ni ne change qui est
+  rencontré. Une seule rencontre d'une autre sorte, plus longue ou à trois,
+  laisse tout le problème à `kempe`. Cela fait partie du profil par défaut
+  depuis la 0.83.0, et `-kempe`, quand il est donné, passe par-dessus.
 
   `long-start` est fait pour les problèmes dont les rencontres ne durent pas
   toutes pareil. Partant d'un planning vide, la recherche place d'abord

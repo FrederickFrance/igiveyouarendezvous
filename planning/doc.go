@@ -111,10 +111,12 @@
 // day of one recruiter that has a break and put its interviews back where
 // they leave the fewest breaks there can be, for the recruiter and for
 // everybody they meet: worked out rather than tried, on days of one-slot
-// meetings. One move in ten ([SearchOptions.Kempe]) exchanges two times of
-// the schedule along a chain of interviews, each sharing somebody with the
-// next: only the ends of the chain change time, which carries a wait from
-// one end to the other, or closes two at once.
+// meetings. One move in ten ([SearchOptions.Kempe]), and four in five on
+// the meetings of two recruiters of a business forum once who is met is
+// settled ([Profile.KempePairs]),
+// exchanges two times of the schedule along a chain of interviews, each
+// sharing somebody with the next: only the ends of the chain change time,
+// which carries a wait from one end to the other, or closes two at once.
 //
 // [Check] verifies any schedule independently of the search, and [Evaluate]
 // scores it.

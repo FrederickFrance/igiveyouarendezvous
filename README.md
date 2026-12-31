@@ -187,13 +187,19 @@ With `-exact`,
 some moves also take the day of one recruiter that has a break and put its
 interviews back where they leave the fewest breaks there can be, for the
 recruiter and for everybody they meet: on days of one-slot meetings, as at a
-business forum, that placement is worked out rather than tried. One move
-in ten (`-kempe`) exchanges two times of the schedule along a chain of
+business forum, that placement is worked out rather than tried. One move in
+ten (`-kempe`) exchanges two times of the schedule along a chain of
 interviews, each sharing somebody with the next: only the ends of the chain
 change time, which carries a wait from one end to the other, or closes two
 at once, where moving any one interview would open a wait for each it
-closes. Where these methods come from: [References](#references). The
-command runs one search per core.
+closes. Four moves in five are such exchanges when each meeting is of two
+recruiters at once, all of one length and on one day, as at a business
+forum: giving times to them is colouring the edges of a graph, where two
+colours only make paths and cycles. They change the time of the meetings
+held, though, and bring in none: this waits until the objectives that only
+look at who is met, listed before the first one that looks at the times, are
+proven at their best (everybody served, for instance). Where these methods
+come from: [References](#references). The command runs one search per core.
 
 It stops after `-timeout`, after `-patience` without improvement, or as soon
 as every objective is proven the best there can be: each reaches a bound that
@@ -244,7 +250,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-iterations N` | maximum moves of each search (0: no limit) |
 | `-retime S` | for measurements: the share of the moves that re-time a whole day, from `0` to `1`; the search chooses when it is left out |
 | `-exact S` | for measurements, experimental: the share of the moves that re-time one recruiter's day to the fewest breaks there can be, from `0` (default: never) to `1` |
-| `-kempe S` | for measurements: the share of the moves that exchange two times of the schedule along a chain of interviews of the same length, from `0` to `1` (default `0.1`; `0`: never) |
+| `-kempe S` | for measurements: the share of the moves that exchange two times of the schedule along a chain of interviews of the same length, from `0` to `1` (default `0.1`, and `0.8` for the meetings of two recruiters at once, of one length, on one day, once the objectives on who is met that come first are proven; `0`: never) |
 | `-cut-from N` | for measurements: the interviews a candidate needs for the moves that cut a piece of their plan (its beginning, its end, or around the first or last interview of a recruiter's day) and rebuild it (default `8`; `0`: never) |
 | `-moves` | for measurements: once the search is over, print what each kind of move did (see below) |
 | `-move-profile default` | for measurements: the profile of the moves built in (see below) |
@@ -1494,6 +1500,7 @@ half-days, the output says when the candidates of each leave: `leave at
   wave: 0           # of the rebuilds; negative: the search chooses
   exact: 0.05       # shares, from 0 to 1
   kempe: 0
+  kempe-pairs: 0.8  # in place of kempe for the meetings of two recruiters at once, of one length, on one day, once the objectives on who is met that come first are proven; 0, or a kempe of 0: no change
   swap: 0.2
   reassign: 0.5     # of what the swaps leave
   chain: 0.3        # of what the swaps and reassignments leave
@@ -1518,6 +1525,24 @@ half-days, the output says when the candidates of each leave: `leave at
   never makes the schedule better may still be needed: it moves the search
   at the same score, for the others to improve on. Only a measurement on
   paired seeds tells.
+
+  `kempe-pairs` is the share of the exchanges of two times on the problems
+  made of meetings of two recruiters, as at a business forum: each candidate
+  stands for a meeting, of two recruiters at once (`together`), with neither
+  choice nor team, and all the meetings are of one length, on one day. The
+  meetings are then the edges of a graph, the recruiters its vertices and the
+  times the colours of the edges, and an exchange is the way to change a
+  colouring without undoing it. An exchange brings nobody in, so it takes
+  over from `kempe` once the objectives that only look at who is met, up to
+  the first one that looks at the times, are proven at their best: one with
+  `[meetings, recruiter-breaks]`, two with `[recruiter-shortfall, meetings,
+  recruiter-breaks]`, and so on. Elsewhere an exchange is worth less: with
+  one recruiter a meeting and one meeting a candidate it moves one interview
+  or swaps two, with three recruiters it takes along most of the interviews
+  of the two times, and it never goes from one day to another, nor changes
+  who is met. A single meeting of another kind, one longer or one of three,
+  leaves the whole problem to `kempe`. It is part of the default profile
+  since 0.83.0, and `-kempe`, when given, goes over it.
 
   `long-start` is for the problems whose meetings do not all last the same.
   From an empty schedule, the search first plans every candidate as if each
