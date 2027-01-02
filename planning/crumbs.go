@@ -138,7 +138,8 @@ func (s *searcher) crumbIncrease(h, u, t, end int) int {
 }
 
 // callsAndCrumbs writes in score the candidates called back past the cap
-// (see Options.MostCalled) and the time lost in the short waits.
+// (see Options.MostCalled), the time lost in the short waits and the places that
+// nobody could take.
 func (s *searcher) callsAndCrumbs(score []int) {
 	if s.calledAt >= 0 {
 		score[s.calledAt] = s.overCalled(score[s.calledAt])
@@ -148,5 +149,9 @@ func (s *searcher) callsAndCrumbs(score []int) {
 		for _, lost := range s.crumbs {
 			score[s.crumbsAt] += lost
 		}
+	}
+
+	if s.coverAt >= 0 {
+		score[s.coverAt] += s.countUncovered()
 	}
 }

@@ -389,7 +389,7 @@ candidates:
 | `recruiters.<name>.min-meetings` | none | the fewest meetings held with them that `recruiter-shortfall` asks for, counted the same way |
 | `recruiters.<name>.desks` | `1` | how many interviews they hold at once, each at a desk of its own with a candidate of its own: a company with several representatives (see [Recruiting](#recruiting)) |
 | `recruiters.<name>.prefers` | none | when they would rather hold interviews, written as an `availability`: a wish and not a rule, for the objective `preferred-hours` |
-| `recruiters.<name>.stand-ins` | none | who may hold their appointments on a day they do not come, the first ones first: `[Bob, Cid]` (see `-away`). The schedule is made without them: for an alternative it may choose, see `choose` |
+| `recruiters.<name>.stand-ins` | none | who may hold their appointments on a day they do not come, the first ones first: `[Bob, Cid]` (see `-away`). The schedule is made without them, but for the objective `uncovered`: for an alternative it may choose, see `choose` |
 | `recruiter-min-gap` | `0` | the `min-gap` of every recruiter without one of their own, such as `10m` of break for everybody |
 | `candidates.<name>.meet` | mandatory without `meetings` | the recruiters to meet, one interview each, in any order, or with their ranks, the lengths of the meetings and the times they may be held (see below) |
 | `candidates.<name>.choose` | none | interviews to choose among recruiters, whichever suit the schedule, with the scores the candidate gives them: `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (see [Recruiting](#recruiting)) |
@@ -1262,6 +1262,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `recruiter-idle-max` | minimise the free time inside the day of the recruiter who has the most of it, all their waits of that day together: the day where somebody waits the most |
 | `recruiter-crumbs` | minimise the free time of the recruiters lost in waits too short to be of use, shorter than `useful-break` (an hour by default); a longer wait costs nothing, and lunch cuts one in two (`breaks`; a hole left in `day` does not) |
 | `preferred-hours` | minimise the interviews at other hours than those the people there prefer (`prefers`), one for each of them; last by default when somebody prefers some hours (see below) |
+| `uncovered` | minimise the interviews where nobody could stand in for the recruiter: none of their `stand-ins` is there and free then (see [below](#following-stopping-and-resuming)) |
 | `recruiter-load` | share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on (see below) |
 | `regret` | share the preferences out fairly: lower the regret of the worst-served candidate, what they get above the best they could have, then of the next, and so on (see [Recruiting](#recruiting)) |
 | `preferences` | minimise the scores the candidates give what they get (`choose`), summed: 1 is the best, and a choice not held counts its worst score |
@@ -2062,6 +2063,30 @@ If one of them did not come, appointments held all the same, at the times told:
   Ada  2 of 3  (Bob 1, Cid 1)
 ```
 
+**Nobody left alone.** Better still, make the schedule for that day before it
+comes. The objective `uncovered` keeps somebody free: for each interview, one of
+the recruiter's `stand-ins` at least is there, and has no interview then. When
+Ada and Bob stand in for each other, they receive in turn rather than at once.
+
+```yaml
+objectives: [meetings, uncovered, recruiter-span]
+recruiters:
+  Ada: {stand-ins: [Bob]}
+  Bob: {stand-ins: [Ada]}
+```
+
+It counts the interviews where nobody could, and the output names them: those
+appointments depend on one person. So do all those of a recruiter without
+`stand-ins`: they are not counted, and the output names them too. Each interview
+counts on its own, as if it were the only one to take over, with the gap
+(`min-gap`) and the `max-meetings` of the stand-ins. For somebody away all day, or
+for two at once, see `-if-away` and `-away`: one stand-in may be wanted twice. Only
+`stand-ins` count here, not the other people of a `choose` or a team, whom `-away`
+asks first; nor somebody with a `capacity` when the rooms have names. Left
+out are those who receive several candidates at once, and the guests and the
+members of a team whom the interview goes on without; and it does not go with `travel`, nor with `desks`. Put it after `meetings`: the
+first thing is still to receive everybody.
+
 **Why is Zoe not received?** She will ask, and "the day was full" is no answer:
 
 ```sh
@@ -2428,7 +2453,10 @@ constraints that cannot hold together (Junker, 2004); several schedules as
 good and really different are the modelling to generate alternatives of Brill
 et al. (1982). The hours people would rather have (`preferred-hours`) are the
 preferred times of timetabling (Rudová, 2001) and the windows that patients ask
-for (Vieira et al., 2020). The scores the candidates give the
+for (Vieira et al., 2020). Keeping somebody free to stand in for each recruiter
+(`uncovered`) makes a super solution of constraint programming (Hebrard et al.,
+2004), and is the substitutability of the rosters of staff (Ingels & Maenhout,
+2017). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
 assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
@@ -2500,12 +2528,20 @@ are the complex preferences of trade events (Ernst et al., 2008).
   C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.),
   *CSPLib: A problem library for constraints*.
   http://www.csplib.org/Problems/prob010
+- Hebrard, E., Hnich, B., & Walsh, T. (2004). Super solutions in constraint
+  programming. In J.-C. Régin & M. Rueher (Eds.), *Integration of AI and OR
+  techniques in constraint programming for combinatorial optimization problems*
+  (Lecture Notes in Computer Science, Vol. 3011, pp. 157–172). Springer.
+  https://doi.org/10.1007/978-3-540-24664-0_11
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015
 - Held, M., & Karp, R. M. (1970). The traveling-salesman problem and minimum
   spanning trees. *Operations Research, 18*(6), 1138–1162.
   https://doi.org/10.1287/opre.18.6.1138
+- Ingels, J., & Maenhout, B. (2017). Employee substitutability as a tool to
+  improve the robustness in personnel scheduling. *OR Spectrum, 39*(3),
+  623–658. https://doi.org/10.1007/s00291-017-0476-0
 - Junker, U. (2004). QuickXplain: Preferred explanations and relaxations for
   over-constrained problems. In *Proceedings of the Nineteenth National
   Conference on Artificial Intelligence* (pp. 167–172). AAAI Press.

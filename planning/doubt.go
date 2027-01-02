@@ -85,6 +85,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.emptyingDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
 	out = append(out, p.wishDoubts(o)...)
+	out = append(out, p.coverDoubts(o)...)
 	out = append(out, p.linkDoubts()...)
 
 	return out

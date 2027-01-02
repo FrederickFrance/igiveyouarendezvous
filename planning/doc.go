@@ -182,7 +182,10 @@
 // different (Differents), are the modelling to generate alternatives of Brill
 // et al. (1982). The hours people would rather have (MinUnpreferredHours) are
 // the preferred times of timetabling (Rudová, 2001) and the windows that
-// patients ask for (Vieira et al., 2020). The scores the candidates
+// patients ask for (Vieira et al., 2020). Keeping somebody free to stand in for
+// each recruiter (MinUncovered) makes a super solution of constraint programming
+// (Hebrard et al., 2004), and is the substitutability of the rosters of staff
+// (Ingels & Maenhout, 2017). The scores the candidates
 // give the recruiters they choose among, and the regret, are those of the
 // interview assignment problem of CSPLib (MinPreferences and MinRegret;
 // Simonis, n.d.), the least regret of each found by the Hungarian method
@@ -259,12 +262,20 @@
 //     C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.),
 //     CSPLib: A problem library for constraints.
 //     http://www.csplib.org/Problems/prob010
+//   - Hebrard, E., Hnich, B., & Walsh, T. (2004). Super solutions in constraint
+//     programming. In J.-C. Régin & M. Rueher (Eds.), Integration of AI and OR
+//     techniques in constraint programming for combinatorial optimization
+//     problems (Lecture Notes in Computer Science, Vol. 3011, pp. 157–172).
+//     Springer. https://doi.org/10.1007/978-3-540-24664-0_11
 //   - Held, M., & Karp, R. M. (1962). A dynamic programming approach to
 //     sequencing problems. Journal of the Society for Industrial and Applied
 //     Mathematics, 10(1), 196–210. https://doi.org/10.1137/0110015
 //   - Held, M., & Karp, R. M. (1970). The traveling-salesman problem and
 //     minimum spanning trees. Operations Research, 18(6), 1138–1162.
 //     https://doi.org/10.1287/opre.18.6.1138
+//   - Ingels, J., & Maenhout, B. (2017). Employee substitutability as a tool to
+//     improve the robustness in personnel scheduling. OR Spectrum, 39(3),
+//     623–658. https://doi.org/10.1007/s00291-017-0476-0
 //   - Junker, U. (2004). QuickXplain: Preferred explanations and relaxations for
 //     over-constrained problems. In Proceedings of the Nineteenth National
 //     Conference on Artificial Intelligence (pp. 167–172). AAAI Press.

@@ -374,6 +374,22 @@ const (
 	// than they do, and after those that hold the meetings: an interview that
 	// is not held is against nobody's wish.
 	MinUnpreferredHours
+	// MinUncovered minimises the places that nobody could take: for each
+	// interview, the recruiters who have stand-ins (Recruiter.StandIns), none
+	// of whom is there and free at that time, their gap counted
+	// (Recruiter.MinGap) and the most meetings they hold
+	// (Recruiter.MaxMeetings). Each place counts on its own, as if it were the
+	// only one to take over (see Replace): when somebody is away all day, the
+	// gap of a stand-in, or the most they hold, may keep them from taking two
+	// of theirs; and when two are away, both may need the same one. Left out
+	// of the count are the recruiters without stand-ins, those who receive
+	// several candidates at once, and the guests and the members of a team
+	// whom an interview goes on without.
+	//
+	// It goes after the objectives that hold the meetings: what is not held
+	// needs nobody. It does not go with journeys (Problem.Travel), as it does
+	// not know who is an hour away, nor with a recruiter at several desks.
+	MinUncovered
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -411,6 +427,7 @@ var objectiveNames = map[Objective][2]string{
 	MinShortfall:           {"recruiter-shortfall", "minimise the meetings missing to bring each recruiter to their minimum (min-meetings)"},
 	MinRecruiterCrumbs:     {"recruiter-crumbs", "minimise the free time inside the recruiters' days in waits too short to be of use (useful-break)"},
 	MinUnpreferredHours:    {"preferred-hours", "minimise the interviews at other hours than those the people there prefer (prefers), one for each of them"},
+	MinUncovered:           {"uncovered", "keep somebody to stand in: minimise the interviews where no stand-in of the recruiter is there and free (stand-ins)"},
 	MaxEncounters:          {"encounters", "maximise the pairs of candidates who sit together at least once"},
 }
 
@@ -420,7 +437,7 @@ func AllObjectives() []Objective {
 		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MaxRecruiterFairShare, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterCrumbs, MinRecruiterLoad, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
-		MinCandidateDayEnds, MinCandidateStays, MinUnpreferredHours, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
+		MinCandidateDayEnds, MinCandidateStays, MinUnpreferredHours, MinUncovered, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
 		MinRegret, MinPreferences, MinShortfall, MaxEncounters,
 	}
 }

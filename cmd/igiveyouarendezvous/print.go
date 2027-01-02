@@ -626,6 +626,10 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 		}
 
 		return fmt.Sprintf("%d/%d", sc.Value, asked)
+	case planning.MinUncovered:
+		asked, _ := placesToCover(p, s)
+
+		return fmt.Sprintf("%d/%d", sc.Value, asked)
 	case planning.MinUnpreferredHours: // of the wishes of those who have an interview
 		return fmt.Sprintf("%d/%d", sc.Value, wishesAsked(p, s))
 	case planning.MinRecruiters: // recruiters and days

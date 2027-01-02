@@ -200,7 +200,8 @@ longer fits in the day. Everybody else keeps their time.
 (`Ada: {stand-ins: [Bob, Cid]}`), then open **Somebody does not come**, give
 the name and **Find stand-ins**. The candidates keep their times; the text
 output says who receives them, and whom nobody can receive. **What if?** tells
-the same of each recruiter before it happens.
+the same of each recruiter before it happens. And the objective `uncovered`
+makes a schedule where somebody is free to stand in, wherever it can.
 
 **Somebody is not received?** Open **Why is somebody not received?** and give
 the name. The text output says what would be enough: somebody to call back, a

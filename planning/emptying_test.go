@@ -80,7 +80,8 @@ func TestAnObjectiveBestWithNothingHeldIsADoubtBeforeTheMeetings(t *testing.T) {
 	doubted := 0
 
 	for _, obj := range planning.AllObjectives() {
-		if obj.Maximised() || obj == planning.MaxFairShare || obj == planning.MaxRecruiterFairShare {
+		if obj.Maximised() || obj == planning.MaxFairShare || obj == planning.MaxRecruiterFairShare ||
+			obj == planning.MinUncovered { // refused with journeys
 			continue
 		}
 

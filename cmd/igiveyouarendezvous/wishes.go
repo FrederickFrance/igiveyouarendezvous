@@ -33,7 +33,7 @@ func wishesAsked(p *planning.Problem, s *planning.Schedule) int {
 // they prefer, and which: those to have a word with. It says so when nothing was
 // done for them, the objective not being there.
 func printWishes(w io.Writer, p *planning.Problem, s *planning.Schedule, pe period) {
-	recruiters, candidates := make([]wishesOf, len(p.Recruiters)), make([]wishesOf, len(p.Candidates))
+	recruiters, candidates := make([]timesWith, len(p.Recruiters)), make([]timesWith, len(p.Candidates))
 
 	for _, iv := range s.Interviews {
 		when := pe.when(planning.Interval{Start: iv.Start, End: iv.End})
@@ -53,7 +53,7 @@ func printWishes(w io.Writer, p *planning.Problem, s *planning.Schedule, pe peri
 		title = fmt.Sprintf("\nNot at the hours they prefer (%s is not among the objectives: nothing was done for it):\n", planning.MinUnpreferredHours)
 	}
 
-	line := func(name string, of wishesOf) {
+	line := func(name string, of timesWith) {
 		if len(of.times) > 0 {
 			fmt.Fprintf(w, "%s  %s: %s\n", title, name, of)
 			title = ""
@@ -69,14 +69,14 @@ func printWishes(w io.Writer, p *planning.Problem, s *planning.Schedule, pe peri
 	}
 }
 
-// wishesOf are the interviews of somebody at hours they would rather not: when,
+// timesWith are some interviews of somebody: when,
 // and with whom, those of a sitting together.
-type wishesOf struct {
+type timesWith struct {
 	times []string
 	with  [][]string
 }
 
-func (o *wishesOf) add(when, who string) {
+func (o *timesWith) add(when, who string) {
 	if n := len(o.times); n > 0 && o.times[n-1] == when {
 		o.with[n-1] = append(o.with[n-1], who)
 
@@ -86,7 +86,7 @@ func (o *wishesOf) add(when, who string) {
 	o.times, o.with = append(o.times, when), append(o.with, []string{who})
 }
 
-func (o wishesOf) String() string {
+func (o timesWith) String() string {
 	parts := make([]string, len(o.times))
 	for i, when := range o.times {
 		parts[i] = when + " with " + strings.Join(o.with[i], ", ")

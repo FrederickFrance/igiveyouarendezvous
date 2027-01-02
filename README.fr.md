@@ -409,7 +409,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.min-meetings` | aucune | le moins de rencontres tenues avec lui que demande `recruiter-shortfall`, comptées de la même façon |
 | `recruiters.<nom>.desks` | `1` | combien d'entretiens il tient à la fois, chacun à un bureau, avec un candidat à lui : une entreprise venue à plusieurs représentants (voir [Recrutement](#recrutement)) |
 | `recruiters.<nom>.prefers` | aucune | quand il préfère recevoir, écrit comme une `availability` : un souhait et non une règle, pour l'objectif `preferred-hours` |
-| `recruiters.<nom>.stand-ins` | aucun | qui peut tenir ses rendez-vous un jour où il ne vient pas, les premiers d'abord : `[Bob, Cid]` (voir `-away`). Le planning se fait sans eux : pour un autre choix qu'il peut faire, voir `choose` |
+| `recruiters.<nom>.stand-ins` | aucun | qui peut tenir ses rendez-vous un jour où il ne vient pas, les premiers d'abord : `[Bob, Cid]` (voir `-away`). Le planning se fait sans eux, sauf pour l'objectif `uncovered` : pour un autre choix qu'il peut faire, voir `choose` |
 | `recruiter-min-gap` | `0` | le `min-gap` de chaque recruteur qui n'a pas le sien, comme `10m` de battement pour tout le monde |
 | `candidates.<nom>.meet` | obligatoire sans `meetings` | les recruteurs à rencontrer, un entretien chacun, dans n'importe quel ordre, ou avec leurs rangs, les durées des rencontres et les moments où elles peuvent se tenir (voir plus bas) |
 | `candidates.<nom>.choose` | aucune | des entretiens à choisir parmi des recruteurs, ceux qui arrangent le planning, avec les notes que le candidat leur donne : `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (voir [Recrutement](#recrutement)) |
@@ -1333,6 +1333,7 @@ choix d'un candidat ont des lieux.
 | `recruiter-idle-max` | minimise le temps libre à l'intérieur de la journée du recruteur qui en a le plus, toutes ses attentes de ce jour-là ensemble : la journée où quelqu'un attend le plus |
 | `recruiter-crumbs` | minimise le temps libre des recruteurs perdu en attentes trop courtes pour servir, plus courtes que `useful-break` (une heure par défaut) ; une attente plus longue ne coûte rien, et le déjeuner en coupe une en deux (`breaks` ; un trou laissé dans `day`, non) |
 | `preferred-hours` | minimise les entretiens à d'autres heures que celles que préfèrent ceux qui y sont (`prefers`), un pour chacun d'eux ; en dernier par défaut quand quelqu'un préfère des heures (voir plus bas) |
+| `uncovered` | minimise les entretiens où personne ne pourrait remplacer le recruteur : aucun de ses `stand-ins` n'est là et libre à ce moment (voir `-away`) |
 | `recruiter-load` | répartit le travail entre les recruteurs : minimise le temps que le recruteur le plus chargé passe en entretien, puis celui du suivant, et ainsi de suite (voir plus bas) |
 | `regret` | répartit équitablement les préférences : abaisse le regret du candidat le moins bien servi, ce qu'il obtient au-dessus du mieux qu'il pouvait avoir, puis celui du suivant, et ainsi de suite (voir [Recrutement](#recrutement)) |
 | `preferences` | minimise les notes que les candidats donnent à ce qu'ils obtiennent (`choose`), additionnées : 1 est la meilleure, et un choix non tenu compte sa plus mauvaise note |
@@ -2184,6 +2185,32 @@ If one of them did not come, appointments held all the same, at the times told:
   Ada  2 of 3  (Bob 1, Cid 1)
 ```
 
+**Personne seul à bord.** Mieux encore : faire le planning en pensant à ce
+jour-là avant qu'il n'arrive. L'objectif `uncovered` garde quelqu'un de libre :
+pour chaque entretien, l'un au moins des `stand-ins` du recruteur est là, et n'a pas
+d'entretien à ce moment. Quand Ada et Bob se remplacent l'un l'autre, ils
+reçoivent à tour de rôle plutôt qu'en même temps.
+
+```yaml
+objectives: [meetings, uncovered, recruiter-span]
+recruiters:
+  Ada: {stand-ins: [Bob]}
+  Bob: {stand-ins: [Ada]}
+```
+
+Il compte les entretiens où personne ne le pourrait, et la sortie les nomme :
+ces rendez-vous dépendent d'une seule personne. Tous ceux d'un recruteur sans
+`stand-ins` aussi : ils ne sont pas comptés, et la sortie nomme ces recruteurs.
+Chaque entretien compte à part, comme s'il était le seul à reprendre, avec le
+`min-gap` et le `max-meetings` des remplaçants. Pour quelqu'un d'absent toute la
+journée, ou pour deux à la fois, voyez `-if-away` et `-away` : un même remplaçant
+peut être demandé deux fois. Seuls les `stand-ins` comptent ici, pas les autres
+personnes d'un `choose` ou d'une équipe, que `-away` demande en premier ; ni
+quelqu'un qui a une `capacity` quand les salles ont des noms. Sont laissés de côté ceux qui reçoivent plusieurs
+candidats à la fois, et les invités et membres d'équipe dont l'entretien se
+passe ; et il ne va ni avec `travel`, ni avec `desks`. Placez-le après `meetings` : recevoir tout le monde
+passe d'abord.
+
 **Pourquoi Zoe n'est-elle pas reçue ?** Elle le demandera, et « la journée était
 pleine » n'est pas une réponse :
 
@@ -2570,7 +2597,10 @@ contraintes qui ne tiennent pas ensemble (Junker, 2004) ; plusieurs plannings
 aussi bons et vraiment différents sont la modélisation pour engendrer des
 variantes de Brill et al. (1982). Les heures que les gens préfèrent
 (`preferred-hours`) sont les heures préférées des emplois du temps (Rudová,
-2001) et les fenêtres que demandent des patients (Vieira et al., 2020). Les notes que les candidats donnent aux recruteurs
+2001) et les fenêtres que demandent des patients (Vieira et al., 2020). Garder quelqu'un de
+libre pour remplacer chaque recruteur (`uncovered`) donne une super-solution de la
+programmation par contraintes (Hebrard et al., 2004), et c'est la
+substituabilité des tableaux de service (Ingels et Maenhout, 2017). Les notes que les candidats donnent aux recruteurs
 parmi lesquels ils choisissent, et le regret, sont ceux du problème
 d'affectation d'entretiens de CSPLib (`preferences` et `regret` ; Simonis,
 s.d.), le moindre regret de chacun étant trouvé par la méthode hongroise
@@ -2643,12 +2673,20 @@ des salons professionnels (Ernst et al., 2008).
   C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.),
   *CSPLib: A problem library for constraints*.
   http://www.csplib.org/Problems/prob010
+- Hebrard, E., Hnich, B., & Walsh, T. (2004). Super solutions in constraint
+  programming. In J.-C. Régin & M. Rueher (Eds.), *Integration of AI and OR
+  techniques in constraint programming for combinatorial optimization problems*
+  (Lecture Notes in Computer Science, Vol. 3011, pp. 157–172). Springer.
+  https://doi.org/10.1007/978-3-540-24664-0_11
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015
 - Held, M., & Karp, R. M. (1970). The traveling-salesman problem and minimum
   spanning trees. *Operations Research, 18*(6), 1138–1162.
   https://doi.org/10.1287/opre.18.6.1138
+- Ingels, J., & Maenhout, B. (2017). Employee substitutability as a tool to
+  improve the robustness in personnel scheduling. *OR Spectrum, 39*(3),
+  623–658. https://doi.org/10.1007/s00291-017-0476-0
 - Junker, U. (2004). QuickXplain: Preferred explanations and relaxations for
   over-constrained problems. In *Proceedings of the Nineteenth National
   Conference on Artificial Intelligence* (pp. 167–172). AAAI Press.
