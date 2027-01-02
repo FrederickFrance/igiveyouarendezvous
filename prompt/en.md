@@ -135,7 +135,10 @@ has defaults):
   day (all their waits of that day together, not the longest one), with
   `recruiter-idle` after it as well: `[meetings, recruiter-idle-max,
   recruiter-idle]`. Unless the waits must be equal, prefer it to the
-  spread, which makes those who wait little wait more. "The candidates
+  spread, which makes those who wait little wait more. "One long break
+  rather than several short ones, they have other work to do" is
+  `recruiter-crumbs`, the time lost in waits shorter than `useful-break`
+  (`1h` by default), with `recruiter-idle` after it. "The candidates
   all arrive at the opening and should leave as soon as they can" is
   `candidate-stay`, the time from the opening of their half-day (or from
   when they are free, if later) to the end of their last interview, with

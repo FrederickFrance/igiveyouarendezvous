@@ -1674,7 +1674,7 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 	case MinRecruiterPlaces:
 		return recruiterPlaces(p, s)
 	case MinRecruiterVisits: // the days they come, and their breaks
-		return recruitersUsed(o, s, false) + waitScore(p, s, MinRecruiterBreaks)
+		return recruitersUsed(o, s, false) + waitScore(p, o, s, MinRecruiterBreaks)
 	case MinPanelSpread:
 		return panelSpread(p, s)
 	case MaxEncounters:
@@ -1716,8 +1716,8 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 	case MinInterviews:
 		return len(s.Interviews)
 	case MinRecruiterSpan, MinCandidateWait, MinRecruiterBreaks, MinCandidateBreaks,
-		MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax:
-		return waitScore(p, s, obj)
+		MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterCrumbs:
+		return waitScore(p, o, s, obj)
 	case MinEndTimes:
 		var total minuteSum
 		for _, iv := range s.Interviews {
@@ -1788,7 +1788,7 @@ func recruitersUsed(o Options, s *Schedule, halfDays bool) int {
 
 // waitScore is the value of an objective about how long or how often
 // people wait, and how evenly.
-func waitScore(p *Problem, s *Schedule, obj Objective) int {
+func waitScore(p *Problem, o Options, s *Schedule, obj Objective) int {
 	switch obj {
 	case MinRecruiterSpan: // by recruiter and day
 		first, last := map[[2]int]time.Duration{}, map[[2]int]time.Duration{}
@@ -1831,6 +1831,13 @@ func waitScore(p *Problem, s *Schedule, obj Objective) int {
 		}
 
 		return total
+	case MinRecruiterCrumbs:
+		var total minuteSum
+		for h := range p.Recruiters {
+			total.add(recruiterCrumbs(o, s, h))
+		}
+
+		return total.minutes()
 	case MinRecruiterIdle:
 		var total minuteSum
 		for h := range p.Recruiters {

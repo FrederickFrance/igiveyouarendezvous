@@ -368,6 +368,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `rooms` | `0` | nombre maximal d'entretiens en même temps, quels qu'en soient les participants : les salles, les tables ou les stands dont on dispose (`0` : sans limite) ; ou les salles par leur nom, avec le nombre de personnes qu'elles tiennent et leurs horaires (voir plus bas) |
 | `rooms.<nom>.seats` | sans limite | le nombre de personnes que tient la salle, recruteurs compris ; `Monet: 3` abrège `Monet: {seats: 3}` |
 | `rooms.<nom>.availability` | chaque jour, toute la journée | quand la salle peut servir, chaque jour ou par date |
+| `useful-break` | `1h` | la plus courte attente qu'un recruteur peut employer à autre chose, pour l'objectif `recruiter-crumbs` |
 | `break-spread` | aucun | écart maximal entre les nombres de pauses des recruteurs, parmi ceux qui ont au moins deux entretiens (`2` : personne n'attend plus de deux fois plus souvent qu'un autre) ; aucun : sans limite |
 | `precedences` | aucune | candidats à tenir dans l'ordre : des paires de noms, `[[a, b], [a, c]]` demandant que `a` soit fini avant que `b` et `c` commencent (voir plus bas) |
 | `apart` | aucun | candidats qui ne sont jamais à la même séance chez un recruteur qui a une `capacity` : des groupes de noms, `[[a, b], [c, d, e]]` |
@@ -1256,6 +1257,7 @@ choix d'un candidat ont des lieux.
 | `recruiter-idle` | minimise le temps libre à l'intérieur des journées des recruteurs : du premier entretien à la fin du dernier, moins les entretiens eux-mêmes |
 | `recruiter-idle-spread` | minimise l'écart entre le recruteur qui a le plus de temps libre à l'intérieur de sa journée et celui qui en a le moins, parmi ceux qui ont au moins deux entretiens ce jour-là |
 | `recruiter-idle-max` | minimise le temps libre à l'intérieur de la journée du recruteur qui en a le plus, toutes ses attentes de ce jour-là ensemble : la journée où quelqu'un attend le plus |
+| `recruiter-crumbs` | minimise le temps libre des recruteurs perdu en attentes trop courtes pour servir, plus courtes que `useful-break` (une heure par défaut) ; une attente plus longue ne coûte rien, et le déjeuner en coupe une en deux (`breaks` ; un trou laissé dans `day`, non) |
 | `recruiter-load` | répartit le travail entre les recruteurs : minimise le temps que le recruteur le plus chargé passe en entretien, puis celui du suivant, et ainsi de suite (voir plus bas) |
 | `regret` | répartit équitablement les préférences : abaisse le regret du candidat le moins bien servi, ce qu'il obtient au-dessus du mieux qu'il pouvait avoir, puis celui du suivant, et ainsi de suite (voir [Recrutement](#recrutement)) |
 | `preferences` | minimise les notes que les candidats donnent à ce qu'ils obtiennent (`choose`), additionnées : 1 est la meilleure, et un choix non tenu compte sa plus mauvaise note |
@@ -1433,6 +1435,18 @@ journées d'attente les laisse tranquilles. Il ne voit que la pire journée :
 
 ```yaml
 objectives: [meetings, recruiter-idle-max, recruiter-idle]
+```
+
+`recruiter-crumbs` est pour les recruteurs qui ont autre chose à faire : une
+demi-heure entre deux entretiens est perdue, deux heures d'un seul tenant ne
+le sont pas. Il compte le temps des attentes plus courtes que
+`useful-break`, une heure par défaut, et rien pour les autres : une attente
+inévitable s'allonge jusqu'à pouvoir servir, ou disparaît. Il ne dit rien des
+longues, donc `recruiter-idle` vient après lui.
+
+```yaml
+useful-break: 1h30
+objectives: [meetings, recruiter-crumbs, recruiter-idle]
 ```
 
 `recruiter-idle` lui-même est `recruiter-span` moins les entretiens, qui

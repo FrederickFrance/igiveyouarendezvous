@@ -349,6 +349,7 @@ candidates:
 | `rooms` | `0` | most interviews at the same time, whoever attends them: the rooms, tables or booths there are (`0`: no limit); or the rooms by name, with how many people they hold and when (see below) |
 | `rooms.<name>.seats` | no limit | how many people the room holds, the recruiters included; `Monet: 3` is short for `Monet: {seats: 3}` |
 | `rooms.<name>.availability` | every day, all day | when the room may be used, every day or by date |
+| `useful-break` | `1h` | the shortest wait a recruiter can use for something else, for the objective `recruiter-crumbs` |
 | `break-spread` | none | how far the recruiters' numbers of breaks may differ, among those with at least two interviews (`2`: nobody waits more than two times more often than anybody else); none: no limit |
 | `precedences` | none | candidates to hold in order: pairs of names, `[[a, b], [a, c]]` asking for `a` to be over before `b` and before `c` begin (see below) |
 | `apart` | none | candidates who never sit together with a recruiter who has a `capacity`: groups of names, `[[a, b], [c, d, e]]` |
@@ -1192,6 +1193,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `recruiter-idle` | minimise the free time inside the recruiters' days: from their first interview to the end of their last, less the interviews themselves |
 | `recruiter-idle-spread` | minimise the difference between the recruiter with the most free time inside their day and the one with the least, among those with at least two interviews that day |
 | `recruiter-idle-max` | minimise the free time inside the day of the recruiter who has the most of it, all their waits of that day together: the day where somebody waits the most |
+| `recruiter-crumbs` | minimise the free time of the recruiters lost in waits too short to be of use, shorter than `useful-break` (an hour by default); a longer wait costs nothing, and lunch cuts one in two (`breaks`; a hole left in `day` does not) |
 | `recruiter-load` | share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on (see below) |
 | `regret` | share the preferences out fairly: lower the regret of the worst-served candidate, what they get above the best they could have, then of the next, and so on (see [Recruiting](#recruiting)) |
 | `preferences` | minimise the scores the candidates give what they get (`choose`), summed: 1 is the best, and a choice not held counts its worst score |
@@ -1356,6 +1358,18 @@ worst day, so `recruiter-idle` goes after it here too.
 
 ```yaml
 objectives: [meetings, recruiter-idle-max, recruiter-idle]
+```
+
+`recruiter-crumbs` is for the recruiters who have other work to do: half an
+hour between two interviews is lost, two hours in one piece are not. It
+counts the time of the waits shorter than `useful-break`, an hour by
+default, and nothing for the others: a wait that cannot be avoided grows
+until it can be used, or goes. It says nothing of the long ones, so
+`recruiter-idle` goes after it.
+
+```yaml
+useful-break: 1h30
+objectives: [meetings, recruiter-crumbs, recruiter-idle]
 ```
 
 `recruiter-idle` itself is `recruiter-span` less the interviews, which are

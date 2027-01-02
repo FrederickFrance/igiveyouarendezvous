@@ -821,6 +821,13 @@ type searcher struct {
 	crit   []criterion
 	spanAt int // index of MinRecruiterSpan in crit, or -1
 	gapAt  int // index of MinRecruiterBreaks in crit, or -1
+	// crumbsAt is the index of MinRecruiterCrumbs in crit, or -1: crumbs[u]
+	// is the free time of unit u in runs of fewer slots than usefulSlots,
+	// among those of working, which are in no break of the day.
+	crumbsAt    int
+	crumbs      []int
+	working     bitset
+	usefulSlots int
 	// idleAt and idleSpreadAt are the indexes of MinRecruiterIdle and of
 	// MinRecruiterIdleSpread in crit, or -1. Both are counted by score from
 	// idle, the free slots inside each recruiter's day, and the spread
@@ -1283,6 +1290,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		prof:          DefaultProfile(),
 		spanAt:        indexOf(in.crit, MinRecruiterSpan),
 		gapAt:         indexOf(in.crit, MinRecruiterBreaks),
+		crumbsAt:      indexOf(in.crit, MinRecruiterCrumbs),
 		idleAt:        indexOf(in.crit, MinRecruiterIdle),
 		idleSpreadAt:  indexOf(in.crit, MinRecruiterIdleSpread),
 		idleMaxAt:     indexOf(in.crit, MinRecruiterIdleMax),
@@ -1338,6 +1346,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 	}
 
 	s.indexIdle(nU)
+	s.indexCrumbs(nU)
 
 	s.indexPrecedences()
 
@@ -2211,7 +2220,7 @@ func (s *searcher) noteFixed(iv Interview) {
 // fixLoads), and the rest counts interviews, people or places.
 func countsSlots(obj Objective) bool {
 	switch obj {
-	case MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax,
+	case MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterCrumbs,
 		MinRecruiterVisits, MinRecruiterHalfDays, MinCandidateWait, MinCandidateBreaks, MinCandidateStays,
 		MinCandidateDayEnds, MinEndTimes, MinDayEnds, MinSpan, MaxGuestTime:
 		return true
@@ -4439,6 +4448,7 @@ type node struct {
 	endSum     int // sum of the end times, in minutes
 	spanDelta  int // increase of the recruiters' presence
 	gapDelta   int // increase of the runs of free time in their days
+	crumbDelta int // increase of the free time too short to be of use
 	heldDelta  int // slots the recruiters spend in the interviews placed
 	rangeDelta int // increase of the spread of the free time inside the days
 	topDelta   int // increase of the longest free time inside a day
@@ -4481,6 +4491,7 @@ func (s *searcher) recruiterDeltas(n *node, opt *option, h, t, offset int) {
 	u := s.unit(h, t)
 	n.spanDelta += s.spanIncrease(u, t, t+opt.length)
 	n.gapDelta += s.gapIncrease(h, u, t, t+opt.length)
+	n.crumbDelta += s.crumbIncrease(h, u, t, t+opt.length)
 	n.heldDelta += opt.length
 
 	if s.loadFrom < s.loadTo {
@@ -5200,6 +5211,8 @@ func (s *searcher) vectorOf(dst []int, c int, n *node, from, to int) {
 			dst[i] = n.breaks
 		case MinRecruiterBreaks:
 			dst[i] = n.gapDelta
+		case MinRecruiterCrumbs:
+			dst[i] = n.crumbDelta
 		case MinRecruiterIdle:
 			// What a placement adds to the free time inside the days: how
 			// much longer they get, less what the interviews fill.
@@ -5755,6 +5768,10 @@ func (s *searcher) refresh(u int) {
 		s.gaps[u] = countGaps(s.busy[h], s.first[u], s.last[u], 0, 0)
 	}
 
+	if s.crumbs != nil {
+		s.crumbs[u] = s.countCrumbs(s.busy[h], s.first[u], s.last[u], 0, 0)
+	}
+
 	if s.idle != nil {
 		was := s.idle[u]
 		s.idle[u] = 0
@@ -6137,7 +6154,7 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 		}
 	}
 
-	for _, i := range []int{s.spanAt, s.gapAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.encountersAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
+	for _, i := range []int{s.spanAt, s.gapAt, s.crumbsAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.encountersAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
 		if i >= 0 {
 			dst[i] = 0 // counted per recruiter or per day, by score
 		}
@@ -6244,9 +6261,7 @@ func (s *searcher) score() []int {
 		score[s.brokenAt] = s.guestReturns(true, -1, nil)
 	}
 
-	if s.calledAt >= 0 {
-		score[s.calledAt] = s.overCalled(score[s.calledAt])
-	}
+	s.callsAndCrumbs(score)
 
 	return score
 }

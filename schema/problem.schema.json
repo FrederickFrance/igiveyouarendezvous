@@ -296,6 +296,10 @@
         }
       ]
     },
+    "useful-break": {
+      "description": "The shortest wait a recruiter can use for something else, for the objective recruiter-crumbs: shorter ones are lost (1h by default).",
+      "$ref": "#/$defs/duration"
+    },
     "break-spread": {
       "type": "integer",
       "minimum": 0,
@@ -348,6 +352,7 @@
           "recruiter-idle",
           "recruiter-idle-spread",
           "recruiter-idle-max",
+          "recruiter-crumbs",
           "recruiter-load",
           "panel-spread",
           "candidate-wait",

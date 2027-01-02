@@ -30,6 +30,7 @@
 //	rooms: 0                  # interviews that can be held at once (0: no limit)
 //	                          # or the rooms by name, with how many people they hold, the recruiters included:
 //	                          #   rooms: {Hopper: 4, Monet: {seats: 2, availability: 09:00-12:00}}
+//	useful-break: 1h          # the shortest wait a recruiter can use (objective recruiter-crumbs)
 //	break-spread:             # how far the recruiters' break counts may differ (none: no limit)
 //	objectives: [priorities, meetings, recruiters, recruiter-half-days, interviews, recruiter-span]
 //	recruiters:
@@ -123,8 +124,11 @@ type File struct {
 	Precedences [][]string `yaml:"precedences"`
 	// Apart lists candidates no two of whom ever sit together, with a
 	// recruiter who receives several at once (see planning.Problem.Apart).
-	Apart       [][]string       `yaml:"apart"`
-	BreakSpread *int             `yaml:"break-spread"`
+	Apart       [][]string `yaml:"apart"`
+	BreakSpread *int       `yaml:"break-spread"`
+	// UsefulBreak is the shortest wait a recruiter can use for something else,
+	// for recruiter-crumbs; nought for the default, an hour.
+	UsefulBreak Duration         `yaml:"useful-break"`
 	Objectives  []string         `yaml:"objectives"`
 	Recruiters  Named[Recruiter] `yaml:"recruiters"`
 	Candidates  Named[Candidate] `yaml:"candidates"`
@@ -336,7 +340,7 @@ var problemKeys = shape{
 	"one-of":        nil,
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
-	"rooms":         {"*": {"seats": nil, "availability": nil}}, "break-spread": nil, "precedences": nil, "apart": nil,
+	"rooms":         {"*": {"seats": nil, "availability": nil}}, "break-spread": nil, "useful-break": nil, "precedences": nil, "apart": nil,
 	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil}},
 	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "seats": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
@@ -623,6 +627,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		MaxJointSize: f.MaxJointSize,
 		Rooms:        f.Rooms.Count,
 		BreakSpread:  f.BreakSpread,
+		UsefulBreak:  time.Duration(f.UsefulBreak),
 	}
 
 	for d, date := range dates {

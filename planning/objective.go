@@ -355,6 +355,14 @@ const (
 	//     CSPLib: A problem library for constraints.
 	//     http://www.csplib.org/Problems/prob010
 	MaxEncounters
+	// MinRecruiterCrumbs minimises the free time inside the recruiters'
+	// days that is lost: the waits between two interviews of a day shorter
+	// than Options.UsefulBreak, summed over the recruiters and the days. A
+	// longer wait costs nothing here, since it can be used: two hours in one
+	// piece rather than four times half an hour. Put MinRecruiterIdle or
+	// MinRecruiterSpan after it for the longer ones. A break of the day is
+	// no free time, and cuts it in two.
+	MinRecruiterCrumbs
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -390,6 +398,7 @@ var objectiveNames = map[Objective][2]string{
 	MinPreferences:         {"preferences", "minimise the scores the candidates give what they get, summed: 1 is the best"},
 	MinRegret:              {"regret", "share the preferences out fairly: lower the regret of the worst-served candidate, then the next, and so on"},
 	MinShortfall:           {"recruiter-shortfall", "minimise the meetings missing to bring each recruiter to their minimum (min-meetings)"},
+	MinRecruiterCrumbs:     {"recruiter-crumbs", "minimise the free time inside the recruiters' days in waits too short to be of use (useful-break)"},
 	MaxEncounters:          {"encounters", "maximise the pairs of candidates who sit together at least once"},
 }
 
@@ -398,7 +407,7 @@ func AllObjectives() []Objective {
 	return []Objective{
 		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MaxRecruiterFairShare, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
-		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterLoad, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
+		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterCrumbs, MinRecruiterLoad, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
 		MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
 		MinRegret, MinPreferences, MinShortfall, MaxEncounters,
 	}

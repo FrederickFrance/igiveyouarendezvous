@@ -7,6 +7,26 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.89.0] - 2027-01-02 "Ferris Bueller" 🕶️
+
+One wait of two hours rather than four of half an hour: free time that can
+be used.
+
+### Added
+
+- **The objective `recruiter-crumbs`** minimises the time the recruiters lose
+  in waits too short to do anything with. A wait of an hour or more costs
+  nothing there: that is time for something else. `recruiter-breaks` counts
+  the waits, `recruiter-idle` adds them up, and neither tells one wait of two
+  hours from an hour and fifty minutes with ten minutes more elsewhere. The
+  lunch break is no free time and cuts a wait in two. Follow it with
+  `recruiter-idle` or `recruiter-span` for the longer waits: `[meetings,
+  recruiter-crumbs, recruiter-idle]`. It is not among the default objectives,
+  which stay as they were.
+- **`useful-break`**: from how long a wait is of use, `1h` by default.
+
+For the library: `MinRecruiterCrumbs`, `Options.UsefulBreak`.
+
 ## [0.88.0] - 2027-01-02 "Lu-Tze" 🪷
 
 Somebody withdraws from a schedule already announced: what is each call back
