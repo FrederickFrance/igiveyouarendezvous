@@ -123,6 +123,11 @@ const texts = {
     awayNobody: "Who does not come? Write their name.",
     awayOut: "Nobody can hold some of the appointments: they are listed in the text output.",
     ifAway: "What if?",
+    whySummary: "Why is somebody not received?",
+    whyHelp: "What would be enough to receive them, the least change first: somebody to call back, a recruiter there half an hour longer, one more room, or who would have to be left out. It is about the last schedule computed here, or the plan file above, and changes nothing.",
+    whyWho: "Which candidate",
+    why: "Tell me why",
+    whyNobody: "Who is not received? Write their name.",
     objectivesSummary: "Choose what counts",
     objectivesHelp: "Tick the objectives and order them: the first one decides, the next one only breaks ties, and so on. Nothing ticked leaves the objectives of the file, which is what you want in most cases; this is here for the cases of the literature, where the criterion is set by the problem.",
     objectivesReset: "Back to the file",
@@ -248,6 +253,11 @@ const texts = {
     awayNobody: "Qui ne vient pas ? Écrivez son nom.",
     awayOut: "Personne ne peut tenir certains rendez-vous : ils sont listés dans la sortie texte.",
     ifAway: "Et si… ?",
+    whySummary: "Pourquoi n'est-il pas reçu ?",
+    whyHelp: "Ce qui suffirait pour le recevoir, le plus petit changement d'abord : quelqu'un à rappeler, un recruteur présent une demi-heure de plus, une salle de plus, ou qui devrait laisser sa place. Il s'agit du dernier planning calculé ici, ou du fichier plan ci-dessus, et rien ne change.",
+    whyWho: "Quel candidat",
+    why: "Dites-moi pourquoi",
+    whyNobody: "Qui n'est pas reçu ? Écrivez son nom.",
     objectivesSummary: "Choisir ce qui compte",
     objectivesHelp: "Cochez les objectifs et ordonnez-les : le premier décide, le suivant ne sert qu'à départager, et ainsi de suite. Rien de coché laisse les objectifs du fichier, ce qui convient dans presque tous les cas ; ceci est là pour les cas de la littérature, où le critère est imposé par le problème.",
     objectivesReset: "Revenir au fichier",
@@ -351,7 +361,7 @@ let running = false;
 let checking = false; // the run in flight is a -check, which returns a report and no schedule
 let importing = false; // it is an -import, which returns the problem file
 let postponing = ""; // it is a -late or an -away, whose report says who is to be told: the note for what is lost
-let asking = false; // it is an -if-away, which changes nothing
+let asking = false; // it is an -if-away or a -why, which changes nothing
 let startedAt = 0;
 let ticker = 0;
 let status = { key: "loading", args: [] };
@@ -850,6 +860,18 @@ function ifAway() {
   setAgain(["-if-away"], "");
 }
 
+// why tells what would be enough to receive a candidate who is not, and
+// changes nothing either.
+function why() {
+  const name = $("why-who").value.trim();
+  if (name === "") {
+    showError(t("whyNobody"));
+    return;
+  }
+
+  setAgain(["-why", name, "-timeout", "20s"], "");
+}
+
 // setAgain runs the program on the last schedule, or the plan pasted, without
 // a search. lost is the note when some appointments are; "" for a question,
 // which leaves the schedule as it is.
@@ -1089,6 +1111,7 @@ function updateButtons() {
   $("late").disabled = !ready || running;
   $("away").disabled = !ready || running;
   $("if-away").disabled = !ready || running;
+  $("why").disabled = !ready || running;
 }
 
 function clearResult() {
@@ -1612,6 +1635,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("late").addEventListener("click", late);
   $("away").addEventListener("click", away);
   $("if-away").addEventListener("click", ifAway);
+  $("why").addEventListener("click", why);
   $("use-last").addEventListener("click", () => {
     $("start-plan").value = lastPlan;
   });

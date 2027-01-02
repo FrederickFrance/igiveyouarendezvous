@@ -253,6 +253,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-away "Ada"` | with `-start`: Ada does not come; those who may stand in for her (`stand-ins`) hold her appointments at the times told (see [below](#following-stopping-and-resuming)). Once for each who is away |
 | `-away-on 2026-11-03` | with `-away`: when they are away, a day or `"2026-11-03 10:20-18:00"` (default: the whole period) |
 | `-if-away` | with `-start`: for each recruiter, how many of their appointments would be held all the same if they did not come, and by whom |
+| `-why "Zoe"` | with `-start`: why this candidate is not received, and what would be enough to receive them, the least change first (see [below](#following-stopping-and-resuming)). Once for each |
 | `-fix-all` | with `-start`: every candidate of the file is fixed |
 | `-timeout 1m` | maximum computing time |
 | `-patience 30s` | stop after this long without improvement (`0`: until the timeout) |
@@ -2033,6 +2034,42 @@ If one of them did not come, appointments held all the same, at the times told:
   Ada  2 of 3  (Bob 1, Cid 1)
 ```
 
+**Why is Zoe not received?** She will ask, and "the day was full" is no answer:
+
+```sh
+igiveyouarendezvous -start plan.yaml -why Zoe problem.yaml
+```
+
+```
+Why Zoe is not received
+
+Who they are to meet:
+  Ada, 1h: there at the same time 09:00-10:00, but never free for 1h in a row
+
+What would be enough, any one of these:
+  - 1 candidate called back (Yan 10:00-11:00 with Ada, instead of 09:00-10:00 with Ada): Zoe 09:00-10:00 with Ada
+  - Zoe there 10:00-11:00 too: Zoe 10:00-11:00 with Ada
+  - Yan left out, and Zoe in their place
+```
+
+Each line is enough on its own, and each is a schedule that was found and
+checked: nobody moves but those it names. They come from the one that asks the
+least of the others to the one that asks the most: a place that is left;
+candidates to call back, as few as were found; somebody there longer, half an
+hour first, or several people when one is not enough; a longer day, for those
+who gave no hours, or for the others too when nobody longer there within the
+day is enough; a recruiter past their `max-meetings`; one more room; a wait longer than `max-gap`; and who would have
+to be left out. The appointments that are `fixed` never move. With `-out`, the
+schedule that receives her and everybody else still, when there is one, is
+written.
+
+When no single change is enough, it tells the smallest set of calls and of
+candidates left out that it found. What is not listed was not found, which is
+no proof that there is none. On a large file it takes some seconds, and
+more of them when there are rooms, which bind everybody; `-timeout` caps it, and
+the answer says so when the time ran out: there may be more to find then, or
+fewer people to call back.
+
 **Moving as little as possible.** A candidate who is not fixed may move: on
 an unchanged problem the search does no worse, given more than a handful of
 moves, but once anything has
@@ -2356,7 +2393,10 @@ for each number of them, is the recovery of timetables by Lindahl et al.
 (2019); a day that runs late, set again in the same order, is the right-shift
 rescheduling of workshops (`-late`; Vieira et al., 2003); giving the
 appointments of somebody absent to others, at the times told, is the
-rerostering of nurses (`-away`; Moz & Pato, 2003); several schedules as
+rerostering of nurses (`-away`; Moz & Pato, 2003); why somebody is not
+received, told by the least change that would have them received, is a
+counterfactual explanation (`-why`; Korikov & Beck, 2021), after the sets of
+constraints that cannot hold together (Junker, 2004); several schedules as
 good and really different are the modelling to generate alternatives of Brill
 et al. (1982). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
@@ -2436,8 +2476,16 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Held, M., & Karp, R. M. (1970). The traveling-salesman problem and minimum
   spanning trees. *Operations Research, 18*(6), 1138–1162.
   https://doi.org/10.1287/opre.18.6.1138
+- Junker, U. (2004). QuickXplain: Preferred explanations and relaxations for
+  over-constrained problems. In *Proceedings of the Nineteenth National
+  Conference on Artificial Intelligence* (pp. 167–172). AAAI Press.
 - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). *Knapsack problems*.
   Springer. https://doi.org/10.1007/978-3-540-24777-7
+- Korikov, A., & Beck, J. C. (2021). Counterfactual explanations via inverse
+  constraint programming. In L. D. Michel (Ed.), *27th International
+  Conference on Principles and Practice of Constraint Programming (CP 2021)*
+  (LIPIcs, Vol. 210, 35:1–35:16). Schloss Dagstuhl.
+  https://doi.org/10.4230/LIPIcs.CP.2021.35
 - Kuhn, H. W. (1955). The Hungarian method for the assignment problem.
   *Naval Research Logistics Quarterly, 2*(1–2), 83–97.
   https://doi.org/10.1002/nav.3800020109

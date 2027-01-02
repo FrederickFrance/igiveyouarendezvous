@@ -3,6 +3,7 @@ package planning
 import (
 	"context"
 	"runtime"
+	"sync/atomic"
 	"time"
 )
 
@@ -60,6 +61,27 @@ func (c clocked) Err() error {
 
 	if !time.Now().Before(c.deadline) {
 		return context.DeadlineExceeded
+	}
+
+	return nil
+}
+
+// soon is a context that is over at a time told after it was made, whether a
+// timer fires then or not (see timely): never as long as it is not told.
+type soon struct {
+	context.Context
+
+	at atomic.Int64 // in nanoseconds since 1970; nought is never
+}
+
+// Err returns the error of the context, and context.Canceled from that time on.
+func (s *soon) Err() error {
+	if err := s.Context.Err(); err != nil {
+		return err
+	}
+
+	if at := s.at.Load(); at != 0 && time.Now().UnixNano() >= at {
+		return context.Canceled
 	}
 
 	return nil

@@ -64,6 +64,10 @@ candidates:
 
 	search := func(limit string, args ...string) string { return searchOf(problem, limit, args...) }
 
+	// One second was not enough for twenty moves on a slow machine with the race
+	// detector: the search ended without telling anything.
+	const limit = "3s"
+
 	// under returns the lines that come after the table of the moves.
 	under := func(out string) []string {
 		lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
@@ -87,7 +91,7 @@ candidates:
 	seconds, err := strconv.ParseFloat(at[0][1], 64)
 	require.NoError(t, err)
 	require.Positive(t, seconds, "the time of the line is that of the search")
-	require.Less(t, seconds, 2.0)
+	require.Less(t, seconds, 4.0)
 
 	// As an object of its own: it has no scores, and the reports of the
 	// progress have no history.
@@ -127,24 +131,24 @@ candidates:
 		return histories, reports
 	}
 
-	histories, reports := objects(search("1s", "-progress-json", "-move-profile-file", short))
+	histories, reports := objects(search(limit, "-progress-json", "-move-profile-file", short))
 	require.Equal(t, 1, histories)
 	require.Positive(t, reports)
 
 	// Under the table of the moves, without the time, and nothing else.
-	moves := under(search("1s", "-moves", "-move-profile-file", short))
+	moves := under(search(limit, "-moves", "-move-profile-file", short))
 	require.Len(t, moves, 1, "%q", moves)
 	require.Regexp(t, `^`+told.String()+`$`, moves[0])
 
 	// With the progress too, in words or as objects: as it comes, and
 	// under the table.
-	both := search("1s", "-moves", "-progress", "-move-profile-file", short)
+	both := search(limit, "-moves", "-progress", "-move-profile-file", short)
 	require.Len(t, told.FindAllString(both, -1), 2)
 	require.Len(t, under(both), 1)
 
 	// Two searches, each told: both as they come, and both under the
 	// table, in the order they came.
-	both = searchOf(grids, "2s", "-moves", "-progress-json", "-move-profile-file", short)
+	both = searchOf(grids, "6s", "-moves", "-progress-json", "-move-profile-file", short)
 	histories, _ = objects(both)
 	require.Equal(t, 2, histories, "as they come: the coarser grid, then the finer one")
 
@@ -187,7 +191,7 @@ candidates:
 	whole := filepath.Join(t.TempDir(), "whole.yaml")
 	require.NoError(t, os.WriteFile(whole, []byte("history-share: 0\n"), 0o600))
 
-	none := search("1s", "-moves", "-progress", "-move-profile-file", whole)
+	none := search(limit, "-moves", "-progress", "-move-profile-file", whole)
 	require.NotContains(t, none, "history")
 	require.Empty(t, under(none))
 

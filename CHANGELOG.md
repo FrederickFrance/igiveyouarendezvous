@@ -7,6 +7,27 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.94.0] - 2027-01-02 "Gregory House" 🩺
+
+Everybody lies, and "the day was full" is the first lie. Ask why somebody is
+not received: the answer is what would have cured it.
+
+### Added
+
+- **`-why "Zoe"`, with `-start`**: why this candidate is not received. Whom she
+  is to meet, when they are there at the same time, and what is left of it;
+  then what would be enough, the least change first: a place that is left,
+  somebody to call back, somebody there longer, a longer day, one meeting more
+  for a recruiter, one more room, a longer wait, or who would have to be left out;
+  and, when no change is enough alone, the fewest found together.
+- **Each answer is a schedule**, found and checked, and not a guess: nobody
+  else moves but those it names. With `-out`, the one that receives everybody
+  still is written.
+- **The demo** answers on the last schedule.
+
+For the library: `Explain`, `Explanation`, `MeetingTimes`, `Way`, `WayKind`,
+`Presence`.
+
 ## [0.93.0] - 2027-01-02 "Mickey Barnes" 🖨️
 
 He can always be replaced. Your recruiters cannot, but somebody can stand in

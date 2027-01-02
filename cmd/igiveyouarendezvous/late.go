@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -91,7 +92,7 @@ func (l lateOptions) at(pe period, clock time.Time) (time.Duration, error) {
 }
 
 // runLate sets the day again and says who is to be told.
-func (o *options) runLate(stdout, stderr io.Writer, p *planning.Problem, opts planning.Options, pe period) error {
+func (o *options) runLate(_ context.Context, stdout, stderr io.Writer, p *planning.Problem, opts planning.Options, pe period) error {
 	plan, err := o.readPlan(p)
 	if err != nil {
 		return err
