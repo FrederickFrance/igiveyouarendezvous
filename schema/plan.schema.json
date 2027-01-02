@@ -65,6 +65,16 @@
                     "$ref": "#/$defs/name"
                   }
                 },
+                "in-place-of": {
+                  "type": "object",
+                  "description": "For each stand-in among the recruiters, whose place they hold, the recruiter the candidate asks for, who is away: {Bob: Ada}.",
+                  "propertyNames": {
+                    "$ref": "#/$defs/name"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/name"
+                  }
+                },
                 "meeting": {
                   "$ref": "#/$defs/name",
                   "description": "The name the problem file gives the meeting the interview holds, when it gives one: it tells that meeting apart from any other."

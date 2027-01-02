@@ -26,8 +26,8 @@ func writtenPlan(p *planning.Problem, f *planFile, dates []string) *Written {
 		w.Candidates = append(w.Candidates, c.Name)
 	}
 
-	for _, r := range p.Recruiters {
-		w.Recruiters = append(w.Recruiters, r.Name)
+	for h := range p.Recruiters {
+		w.Recruiters = append(w.Recruiters, p.Recruiters[h].Name)
 	}
 
 	for _, r := range p.Rooms {
@@ -47,7 +47,8 @@ func writtenPlan(p *planning.Problem, f *planFile, dates []string) *Written {
 	}
 
 	for _, e := range f.Candidates {
-		for _, pi := range e.Value.Interviews {
+		for i := range e.Value.Interviews {
+			pi := &e.Value.Interviews[i]
 			when, err := ParseInterval(pi.Time)
 			if err != nil {
 				continue // told already, but for somebody who is gone

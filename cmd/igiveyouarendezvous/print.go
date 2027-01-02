@@ -139,7 +139,8 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 
 	tw = tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
 
-	for h, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		days := map[int][]planning.Interview{} // by day, in the order of time
 		var order []int
 

@@ -114,17 +114,7 @@ func (o *options) runLate(stdout, stderr io.Writer, p *planning.Problem, opts pl
 		}
 	}
 
-	for _, gone := range plan.Dropped {
-		fmt.Fprintln(stderr, "note: "+gone)
-	}
-
-	for _, gone := range plan.Rejected {
-		fmt.Fprintf(stderr, "note: %s: %s\n", gone.Name, gone.Reason)
-	}
-
-	for _, gone := range plan.Rehoused {
-		fmt.Fprintln(stderr, "note: "+gone)
-	}
+	planNotes(stderr, plan)
 
 	day, err := planning.Postpone(p, opts, plan.Schedule, late)
 	if err != nil {

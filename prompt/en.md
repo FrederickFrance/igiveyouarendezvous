@@ -100,6 +100,10 @@ has defaults):
   track when the groups must not be mixed. Such a recruiter is in no joint
   group, no panel and no `together` meeting, and a meeting with them is
   never optional nor one of a choice, but they may be in a team.
+- `recruiters.<name>.stand-ins`: who may hold this recruiter's interviews on a
+  day they do not come (`stand-ins: [Bob, Cid]`), the first ones first. It
+  changes nothing in the schedule: give it when I say who can replace whom if
+  somebody is ill, and `choose` when the schedule itself may pick either.
 - `rooms`: the most interviews at the same time, whoever attends them: the
   rooms, tables or booths there are. Nothing else bounds it, so give it for
   a hall or a fair ("four tables", `rooms: 4`) and leave it out when

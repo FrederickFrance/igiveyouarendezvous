@@ -33,6 +33,10 @@ import (
 //	        time: 11:00-12:00
 //	        recruiters: [recruiter 1, recruiter 3]
 //	        meeting: jury 2   # the name the problem file gives the meeting held
+//	      - date: 2026-11-03
+//	        time: 14:00-15:00
+//	        recruiters: [recruiter 4]
+//	        in-place-of: {recruiter 4: recruiter 5}    # a stand-in, and who is away
 //	  candidate B:
 //	    fixed: false      # may be planned again
 //	    interviews:
@@ -59,12 +63,15 @@ type planInterview struct {
 	Date       string   `yaml:"date"`
 	Time       string   `yaml:"time"`
 	Recruiters []string `yaml:"recruiters"`
-	Meeting    string   `yaml:"meeting"` // the name of the meeting held, when the problem file gives it one: it tells it apart from any other
-	Rank       int      `yaml:"rank"`    // of the meeting held, when it has one: two of the same people are told apart by it
-	Place      *string  `yaml:"place"`   // of the alternative held of a choice with places, "" for one without: two juries of the same people are told apart by it
-	Desk       int      `yaml:"desk"`    // of a recruiter at several desks, from 1; nought for the first free (see planning.Interview.Desk)
-	Room       string   `yaml:"room"`    // where it is held, among the named rooms; empty for one the search finds
-	line       int
+	// InPlaceOf says of a stand-in among them whose place they hold (see
+	// planning.Replace): the recruiter the candidate asks for.
+	InPlaceOf map[string]string `yaml:"in-place-of"`
+	Meeting   string            `yaml:"meeting"` // the name of the meeting held, when the problem file gives it one: it tells it apart from any other
+	Rank      int               `yaml:"rank"`    // of the meeting held, when it has one: two of the same people are told apart by it
+	Place     *string           `yaml:"place"`   // of the alternative held of a choice with places, "" for one without: two juries of the same people are told apart by it
+	Desk      int               `yaml:"desk"`    // of a recruiter at several desks, from 1; nought for the first free (see planning.Interview.Desk)
+	Room      string            `yaml:"room"`    // where it is held, among the named rooms; empty for one the search finds
+	line      int
 }
 
 // UnmarshalYAML implements yaml.Unmarshaler.
@@ -86,7 +93,7 @@ func (pi *planInterview) unmarshal(n *yaml.Node) error {
 
 var planKeys = shape{
 	"$schema": nil, "from": nil, "to": nil, "scores": nil,
-	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "meeting": nil, "rank": nil, "place": nil, "desk": nil, "room": nil}}},
+	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "in-place-of": {"*": nil}, "meeting": nil, "rank": nil, "place": nil, "desk": nil, "room": nil}}},
 }
 
 // Plan is a schedule read back by ReadPlan.
@@ -107,6 +114,10 @@ type Plan struct {
 	// Rehoused tells which interviews were held in a room that is not in
 	// the problem any more: they are kept, and another room is found.
 	Rehoused []string
+	// StandIns tells who stands in for whom, and with which candidates: an
+	// interview of the plan may be held by a stand-in of somebody the
+	// candidate asks for (see planning.Replace).
+	StandIns []string
 	// Written is the plan as it was written, those who are gone included.
 	Written *Written
 }
@@ -127,6 +138,10 @@ type Rejected struct {
 // own, or one of their recruiters) is left out, an alert when they are fixed
 // (Rejected), a note otherwise (Dropped). Nothing else is checked:
 // planning.Clean, or Search itself, sorts out what still fits.
+//
+// Where the plan has a stand-in in the place of somebody a candidate asks for
+// (in-place-of, or else one of planning.Recruiter.StandIns), p is changed: the candidate asks for the
+// stand-in from then on (see planning.Problem.StandIn).
 func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 	doc, err := parse(data)
 	if err != nil {
@@ -170,10 +185,15 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 	}
 
 	for _, e := range f.Candidates {
-		for _, pi := range e.Value.Interviews {
-			ranked = ranked || pi.Rank > 0
+		for i := range e.Value.Interviews {
+			ranked = ranked || e.Value.Interviews[i].Rank > 0
 		}
 	}
+
+	var (
+		stood []stoodIn
+		with  []int // their candidates
+	)
 
 	for _, e := range f.Candidates {
 		if e.Value.Fixed == nil {
@@ -194,7 +214,7 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 			continue
 		}
 
-		ivs, unknown, err := readInterviews(p, c, mine[c], e.Value.Interviews, fixed, ranked, recruiters, dates)
+		ivs, standIns, unknown, err := readInterviews(p, c, mine[c], e.Value.Interviews, fixed, ranked, recruiters, dates)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", e.Name, err)
 		}
@@ -203,6 +223,10 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 		case unknown == "":
 			plan.Schedule.Interviews = append(plan.Schedule.Interviews, ivs...)
 			plan.Rehoused = append(plan.Rehoused, goneRooms(p, e.Name, e.Value.Interviews)...)
+
+			for _, st := range standIns {
+				stood, with = append(stood, st), append(with, c)
+			}
 		case fixed:
 			plan.Rejected = append(plan.Rejected, Rejected{Candidate: c, Name: e.Name, Reason: unknown})
 		default:
@@ -210,6 +234,7 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 		}
 	}
 
+	plan.StandIns = tellStandIns(p, stood, with)
 	plan.Written = writtenPlan(p, &f, dates)
 
 	return plan, nil
@@ -223,29 +248,31 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 // interviews give names, an interview without one holds none.
 func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview, fixed, ranked bool,
 	recruiters map[string]int, dates []string,
-) ([]planning.Interview, string, error) {
+) ([]planning.Interview, []stoodIn, string, error) {
 	out := make([]planning.Interview, 0, len(pis))
 	ranks := make([]int, 0, len(pis))
 	places := make([]string, 0, len(pis))
 	names := make([]string, 0, len(pis))
 
-	for _, pi := range pis {
+	for i := range pis {
+		pi := &pis[i]
+
 		when, err := ParseInterval(pi.Time)
 		if err != nil {
-			return nil, "", fmt.Errorf("line %d: %w", pi.line, err)
+			return nil, nil, "", fmt.Errorf("line %d: %w", pi.line, err)
 		}
 
 		day, err := dayIn(pi.Date, dates)
 		if err != nil {
-			return nil, "", fmt.Errorf("line %d: %w", pi.line, err)
+			return nil, nil, "", fmt.Errorf("line %d: %w", pi.line, err)
 		}
 
 		if len(pi.Recruiters) == 0 {
-			return nil, "", fmt.Errorf("line %d: an interview without recruiters", pi.line)
+			return nil, nil, "", fmt.Errorf("line %d: an interview without recruiters", pi.line)
 		}
 
 		if pi.Rank < 0 {
-			return nil, "", fmt.Errorf("line %d: the rank of an interview is 1 or more", pi.line)
+			return nil, nil, "", fmt.Errorf("line %d: the rank of an interview is 1 or more", pi.line)
 		}
 
 		shift := time.Duration(day) * planning.DayLength
@@ -253,16 +280,16 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 
 		for _, name := range pi.Recruiters {
 			if NormalizeName(name) == "" {
-				return nil, "", fmt.Errorf("line %d: a recruiter without a name", pi.line)
+				return nil, nil, "", fmt.Errorf("line %d: a recruiter without a name", pi.line)
 			}
 
 			h, known := recruiters[NormalizeName(name)]
 			if !known {
-				return nil, NormalizeName(name) + " is not a recruiter of the problem file any more", nil
+				return nil, nil, NormalizeName(name) + " is not a recruiter of the problem file any more", nil
 			}
 
 			if slices.Contains(iv.Recruiters, h) {
-				return nil, "", fmt.Errorf("line %d: %s is given twice", pi.line, NormalizeName(name))
+				return nil, nil, "", fmt.Errorf("line %d: %s is given twice", pi.line, NormalizeName(name))
 			}
 
 			iv.Recruiters = append(iv.Recruiters, h)
@@ -271,7 +298,7 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 		slices.Sort(iv.Recruiters)
 
 		if err := deskOf(p, &iv, pi); err != nil {
-			return nil, "", err
+			return nil, nil, "", err
 		}
 
 		iv.Room = max(0, roomOf(p, pi.Room)) // of a room that is gone, another one is found (see goneRooms)
@@ -280,7 +307,7 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 
 		name := NormalizeName(pi.Meeting)
 		if name != "" && !slices.ContainsFunc(mine, func(r int) bool { return p.Requests[r].MeetingName == name }) {
-			return nil, fmt.Sprintf("the meeting %q is not one of theirs in the problem file any more", name), nil
+			return nil, nil, fmt.Sprintf("the meeting %q is not one of theirs in the problem file any more", name), nil
 		}
 
 		names = append(names, name)
@@ -298,16 +325,25 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 		}
 	}
 
+	told, unknown, err := toldStandIns(p, mine, out, pis, recruiters)
+	if unknown != "" || err != nil {
+		return nil, nil, unknown, err
+	}
+
+	found := slices.Concat(told, findStandIns(p, mine, out, pis))
+
 	m := newMatcher(p, c, mine)
 	m.named = slices.ContainsFunc(names, func(name string) bool { return name != "" })
 	m.matchAll(out, ranks, places, names)
 
-	return out, "", nil
+	keepStandIns(p, out, found)
+
+	return out, found, "", nil
 }
 
 // deskOf sets the desk of iv, read from pi: one of those of its recruiter,
 // who holds interviews at several desks, alone.
-func deskOf(p *planning.Problem, iv *planning.Interview, pi planInterview) error {
+func deskOf(p *planning.Problem, iv *planning.Interview, pi *planInterview) error {
 	if pi.Desk == 0 {
 		return nil
 	}
@@ -1094,6 +1130,10 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 			}
 
 			item.Content = append(item.Content, scalar("time"), plain(when.String()), scalar("recruiters"), names(who))
+			if places := placesHeld(p, iv); len(places) > 0 {
+				item.Content = append(item.Content, scalar("in-place-of"), mapping(places...))
+			}
+
 			if iv.Desk > 0 {
 				item.Content = append(item.Content, scalar("desk"), number(iv.Desk))
 			}

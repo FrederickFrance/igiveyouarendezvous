@@ -265,6 +265,9 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-late 20m` | avec `-start`, le jour même : on est en retard ; la suite de la journée attend le moins possible, et le programme dit les nouvelles heures (voir [plus bas](#suivre-arrêter-et-reprendre)) |
 | `-late-for "Ada"` | avec `-late` : qui est en retard, recruteur ou candidat (par défaut : tout le monde) |
 | `-now 10:20` | avec `-late` : l'heure qu'il est, `10:20` ou `"2026-11-03 10:20"` (par défaut : l'horloge de l'ordinateur) |
+| `-away "Ada"` | avec `-start` : Ada ne vient pas ; ceux qui peuvent la remplacer (`stand-ins`) tiennent ses rendez-vous aux heures annoncées (voir [plus bas](#suivre-arrêter-et-reprendre)). Une fois par absent |
+| `-away-on 2026-11-03` | avec `-away` : quand ils sont absents, un jour ou `"2026-11-03 10:20-18:00"` (par défaut : toute la période) |
+| `-if-away` | avec `-start` : pour chaque recruteur, combien de ses rendez-vous seraient tenus quand même s'il ne venait pas, et par qui |
 | `-fix-all` | avec `-start` : tous les candidats du fichier sont figés |
 | `-timeout 1m` | temps de calcul maximal |
 | `-patience 30s` | arrêt après ce temps sans amélioration (`0` : jusqu'au timeout) |
@@ -404,6 +407,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.max-meetings` | aucune | le plus de rencontres tenues avec lui sur la période, une par candidat qui le demande, sans compter celles où un jury l'amène : les entretiens qu'une entreprise veut tenir à un forum |
 | `recruiters.<nom>.min-meetings` | aucune | le moins de rencontres tenues avec lui que demande `recruiter-shortfall`, comptées de la même façon |
 | `recruiters.<nom>.desks` | `1` | combien d'entretiens il tient à la fois, chacun à un bureau, avec un candidat à lui : une entreprise venue à plusieurs représentants (voir [Recrutement](#recrutement)) |
+| `recruiters.<nom>.stand-ins` | aucun | qui peut tenir ses rendez-vous un jour où il ne vient pas, les premiers d'abord : `[Bob, Cid]` (voir `-away`). Le planning se fait sans eux : pour un autre choix qu'il peut faire, voir `choose` |
 | `recruiter-min-gap` | `0` | le `min-gap` de chaque recruteur qui n'a pas le sien, comme `10m` de battement pour tout le monde |
 | `candidates.<nom>.meet` | obligatoire sans `meetings` | les recruteurs à rencontrer, un entretien chacun, dans n'importe quel ordre, ou avec leurs rangs, les durées des rencontres et les moments où elles peuvent se tenir (voir plus bas) |
 | `candidates.<nom>.choose` | aucune | des entretiens à choisir parmi des recruteurs, ceux qui arrangent le planning, avec les notes que le candidat leur donne : `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (voir [Recrutement](#recrutement)) |
@@ -2092,6 +2096,63 @@ l'entretien en cours est dans son heure, donnez son retard total ; ensuite, ce
 qui s'ajoute à l'heure annoncée au suivant. `-csv`, `-page` et `-ics` écrivent la
 nouvelle journée.
 
+**Quelqu'un ne vient pas.** Ada est malade ce matin. Qui peut recevoir ses
+candidats, aux heures qu'on leur a annoncées ? Écrivez une fois pour toutes,
+dans le fichier problème, qui peut la remplacer, les premiers d'abord :
+
+```yaml
+recruiters:
+  Ada: {stand-ins: [Bob, Cid]}
+```
+
+```sh
+igiveyouarendezvous -start planning.yaml -away Ada -out planning.yaml probleme.yaml
+```
+
+```
+Away: Ada
+
+At the times told, with a stand-in:
+  09:00-09:30 Emma with Bob, in place of Ada
+  09:30-10:00 Farid with Cid, in place of Ada
+
+Nobody can hold, to call:
+  11:00-11:30 Hugo with Ada: Bob is with Ines 11:00-11:30; Cid is not available 11:00-11:30
+```
+
+Chaque rendez-vous garde son heure, sa salle et sa durée, et les remplaçants
+gardent leurs propres rendez-vous : aucun candidat n'est rappelé, sauf ceux que
+personne ne peut recevoir. De toutes les façons de les répartir, il prend celle
+qui en tient le plus, ceux de la plus haute `priority` d'abord (et le dit s'il y
+en a trop pour les essayer toutes). Un remplaçant
+doit être disponible, avec son écart et ses trajets, et ne pas rencontrer déjà
+le candidat. Quelqu'un que le candidat aurait pu rencontrer à la place, dans un
+`choose` ou une équipe, passe avant les remplaçants ; et là où Ada n'était
+qu'invitée, les autres continuent sans elle. Ce qui reste est dit, avec la
+raison, et le code de sortie est 2.
+
+`-away-on 2026-11-03`, ou `-away-on "2026-11-03 10:20-18:00"`, quand ce n'est
+pas pour toute la période ; `-away Ada -away Dan` quand ils sont deux. On peut
+repartir du planning écrit, avec `-late`, un autre `-away` ou une nouvelle
+recherche : il dit qui est à la place de qui (`in-place-of: {Bob: Ada}`), et
+les candidats gardent leurs remplaçants. Si Bob tombe malade à son tour, ceux
+qui peuvent remplacer Ada peuvent prendre sa suite, et jamais Ada elle-même ce
+jour-là. Redonnez à chaque fois tous les absents (`-away Bob -away Cid`) : le
+planning se souvient d'Ada, pas de tous ceux qui ont tenu sa place depuis. Pour ceux que personne ne peut recevoir, écrivez dans le fichier
+problème quand Ada est là, puis `-start planning.yaml -fix-all -objectives
+meetings,changes` leur trouve une autre heure, et bouge le moins possible le
+reste de ce qu'on leur a annoncé.
+
+Et avant que quelqu'un soit malade, `-if-away` dit ce que ferait chaque
+absence :
+
+```
+If one of them did not come, appointments held all the same, at the times told:
+  Dan  0 of 4  (nobody stands in for them)
+  Bob  0 of 2  (nobody stands in for them)
+  Ada  2 of 3  (Bob 1, Cid 1)
+```
+
 **Bouger le moins possible.** Un candidat non fixé peut bouger : sur un
 problème inchangé, la recherche ne fait pas pire, passé une poignée de
 coups, mais dès que quelque
@@ -2431,7 +2492,9 @@ problème de la perturbation minimale des emplois du temps (`changes` ;
 Müller et al., 2005) ; ce que vaut chaque rappel, un planning par nombre de
 rappels, est la remise en état des emplois du temps de Lindahl et al.
 (2019) ; recaler dans le même ordre une journée en retard est le décalage à
-droite des ateliers (`-late` ; Vieira et al., 2003) ; plusieurs plannings
+droite des ateliers (`-late` ; Vieira et al., 2003) ; confier à d'autres les
+rendez-vous d'un absent, aux heures annoncées, est la refonte du tableau de
+service des infirmières (`-away` ; Moz et Pato, 2003) ; plusieurs plannings
 aussi bons et vraiment différents sont la modélisation pour engendrer des
 variantes de Brill et al. (1982). Les notes que les candidats donnent aux recruteurs
 parmi lesquels ils choisissent, et le regret, sont ceux du problème
@@ -2530,6 +2593,9 @@ des salons professionnels (Ernst et al., 2008).
 - Megiddo, N. (1974). Optimal flows in networks with multiple sources and
   sinks. *Mathematical Programming, 7*, 97–107.
   https://doi.org/10.1007/BF01585506
+- Moz, M., & Pato, M. V. (2003). An integer multicommodity flow model applied
+  to the rerostering of nurse schedules. *Annals of Operations Research,
+  119*(1), 285–301. https://doi.org/10.1023/A:1022907212477
 - Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation problem
   in course timetabling. In E. K. Burke & M. A. Trick (Eds.), *Practice and
   theory of automated timetabling V* (Lecture Notes in Computer Science,

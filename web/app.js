@@ -115,6 +115,14 @@ const texts = {
     late: "Set the day again",
     lateNothing: "Plan first, or paste a plan file in “Start from a plan”: there is no schedule to set again.",
     lateOut: "Some appointments no longer fit in the day: they are listed in the text output.",
+    awaySummary: "Somebody does not come",
+    awayHelp: "Their appointments go to those who may stand in for them, at the times told: nobody is called but the candidates whom no one can receive. Write in the file who may replace whom: Ada: {stand-ins: [Bob, Cid]}. It is about the last schedule computed here, or the plan file above. “What if?” tells it for each recruiter, and changes nothing.",
+    awayWho: "Who (several: with commas)",
+    awayOn: "Which day (empty: all)",
+    away: "Find stand-ins",
+    awayNobody: "Who does not come? Write their name.",
+    awayOut: "Nobody can hold some of the appointments: they are listed in the text output.",
+    ifAway: "What if?",
     objectivesSummary: "Choose what counts",
     objectivesHelp: "Tick the objectives and order them: the first one decides, the next one only breaks ties, and so on. Nothing ticked leaves the objectives of the file, which is what you want in most cases; this is here for the cases of the literature, where the criterion is set by the problem.",
     objectivesReset: "Back to the file",
@@ -232,6 +240,14 @@ const texts = {
     late: "Recaler la journée",
     lateNothing: "Planifiez d'abord, ou collez un fichier plan dans « Partir d'un plan » : il n'y a pas de planning à recaler.",
     lateOut: "Des rendez-vous ne tiennent plus dans la journée : ils sont listés dans la sortie texte.",
+    awaySummary: "Quelqu'un ne vient pas",
+    awayHelp: "Ses rendez-vous vont à ceux qui peuvent le remplacer, aux heures annoncées : on ne rappelle que les candidats que personne ne peut recevoir. Écrivez dans le fichier qui peut remplacer qui : Ada: {stand-ins: [Bob, Cid]}. Il s'agit du dernier planning calculé ici, ou du fichier plan ci-dessus. « Et si… ? » le dit pour chaque recruteur, et ne change rien.",
+    awayWho: "Qui (plusieurs : avec des virgules)",
+    awayOn: "Quel jour (vide : tous)",
+    away: "Trouver des remplaçants",
+    awayNobody: "Qui ne vient pas ? Écrivez son nom.",
+    awayOut: "Personne ne peut tenir certains rendez-vous : ils sont listés dans la sortie texte.",
+    ifAway: "Et si… ?",
     objectivesSummary: "Choisir ce qui compte",
     objectivesHelp: "Cochez les objectifs et ordonnez-les : le premier décide, le suivant ne sert qu'à départager, et ainsi de suite. Rien de coché laisse les objectifs du fichier, ce qui convient dans presque tous les cas ; ceci est là pour les cas de la littérature, où le critère est imposé par le problème.",
     objectivesReset: "Revenir au fichier",
@@ -334,7 +350,8 @@ let ready = false;
 let running = false;
 let checking = false; // the run in flight is a -check, which returns a report and no schedule
 let importing = false; // it is an -import, which returns the problem file
-let postponing = false; // it is a -late, whose report says who is to be told
+let postponing = ""; // it is a -late or an -away, whose report says who is to be told: the note for what is lost
+let asking = false; // it is an -if-away, which changes nothing
 let startedAt = 0;
 let ticker = 0;
 let status = { key: "loading", args: [] };
@@ -799,6 +816,44 @@ function plan() {
 // late sets the day of the last schedule again after a delay, with the
 // program's own -late.
 function late() {
+  const args = ["-late", $("late-by").value || "0"];
+  if ($("late-for").value.trim() !== "") {
+    args.push("-late-for", $("late-for").value);
+  }
+  if ($("late-now").value) {
+    args.push("-now", $("late-now").value.replace("T", " "));
+  }
+
+  setAgain(args, "lateOut");
+}
+
+// away gives the appointments of those who do not come to their stand-ins,
+// with the program's own -away.
+function away() {
+  const names = $("away-who").value.split(",").filter((name) => name.trim() !== "");
+  if (names.length === 0) {
+    showError(t("awayNobody"));
+    return;
+  }
+
+  const args = names.flatMap((name) => ["-away", name.trim()]);
+  if ($("away-on").value) {
+    args.push("-away-on", $("away-on").value);
+  }
+
+  setAgain(args, "awayOut");
+}
+
+// ifAway tells what the absence of each recruiter would do, and changes
+// nothing: it is read like a check.
+function ifAway() {
+  setAgain(["-if-away"], "");
+}
+
+// setAgain runs the program on the last schedule, or the plan pasted, without
+// a search. lost is the note when some appointments are; "" for a question,
+// which leaves the schedule as it is.
+function setAgain(what, lost) {
   if (!ready || running) {
     return;
   }
@@ -809,25 +864,27 @@ function late() {
     return;
   }
 
-  clearResult();
+  const args = ["-start", "start.plan", ...what];
+
+  if (lost === "") {
+    $("error").hidden = true;
+    $("notes").replaceChildren();
+    $("notes").hidden = true;
+    asking = true;
+  } else {
+    clearResult();
+    postponing = lost;
+    progressText = "";
+    curve = [];
+    ranFor = 0;
+    renderCharts();
+    startedAt = performance.now();
+    args.push("-out", "plan.json", "-csv", "schedule.csv", "-csv-separator", lang === "fr" ? ";" : ",",
+      "-page", "schedule.html", "-page-lang", lang, "-ics", "schedule.ics");
+  }
+
   running = true;
-  postponing = true;
-  progressText = "";
-  curve = [];
-  ranFor = 0;
-  renderCharts();
-  startedAt = performance.now();
 
-  const args = ["-start", "start.plan", "-late", $("late-by").value || "0", "-out", "plan.json",
-    "-csv", "schedule.csv", "-csv-separator", lang === "fr" ? ";" : ",",
-    "-page", "schedule.html", "-page-lang", lang, "-ics", "schedule.ics"];
-
-  if ($("late-for").value.trim() !== "") {
-    args.push("-late-for", $("late-for").value);
-  }
-  if ($("late-now").value) {
-    args.push("-now", $("late-now").value.replace("T", " "));
-  }
   if ($("from").value) {
     args.push("-from", $("from").value);
   }
@@ -865,8 +922,10 @@ function check() {
 }
 
 function finishCheck(result) {
+  const asked = asking;
   running = false;
   checking = false;
+  asking = false;
 
   if (result.error) { // the file does not hold together: that is an error
     showError(result.error);
@@ -880,7 +939,9 @@ function finishCheck(result) {
   $("output").classList.add("prose");
   $("output-box").hidden = false;
   $("output-box").open = true;
-  addNote(t(result.doubts ? "checkDoubts" : "checkClean"));
+  if (!asked) {
+    addNote(t(result.doubts ? "checkDoubts" : "checkClean"));
+  }
   setStatus("idle");
   updateButtons();
 }
@@ -898,7 +959,7 @@ function finish(result) {
     return;
   }
 
-  if (checking) {
+  if (checking || asking) {
     finishCheck(result);
 
     return;
@@ -921,7 +982,7 @@ function finish(result) {
     if (!postponing) { // the schedule shown is still the one of the day
       clearSchedule();
     }
-    postponing = false;
+    postponing = "";
     showError(result.error);
     setStatus("idle");
     updateButtons();
@@ -941,12 +1002,12 @@ function finish(result) {
   }
 
   if (result.alerts) {
-    addNote(t(postponing ? "lateOut" : "alerts"));
+    addNote(t(postponing || "alerts"));
   }
   if (result.alerts || postponing) {
     $("output-box").open = true;
   }
-  postponing = false;
+  postponing = "";
 
   ranFor = (performance.now() - startedAt) / 1000;
   setStatus("done", elapsed());
@@ -988,7 +1049,8 @@ function stop() {
   running = false;
   checking = false; // or the next search would be shown as a report
   importing = false;
-  postponing = false;
+  asking = false;
+  postponing = "";
   clearInterval(ticker);
 
   if (best) {
@@ -1025,6 +1087,8 @@ function updateButtons() {
   $("check").disabled = !ready || running;
   $("import-table").disabled = !ready || running;
   $("late").disabled = !ready || running;
+  $("away").disabled = !ready || running;
+  $("if-away").disabled = !ready || running;
 }
 
 function clearResult() {
@@ -1546,6 +1610,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("plan").addEventListener("click", () => (running ? stop() : plan()));
   $("check").addEventListener("click", check);
   $("late").addEventListener("click", late);
+  $("away").addEventListener("click", away);
+  $("if-away").addEventListener("click", ifAway);
   $("use-last").addEventListener("click", () => {
     $("start-plan").value = lastPlan;
   });

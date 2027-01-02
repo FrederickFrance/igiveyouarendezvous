@@ -7,6 +7,32 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.93.0] - 2027-01-02 "Mickey Barnes" 🖨️
+
+He can always be replaced. Your recruiters cannot, but somebody can stand in
+for one who is ill this morning, without a single candidate to call.
+
+### Added
+
+- **`stand-ins: [Bob, Cid]`**, on a recruiter of the problem file: who may hold
+  their appointments on a day they do not come, the first ones first.
+- **`-away "Ada"`, with `-start`**: each of her appointments goes to a
+  stand-in who is free then, at the time told and in the same room, with the
+  gaps, the journeys and the limits of their own day. As many as can be are
+  held, whichever way the stand-ins must share them. Somebody whom the
+  candidate could have met instead (`choose`, a team) comes first, and a guest
+  who is away is done without. The program tells who stands in where, and what
+  nobody can hold, with why.
+- **`-away-on "2026-11-03 10:20-18:00"`**: away on that day, or at those hours.
+- **`-if-away`, with `-start`**: before anybody is ill, how many appointments
+  would be held all the same if each recruiter did not come, and by whom.
+- The plan written is one to go on from, with a delay, another absence or a
+  new search: it tells who is in whose place, `in-place-of: {Bob: Ada}`.
+- **The demo** does both on the last schedule.
+
+For the library: `Recruiter.StandIns`, `Replace`, `Absence`, `Replaced`,
+`Substitute`, `Request.StandsFor`, `Problem.StandIn`, `config.Plan.StandIns`.
+
 ## [0.92.0] - 2027-01-02 "Stephen Vincent Strange" 🌀
 
 He looked at every future before he chose one. Three will do: as many people

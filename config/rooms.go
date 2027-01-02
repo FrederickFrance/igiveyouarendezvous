@@ -141,7 +141,9 @@ func roomOf(p *planning.Problem, name string) int {
 func goneRooms(p *planning.Problem, name string, pis []planInterview) []string {
 	var gone []string
 
-	for _, pi := range pis {
+	for i := range pis {
+		pi := &pis[i]
+
 		if roomOf(p, pi.Room) < 0 {
 			gone = append(gone, fmt.Sprintf("%s, %s: %s is not a room of the problem file any more, another one is given", name, pi.Time, NormalizeName(pi.Room)))
 		}

@@ -206,6 +206,12 @@ puis **Recaler la journée**. La sortie texte dit qui prévenir d'une nouvelle
 heure, et qui ne tient plus dans la journée. Tous les autres gardent leur
 heure.
 
+**Quelqu'un ne vient pas ?** Dans le fichier, écrivez qui peut remplacer qui
+(`Ada: {stand-ins: [Bob, Cid]}`), puis ouvrez **Quelqu'un ne vient pas**, donnez
+le nom et **Trouver des remplaçants**. Les candidats gardent leurs heures ; la
+sortie texte dit qui les reçoit, et qui personne ne peut recevoir. **Et si… ?**
+dit la même chose de chaque recruteur avant que cela n'arrive.
+
 ## 6. Les pièges courants
 
 - **Les horaires par défaut** ne sont que `08:00-12:00` : écrivez toujours

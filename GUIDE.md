@@ -196,6 +196,12 @@ give the delay and, if one person alone is late, their name, then **Set the
 day again**. The text output says who is to be told a new time, and who no
 longer fits in the day. Everybody else keeps their time.
 
+**Somebody does not come?** In the file, write who may stand in for whom
+(`Ada: {stand-ins: [Bob, Cid]}`), then open **Somebody does not come**, give
+the name and **Find stand-ins**. The candidates keep their times; the text
+output says who receives them, and whom nobody can receive. **What if?** tells
+the same of each recruiter before it happens.
+
 ## 6. Common traps
 
 - **The default hours** are only `08:00-12:00`: always write `day`, such as

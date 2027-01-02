@@ -42,6 +42,11 @@
 //
 //	igiveyouarendezvous -start plan.yaml -late 20m -out plan.yaml week1.yaml
 //
+// And when a recruiter does not come, -away gives their appointments to those
+// who may stand in for them, at the times told:
+//
+//	igiveyouarendezvous -start plan.yaml -away Ada -out plan.yaml week1.yaml
+//
 // With -import, nothing is planned: the people of a table, from a
 // spreadsheet, a form or a poll of dates, are put in the problem file.
 //
@@ -133,6 +138,7 @@ type options struct {
 	callBack                     callBack    // how many may be called back (see -call-back)
 	imported                     importOptions
 	late                         lateOptions // the delay of the day (see -late)
+	away                         awayOptions // who does not come (see -away)
 	different                    int         // how many schedules to choose from (see -different)
 	ics                          icsOptions  // the calendars of the schedule (see -ics)
 	timeout, patience            time.Duration
@@ -193,6 +199,13 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.StringVar(&o.late.text, "late", "", "with -start, on the day itself: the interviews under way end this much late (20m), or the next ones start late; the rest of the day waits as little as it can, in the same order, and the new times are told; nothing else is planned")
 	fs.StringVar(&o.late.who, "late-for", "", "with -late: the one who is late, a recruiter or a candidate (default: everybody)")
 	fs.StringVar(&o.late.now, "now", "", `with -late: the time it is, "10:20" or "2026-11-03 10:20" (default: the clock of the computer)`)
+	fs.Func("away", "with -start: this recruiter does not come; those who may stand in for them (stand-ins, in the problem file) hold their appointments at the times told, and nothing else is planned (give it once for each who is away)", func(name string) error {
+		o.away.who = append(o.away.who, name)
+
+		return nil
+	})
+	fs.StringVar(&o.away.on, "away-on", "", `with -away: when they are away, "2026-11-03" or "2026-11-03 10:20-18:00" (default: the whole period)`)
+	fs.BoolVar(&o.away.what, "if-away", false, "with -start: for each recruiter, how many of their appointments would be held all the same if they did not come, and by whom")
 	fs.StringVar(&o.csvPath, "csv", "", "write the schedule as a table to this file, one row per interview, for a spreadsheet")
 
 	fs.StringVar(&o.page.path, "page", "", "write the schedule day by day to this file, a page to read on a phone, print or save as a PDF (.html)")
@@ -224,6 +237,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.Visit(func(f *flag.Flag) { o.set[f.Name] = true })
 	o.page.alone = o.set["page-for"]
 	o.late.given, o.late.named = o.set["late"], o.set["late-for"]
+	o.away.onGiven = o.set["away-on"]
 
 	if o.workers < 1 {
 		return nil, errors.New("-workers must be at least 1")
@@ -246,6 +260,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	}
 
 	if err := o.checkLate(); err != nil {
+		return nil, err
+	}
+
+	if err := o.checkAway(); err != nil {
 		return nil, err
 	}
 
@@ -416,8 +434,8 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		return checkProblem(stdout, f, p, opts, pe)
 	}
 
-	if o.late.given {
-		return o.runLate(stdout, stderr, p, opts, pe)
+	if run := o.onTheDay(); run != nil { // nothing is searched
+		return run(stdout, stderr, p, opts, pe)
 	}
 
 	start, plan, rejected, err := loadStart(o, p, opts, pe, stderr)
@@ -769,8 +787,8 @@ func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period
 		}
 	}
 
-	for _, gone := range plan.Rehoused {
-		fmt.Fprintf(stderr, "note: %s\n", gone)
+	for _, told := range slices.Concat(plan.Rehoused, plan.StandIns) {
+		fmt.Fprintf(stderr, "note: %s\n", told)
 	}
 
 	dropped := slices.Clone(plan.Dropped)

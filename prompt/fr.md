@@ -108,6 +108,11 @@ a des valeurs par défaut) :
   aucune réunion `together`, et une rencontre avec lui n'est jamais
   optionnelle ni l'alternative d'un choix, mais il peut être dans une
   équipe.
+- `recruiters.<nom>.stand-ins` : qui peut tenir les entretiens de ce recruteur
+  un jour où il ne vient pas (`stand-ins: [Bob, Cid]`), les premiers d'abord.
+  Cela ne change rien au planning : mettez-le quand je dis qui peut remplacer
+  qui en cas d'absence, et `choose` quand le planning lui-même peut prendre
+  l'un ou l'autre.
 - `rooms` : le nombre maximal d'entretiens en même temps, quels qu'en soient
   les participants : les salles, les tables ou les stands dont on dispose.
   Rien d'autre ne le borne, donc donne-le pour un hall ou un salon
