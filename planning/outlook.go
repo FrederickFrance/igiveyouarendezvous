@@ -126,7 +126,7 @@ func (s *searcher) shortages() []Shortage {
 			continue
 		}
 
-		for _, t := range s.takings(c, desks, false) {
+		for _, t := range s.takings(c, desks, 0) {
 			asked[t.of] += t.slots
 		}
 	}

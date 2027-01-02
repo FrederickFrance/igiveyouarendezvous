@@ -63,6 +63,7 @@ type planInterview struct {
 	Rank       int      `yaml:"rank"`    // of the meeting held, when it has one: two of the same people are told apart by it
 	Place      *string  `yaml:"place"`   // of the alternative held of a choice with places, "" for one without: two juries of the same people are told apart by it
 	Desk       int      `yaml:"desk"`    // of a recruiter at several desks, from 1; nought for the first free (see planning.Interview.Desk)
+	Room       string   `yaml:"room"`    // where it is held, among the named rooms; empty for one the search finds
 	line       int
 }
 
@@ -85,7 +86,7 @@ func (pi *planInterview) unmarshal(n *yaml.Node) error {
 
 var planKeys = shape{
 	"$schema": nil, "from": nil, "to": nil, "scores": nil,
-	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "meeting": nil, "rank": nil, "place": nil, "desk": nil}}},
+	"candidates": {"*": {"fixed": nil, "interviews": {"date": nil, "time": nil, "recruiters": nil, "meeting": nil, "rank": nil, "place": nil, "desk": nil, "room": nil}}},
 }
 
 // Plan is a schedule read back by ReadPlan.
@@ -103,6 +104,9 @@ type Plan struct {
 	// Dropped tells which interviews of candidates who are not fixed are
 	// left out, for the same reason.
 	Dropped []string
+	// Rehoused tells which interviews were held in a room that is not in
+	// the problem any more: they are kept, and another room is found.
+	Rehoused []string
 }
 
 // Rejected is a fixed plan left out by ReadPlan.
@@ -196,6 +200,7 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 		switch {
 		case unknown == "":
 			plan.Schedule.Interviews = append(plan.Schedule.Interviews, ivs...)
+			plan.Rehoused = append(plan.Rehoused, goneRooms(p, e.Name, e.Value.Interviews)...)
 		case fixed:
 			plan.Rejected = append(plan.Rejected, Rejected{Candidate: c, Name: e.Name, Reason: unknown})
 		default:
@@ -264,6 +269,8 @@ func readInterviews(p *planning.Problem, c int, mine []int, pis []planInterview,
 		if err := deskOf(p, &iv, pi); err != nil {
 			return nil, "", err
 		}
+
+		iv.Room = max(0, roomOf(p, pi.Room)) // of a room that is gone, another one is found (see goneRooms)
 
 		out = append(out, iv)
 
@@ -1085,6 +1092,10 @@ func WritePlan(w io.Writer, p *planning.Problem, s *planning.Schedule, from, to 
 			item.Content = append(item.Content, scalar("time"), plain(when.String()), scalar("recruiters"), names(who))
 			if iv.Desk > 0 {
 				item.Content = append(item.Content, scalar("desk"), number(iv.Desk))
+			}
+
+			if iv.Room > 0 {
+				item.Content = append(item.Content, scalar("room"), scalar(p.Rooms[iv.Room-1].Name))
 			}
 
 			if name := meetingNameOf(p, iv.Requests); name != "" {

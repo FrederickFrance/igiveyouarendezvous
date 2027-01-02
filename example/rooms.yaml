@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../schema/problem.schema.json
+#
+# A day of interviews in three meeting rooms. Each candidate meets two
+# developers together, then the manager alone or with HR. The rooms are not
+# alike: a candidate before two people needs three seats, Vermeer has two,
+# and somebody else has Hopper in the afternoon. The program tells the room
+# of each interview, and moves the recruiters around as little as it can.
+
+from: 2027-02-02
+to: 2027-02-02
+day: 09:00-17:00
+breaks: 12:00-13:30
+duration: 45m
+max-gap: 1h
+
+rooms:                           # how many people each holds, recruiters included
+  Hopper: {seats: 5, availability: 09:00-12:00}
+  Monet: 3
+  Vermeer: 2
+
+panels:                          # who always interview together
+  - [Ida (dev), Jules (dev)]
+  - [Karim (dev), Lou (dev)]
+  - [Mona (manager), Nils (HR)]
+
+recruiters:
+  Ida (dev):
+  Jules (dev):
+  Karim (dev):
+  Lou (dev):
+  Mona (manager):
+  Nils (HR):
+    availability: 09:00-12:00
+  Oscar (manager):
+
+candidates:                      # 1: first, 2: then
+  Alix:
+    meet: {Ida (dev): 1, Jules (dev): 1, Mona (manager): 2, Nils (HR): 2}
+  Basile:
+    meet: {Ida (dev): 1, Jules (dev): 1, Oscar (manager): 2}
+  Cyrine:
+    meet: {Karim (dev): 1, Lou (dev): 1, Oscar (manager): 2}
+  Dorian:
+    meet: {Karim (dev): 1, Lou (dev): 1, Oscar (manager): 2}
+  Eva:
+    meet: {Ida (dev): 1, Jules (dev): 1, Oscar (manager): 2}
+  Félix:
+    meet: {Karim (dev): 1, Lou (dev): 1, Mona (manager): 2, Nils (HR): 2}
+    availability: 09:00-12:00

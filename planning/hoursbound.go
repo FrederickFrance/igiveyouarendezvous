@@ -323,7 +323,7 @@ func (s *searcher) workOutHours(cr criterion) int {
 		}
 	}
 
-	hours := make([]int, len(sets)+1)
+	hours := make([]int, len(sets), len(sets)+1)
 	free := s.freeHours()
 
 	for i, set := range sets {
@@ -338,12 +338,13 @@ func (s *searcher) workOutHours(cr criterion) int {
 
 	// The rooms last: one for each interview, but for the sittings, which
 	// several candidates share.
-	rooms := s.rooms > 0 && !slices.ContainsFunc(s.optionsOfAll(), func(o int) bool {
+	if !slices.ContainsFunc(s.optionsOfAll(), func(o int) bool {
 		return slices.ContainsFunc(s.in.options[o].recruiters, s.in.p.sits)
-	})
-	if rooms {
-		hours[len(sets)] = s.rooms * s.fillable(s.lengthsWith(nil), func(int) bool { return true })
+	}) {
+		hours = append(hours, s.roomHours()...)
 	}
+
+	rooms := len(hours) - len(sets)
 
 	claims := make([]claim, 0, len(worth))
 
@@ -359,10 +360,10 @@ func (s *searcher) workOutHours(cr criterion) int {
 }
 
 // takings returns what the plans of candidate c that hold all they need
-// take at least of each of sets, and with rooms of the time of the rooms,
-// numbered after them. Nothing for a candidate with too many parts to
+// take at least of each of sets, and of the time of the rooms, numbered
+// after them, one number for each kind of rooms (see roomHours). Nothing for a candidate with too many parts to
 // tabulate (see leastTimes), which only loosens the bound.
-func (s *searcher) takings(c int, sets [][]int, rooms bool) []taking {
+func (s *searcher) takings(c int, sets [][]int, rooms int) []taking {
 	var (
 		groups [][]int
 		number []int
@@ -389,8 +390,10 @@ func (s *searcher) takings(c int, sets [][]int, rooms bool) []taking {
 		}
 	}
 
-	if rooms {
-		takes = append(takes, taking{len(sets), least[len(groups)]})
+	for k := range rooms {
+		if k <= s.kindAtLeast(c) {
+			takes = append(takes, taking{len(sets) + k, least[len(groups)]})
+		}
 	}
 
 	return takes

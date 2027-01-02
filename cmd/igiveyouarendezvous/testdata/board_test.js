@@ -144,6 +144,18 @@ test("the key gives each person who receives the colour of their strips", () => 
   assert.deepEqual(boardPeople({}), []);
 });
 
+// The room of an interview, when the rooms have names, is told by its strip.
+test("a strip tells the room", () => {
+  const [day] = boardDays(
+    { candidates: { Ada: { interviews: [{ time: "09:00-10:00", recruiters: ["Bea"], room: "Hopper" }, { time: "10:00-11:00", recruiters: ["Bea"] }] } } },
+    "recruiters",
+  );
+  assert.deepEqual(
+    day.rows[0].strips.map((s) => s.title),
+    ["Ada, 09:00-10:00, Bea, Hopper", "Ada, 10:00-11:00, Bea"],
+  );
+});
+
 // Acme holds two interviews at once, at two desks: a row for each desk.
 test("a recruiter at two desks is a row per desk", () => {
   const desks = {

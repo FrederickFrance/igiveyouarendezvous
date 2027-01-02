@@ -744,6 +744,7 @@ func (s *Schedule) clone() *Schedule {
 	c.Interviews = kept(s).Interviews
 	c.Unscheduled, c.Impossible, c.Scores = slices.Clone(s.Unscheduled), slices.Clone(s.Impossible), slices.Clone(s.Scores)
 	c.OutOfReach = slices.Clone(s.OutOfReach)
+	c.NoRoom = slices.Clone(s.NoRoom)
 	c.Absent.Recruiters, c.Absent.Candidates = slices.Clone(s.Absent.Recruiters), slices.Clone(s.Absent.Candidates)
 
 	return &c
@@ -799,6 +800,7 @@ type placed struct {
 type solution struct {
 	plans [][]placed
 	score []int
+	rooms map[inRoom]int // the room of each interview, with named rooms (see searcher.housed)
 }
 
 type searcher struct {
@@ -989,6 +991,15 @@ type searcher struct {
 	// have no hall to run out of.
 	rooms  int
 	atSlot []int
+	// count counts the interviews against the named rooms, by how many
+	// people they hold (see Problem.Rooms); nil without. roomsBefore are the
+	// interviews whose rooms are kept when they can be (see roomBefore).
+	count       *roomCount
+	roomsBefore []Interview
+	// houses gives the rooms, and rooming those of the last schedule housed
+	// (see housed), kept with the best one.
+	houses  *housing
+	rooming map[inRoom]int
 	// gapMinutes[recruiter] is Recruiter.MinGap, in minutes.
 	gapMinutes []int
 
@@ -1410,6 +1421,8 @@ func newSearcher(in *instance, seed uint64) *searcher {
 	if s.rooms = in.o.Rooms; s.rooms > 0 {
 		s.atSlot = make([]int, in.g.slots)
 	}
+
+	s.countRooms()
 
 	// The breaks are counted for the objective, for the fairness rule, or
 	// for both: either one is reason enough to keep them.
@@ -2201,6 +2214,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 
 	s.refine(ctx, s.construct())
 	s.dissolve() // no schedule the search holds has a sitting short of its fewest seats
+	s.house()    // nor an interview without a room to go to
 	s.planStages(ctx, so)
 
 	s.log = s.log[:0]
@@ -2278,7 +2292,12 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 				s.credit(false)
 			}
 
+			if !s.record(s.score()) {
+				s.house()
+			}
+
 			s.current = s.score()
+
 			for i := range s.history {
 				s.history[i] = s.current
 			}
@@ -2295,7 +2314,7 @@ func (s *searcher) run(ctx context.Context, so SearchOptions, onBest func(*searc
 		slot := it % len(s.history)
 		better := compare(score, s.current) < 0
 
-		kept := s.accepts(score, slot)
+		kept := s.accepts(score, slot) && s.record(score)
 		if kept {
 			s.current = score
 		} else {
@@ -2504,6 +2523,7 @@ func (s *searcher) nextStage(it int, everybody bool) {
 	s.heldOut, s.heldParts = s.heldOut[next:], s.heldParts[next:]
 	s.inPlay += next
 	s.stage(it)
+	s.house()
 
 	// The search goes on from that schedule: the best one so far was of
 	// fewer candidates, and the history of the acceptance of theirs.
@@ -2942,6 +2962,8 @@ type prepared struct {
 	plans    map[int][]placed
 	rejected []Rejected
 	dropped  []Dropped
+	rooming  map[inRoom]int // the rooms of the plans kept, once housed
+	rooms    []Interview    // those of the start schedule that have a room (see Interview.Room)
 }
 
 // empty tells whether the search keeps nothing of a start schedule: no
@@ -2967,6 +2989,10 @@ func prepare(in *instance, start *Schedule) *prepared {
 
 	for _, iv := range start.Interviews {
 		c := iv.Candidate
+
+		if iv.Room > 0 && iv.Room <= len(p.Rooms) {
+			pr.rooms = append(pr.rooms, iv)
+		}
 
 		if unknown := c < 0 || c >= len(p.Candidates); unknown && iv.Fixed {
 			pr.rejected = append(pr.rejected, Rejected{c, []Interview{iv}, "unknown candidate"})
@@ -3057,6 +3083,7 @@ func prepare(in *instance, start *Schedule) *prepared {
 	}
 
 	pr.dropShortSittings(s, candidates)
+	pr.dropUnhoused(s, candidates)
 
 	// A last guard: the search must start from a valid schedule.
 	s.best = s.snapshot()
@@ -3139,6 +3166,7 @@ func (s *searcher) interview(pl placed) Interview {
 func (s *searcher) apply(pr *prepared) {
 	g := s.in.g
 	s.fixed = pr.fixed
+	s.keepRooms(pr)
 	copy(s.pinned, pr.pinned)
 
 	// A pinned candidate is never planned: what they count is the same in
@@ -3230,14 +3258,11 @@ func (s *searcher) apply(pr *prepared) {
 			s.refresh(s.unit(h, from))
 		}
 
-		// A fixed interview takes a room like any other, and this is the
-		// third place that takes slots after mark and hold: a counter left
-		// out here is a cap the search plans against without seeing what
-		// is already taken. One interview takes one room however many
-		// recruiters sit in it, which is why this is outside the loop, and
-		// so does a sitting, however many candidates sit in it.
-		if s.atSlot != nil && !shared {
-			s.occupy(from, to, true)
+		// One interview takes one room however many recruiters sit in it,
+		// which is why this is outside the loop, and so does a sitting,
+		// however many candidates sit in it.
+		if !shared {
+			s.takeRoom(iv, from, to)
 		}
 
 		if s.fixFirst != nil {
@@ -5475,6 +5500,10 @@ func (s *searcher) amongOthers(o, t int) bool {
 		}
 	}
 
+	if s.count != nil && !joined && !s.count.fits(o, t, t+opt.length) {
+		return false
+	}
+
 	return s.inOrder(opt.candidate, t, opt.length)
 }
 
@@ -5841,6 +5870,10 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 		// which is why this is counted here and not in the loop above.
 		if s.atSlot != nil && !shared {
 			s.occupy(pl.start, pl.start+opt.length, busy)
+		}
+
+		if s.count != nil && !shared {
+			s.count.count(s.count.kind[pl.option], pl.start, pl.start+opt.length, busy)
 		}
 	}
 
@@ -6306,7 +6339,7 @@ func winner(searchers []*searcher) *searcher {
 }
 
 func (s *searcher) snapshot() solution {
-	return solution{plans: slices.Clone(s.plans), score: s.score()}
+	return solution{plans: slices.Clone(s.plans), score: s.score(), rooms: s.rooming}
 }
 
 // evaluate sets the scores of sched, a schedule of s whose internal score is
@@ -6394,6 +6427,7 @@ func (s *searcher) schedule() *Schedule {
 	}
 
 	sortInterviews(sched.Interviews)
+	s.showRooms(sched)
 
 	for r := range held {
 		if !held[r] {
@@ -6405,6 +6439,8 @@ func (s *searcher) schedule() *Schedule {
 
 			if in.outOfReach(r) {
 				sched.OutOfReach = append(sched.OutOfReach, r)
+			} else if in.unhoused[r] {
+				sched.NoRoom = append(sched.NoRoom, r)
 			}
 		}
 	}

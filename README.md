@@ -345,7 +345,9 @@ candidates:
 | `organisations.<name>.meet` | mandatory | the meetings of the organisation, written as a candidate's `meet` |
 | `organisations.<name>.priority` | 1 | the priority of the organisation as a whole |
 | `max-joint-size` | `0` | most meetings held together in a joint interview, that is most recruiters when each comes alone; a jury counts for one (`0`: no limit) |
-| `rooms` | `0` | most interviews at the same time, whoever attends them: the rooms, tables or booths there are (`0`: no limit) |
+| `rooms` | `0` | most interviews at the same time, whoever attends them: the rooms, tables or booths there are (`0`: no limit); or the rooms by name, with how many people they hold and when (see below) |
+| `rooms.<name>.seats` | no limit | how many people the room holds, the recruiters included; `Monet: 3` is short for `Monet: {seats: 3}` |
+| `rooms.<name>.availability` | every day, all day | when the room may be used, every day or by date |
 | `break-spread` | none | how far the recruiters' numbers of breaks may differ, among those with at least two interviews (`2`: nobody waits more than two times more often than anybody else); none: no limit |
 | `precedences` | none | candidates to hold in order: pairs of names, `[[a, b], [a, c]]` asking for `a` to be over before `b` and before `c` begin (see below) |
 | `apart` | none | candidates who never sit together with a recruiter who has a `capacity`: groups of names, `[[a, b], [c, d, e]]` |
@@ -455,6 +457,30 @@ attends them: the rooms, tables or booths there are. Nothing else bounds
 it, so twenty recruiters free at ten o'clock are all met at ten o'clock
 unless the file says otherwise — right when everybody receives in their own
 office, wrong in a hall with four tables. `0`, the default, is no cap.
+
+Rooms that are not alike have names, and how many people each holds, **the
+recruiters included**: a candidate before two people needs three seats. A
+room may have its own hours, every day or by date, written as everywhere
+else. The program then tells the room of each interview, on the screen, on
+the page to print, in the table (column `room`) and in the plan (`room:
+Hopper`).
+
+```yaml
+rooms:
+  Hopper: {seats: 5, availability: 09:00-12:00}   # somebody else has it in the afternoon
+  Monet: 3                                        # three people, all day
+  Yard:                                           # anybody, all day
+```
+
+No interview is ever held without a room that holds everybody until its
+end. Rooms are given last, so that the recruiters change rooms as little as
+it finds; they do not weigh on the objectives. A sitting (see `capacity`)
+takes a room for everybody it may receive, however many come. An
+appointment announced (`fixed: true`) keeps the room written in the plan,
+and the others keep theirs when they can. When that room is no longer in
+the file, the appointment stays and another room is given, which a note says. A room has nothing to do with
+`place`, which is for the journeys. Full example:
+[a day of interviews in three rooms](example/rooms.yaml).
 
 **The same waiting for everybody.** `break-spread` bounds the difference
 between the recruiter left waiting most often and the one left waiting

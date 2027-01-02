@@ -448,7 +448,17 @@ func (pg *page) appointment(v view, iv planning.Interview) {
 		}
 	}
 
-	if place := pg.p.PlaceOf(iv); place != "" {
+	place := pg.p.PlaceOf(iv)
+
+	if iv.Room > 0 && iv.Room <= len(pg.p.Rooms) {
+		if place != "" {
+			place += ", "
+		}
+
+		place += pg.p.Rooms[iv.Room-1].Name
+	}
+
+	if place != "" {
 		pg.raw(` <span class="place">`)
 		pg.text(place)
 		pg.raw("</span>")

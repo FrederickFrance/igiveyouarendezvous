@@ -103,7 +103,10 @@ has defaults):
 - `rooms`: the most interviews at the same time, whoever attends them: the
   rooms, tables or booths there are. Nothing else bounds it, so give it for
   a hall or a fair ("four tables", `rooms: 4`) and leave it out when
-  everybody receives in their own office.
+  everybody receives in their own office. When the rooms have names, sizes
+  or hours, write them instead: `rooms: {Hopper: {seats: 5, availability:
+  09:00-12:00}, Monet: 3, Yard: }`, the seats counting everybody in the
+  room, recruiters included.
 - `break-spread`: how far the recruiters' numbers of breaks may differ,
   among those with at least two interviews. It is a hard constraint: with
   `break-spread: 2` nobody waits more than two times more often than

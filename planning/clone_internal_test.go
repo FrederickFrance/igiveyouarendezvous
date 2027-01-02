@@ -25,6 +25,7 @@ func TestACopyOfAScheduleSharesNothingWithIt(t *testing.T) {
 			Unscheduled: []int{6, 7},
 			Impossible:  []int{6},
 			OutOfReach:  []int{6},
+			NoRoom:      []int{6},
 			Scores:      []Score{{Value: 8, Proven: true, Bound: 9}},
 			Step:        5 * time.Minute,
 		}
@@ -44,7 +45,7 @@ func TestACopyOfAScheduleSharesNothingWithIt(t *testing.T) {
 	require.Equal(t, s, c)
 
 	c.Interviews[0].Recruiters[0], c.Interviews[0].Requests[0], c.Interviews[0].Start = 90, 91, 0
-	c.Unscheduled[0], c.Impossible[0], c.OutOfReach[0] = 92, 93, 94
+	c.Unscheduled[0], c.Impossible[0], c.OutOfReach[0], c.NoRoom[0] = 92, 93, 94, 98
 	c.Absent.Recruiters[0], c.Absent.Candidates[0] = 95, 96
 	c.Scores[0].Value = 97
 

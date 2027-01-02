@@ -457,6 +457,10 @@ func (s *searcher) hold(_ int, pl placed, busy bool) {
 	if s.atSlot != nil {
 		s.occupy(pl.start, pl.start+opt.length, busy)
 	}
+
+	if s.count != nil {
+		s.count.count(s.count.kind[pl.option], pl.start, pl.start+opt.length, busy)
+	}
 }
 
 // quickest is nextFree for a busy day: it returns the earliest start of

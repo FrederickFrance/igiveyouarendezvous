@@ -7,6 +7,36 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.87.0] - 2027-01-02 "Basil Fawlty" 🛎️
+
+The rooms have names, sizes and hours, and each interview is told its own.
+
+### Added
+
+- **Rooms by name.** `rooms` still takes a number, the most interviews held at
+  once. It now takes the rooms too, with how many people each holds,
+  recruiters included, and when it may be used: `rooms: {Hopper: {seats: 5,
+  availability: 09:00-12:00}, Monet: 3, Yard: }`. Each interview gets a room
+  that holds everybody until its end, never two at once in one, and the
+  recruiters change rooms as little as the program finds. The room is told on the
+  screen, on the page to print, in the table and in the plan, where an
+  appointment already announced keeps it.
+- **Meetings that no room holds are told apart** from those of people who are
+  never free together, and `-check` tells the recruiters who need a larger
+  room than there is, and the rooms that are never free.
+- **An example**: [a day of interviews in three rooms](example/rooms.yaml),
+  also in the demo.
+
+### Fixed
+
+- `-check` counted the members of a panel one after the other, and could say
+  of a candidate that they were free for no longer than what they were asked
+  to attend, when they had time left.
+
+For the library: `Problem.Rooms`, `Interview.Room`, `Schedule.NoRoom`. In
+the package `config`, `File.Rooms` is no longer a number: it is in
+`File.Rooms.Count`.
+
 ## [0.86.0] - 2027-01-02 "Velma Dinkley" 🔍
 
 `-check` tells, before anything is planned, when there is not enough time for

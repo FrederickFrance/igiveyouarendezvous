@@ -48,8 +48,9 @@ func (d Doubt) String() string {
 
 // Doubts returns what looks like a mistake in the problem without being
 // one, in a stable order: the journeys first, then the availabilities, then
-// the people, then the sittings, then the guests, then the teams, then the objectives listed
-// where they hold the meetings back, then the gaps the grid does not hold.
+// the people, then the sittings, the rooms, the guests and the teams, then
+// the objectives listed where they hold the meetings back, then the gaps
+// the grid does not hold.
 // It returns nothing for a problem that does not hold together — that is
 // what [Problem.Validate] is for, and it comes first.
 //
@@ -75,6 +76,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.precedenceDoubts(o)...)
 	out = append(out, p.peopleDoubts()...)
 	out = append(out, p.tableDoubts()...)
+	out = append(out, p.roomDoubts(o)...)
 	out = append(out, p.guestDoubts(o)...)
 	out = append(out, p.teamDoubts(o)...)
 	out = append(out, p.optionalTeamDoubts(o)...)
@@ -1383,14 +1385,26 @@ func (p *Problem) roomDoubt(c int, o Options) []Doubt {
 }
 
 // interviews returns the length of each interview candidate c is asked to
-// attend: one for everybody at once when Together, one per meeting, and one
-// per request held on its own, a choice counting for its shortest
+// attend (see gatherings).
+func (p *Problem) interviews(c int, o Options) []time.Duration {
+	var lengths []time.Duration
+
+	for _, requests := range p.gatherings(c, o) {
+		lengths = append(lengths, p.length(requests, o))
+	}
+
+	return lengths
+}
+
+// gatherings returns the requests of each interview candidate c is asked to
+// attend: one for everybody at once when Together, one per meeting, one per
+// panel, and one per request held on its own, a choice counting for its shortest
 // alternative. Joint groups may still gather some of them, which only
 // shortens the total.
-func (p *Problem) interviews(c int, o Options) []time.Duration {
-	var alone []time.Duration
+func (p *Problem) gatherings(c int, o Options) [][]int {
+	var alone [][]int
 
-	meetings := map[int][]int{}
+	meetings, panels := map[int][]int{}, map[int][]int{}
 
 	var own []int
 
@@ -1422,7 +1436,15 @@ func (p *Problem) interviews(c int, o Options) []time.Duration {
 		case req.Meeting != 0:
 			meetings[req.Meeting] = append(meetings[req.Meeting], r)
 		default:
-			alone = append(alone, p.requestDuration(r, o))
+			// The members of a panel are met at once.
+			k := p.panelOf(req.Recruiter)
+			if k < 0 || req.Choice > 0 || len(req.With) > 0 {
+				alone = append(alone, []int{r})
+
+				continue
+			}
+
+			panels[k] = append(panels[k], r)
 		}
 	}
 
@@ -1430,11 +1452,15 @@ func (p *Problem) interviews(c int, o Options) []time.Duration {
 	case len(own) == 0:
 		return nil
 	case p.Candidates[c].Together:
-		return []time.Duration{p.length(own, o)}
+		return [][]int{own}
 	}
 
 	for _, m := range slices.Sorted(maps.Keys(meetings)) {
-		alone = append(alone, p.length(meetings[m], o))
+		alone = append(alone, meetings[m])
+	}
+
+	for _, k := range slices.Sorted(maps.Keys(panels)) {
+		alone = append(alone, panels[k])
 	}
 
 	return alone

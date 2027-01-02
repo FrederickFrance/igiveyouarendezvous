@@ -199,6 +199,7 @@ func TestTheDemoKnowsEveryConclusion(t *testing.T) {
 		"Impossible, available at no time of the period:",
 		"Impossible, never free together long enough:",
 		"Impossible, never free together long enough once the journey from where the day starts, or to where it ends, is counted (starts-at, ends-at):",
+		"Impossible, no room holds everybody and is free when they are:",
 	} {
 		require.Contains(t, string(program), line, "the program no longer prints this: the test is out of date")
 		requireRecognised(t, string(demo), line)

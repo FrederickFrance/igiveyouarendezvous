@@ -28,6 +28,8 @@
 //	  team 1: {members: [recruiter 1, recruiter 2, recruiter 3], required: [recruiter 1]}
 //	max-joint-size: 0         # most meetings in a joint interview, a jury counting for one (0: no limit)
 //	rooms: 0                  # interviews that can be held at once (0: no limit)
+//	                          # or the rooms by name, with how many people they hold, the recruiters included:
+//	                          #   rooms: {Hopper: 4, Monet: {seats: 2, availability: 09:00-12:00}}
 //	break-spread:             # how far the recruiters' break counts may differ (none: no limit)
 //	objectives: [priorities, meetings, recruiters, recruiter-half-days, interviews, recruiter-span]
 //	recruiters:
@@ -114,7 +116,8 @@ type File struct {
 	// the meetings of the organisation: any one of them may hold each.
 	Organisations Named[Organisation] `yaml:"organisations"`
 	MaxJointSize  int                 `yaml:"max-joint-size"`
-	Rooms         int                 `yaml:"rooms"`
+	// Rooms is how many interviews can be held at once, or the rooms.
+	Rooms Rooms `yaml:"rooms"`
 	// Precedences order candidates against each other, as pairs of their
 	// names: [a, b] asks for a to be over before b begins.
 	Precedences [][]string `yaml:"precedences"`
@@ -333,7 +336,7 @@ var problemKeys = shape{
 	"one-of":        nil,
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
-	"rooms":         nil, "break-spread": nil, "precedences": nil, "apart": nil,
+	"rooms":         {"*": {"seats": nil, "availability": nil}}, "break-spread": nil, "precedences": nil, "apart": nil,
 	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil}},
 	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "seats": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
@@ -574,6 +577,31 @@ func on(a Availability, dates []string) ([]planning.Interval, bool, error) {
 	return out, true, nil
 }
 
+// start sets the first day of new interviews in o, and returns its date, ""
+// without dates.
+func (f *File) start(dates []string, o *planning.Options) (string, error) {
+	if f.NotBefore == "" {
+		if len(dates) == 0 {
+			return "", nil
+		}
+
+		return dates[0], nil
+	}
+
+	d := slices.Index(dates, string(f.NotBefore))
+
+	switch {
+	case len(dates) == 0:
+		return "", fmt.Errorf("not-before: %s needs a period to plan, from and to", f.NotBefore)
+	case d < 0:
+		return "", fmt.Errorf("not-before: %s is out of the period, from %s to %s", f.NotBefore, dates[0], dates[len(dates)-1])
+	}
+
+	o.NotBefore = d
+
+	return string(f.NotBefore), nil
+}
+
 // Problem returns the problem and the options of the period from from to to
 // (DateLayout, both included; to may be empty for one day). Without from,
 // it plans one day without date, which needs no availability by date.
@@ -593,7 +621,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		MinGap:       planning.Gap(f.MinGap),
 		MaxGap:       planning.Gap(f.MaxGap),
 		MaxJointSize: f.MaxJointSize,
-		Rooms:        f.Rooms,
+		Rooms:        f.Rooms.Count,
 		BreakSpread:  f.BreakSpread,
 	}
 
@@ -603,22 +631,9 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		}
 	}
 
-	first := "" // the first date of new interviews
-	if len(dates) > 0 {
-		first = dates[0]
-	}
-
-	if f.NotBefore != "" {
-		d := slices.Index(dates, string(f.NotBefore))
-
-		switch {
-		case len(dates) == 0:
-			return nil, o, fmt.Errorf("not-before: %s needs a period to plan, from and to", f.NotBefore)
-		case d < 0:
-			return nil, o, fmt.Errorf("not-before: %s is out of the period, from %s to %s", f.NotBefore, dates[0], dates[len(dates)-1])
-		}
-
-		o.NotBefore, first = d, string(f.NotBefore)
+	first, err := f.start(dates, &o) // the first date of new interviews
+	if err != nil {
+		return nil, o, err
 	}
 
 	for _, name := range f.Objectives {
@@ -631,6 +646,10 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 	}
 
 	p := &planning.Problem{}
+	if p.Rooms, err = f.Rooms.rooms(dates); err != nil {
+		return nil, o, err
+	}
+
 	recruiters := map[string]int{}
 	candidates := map[string]int{}
 

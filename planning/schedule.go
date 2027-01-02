@@ -26,6 +26,10 @@ type Interview struct {
 	// in a schedule given, it is the first desk free for the interview once
 	// those of the others given are placed (see desks).
 	Desk int
+	// Room is the room where the interview is held, from 1, among
+	// Problem.Rooms; zero without rooms. Zero in a schedule given, with
+	// rooms, it is one the search finds, and Check finds that there is one.
+	Room int
 }
 
 // Score is the value reached on one objective, or on one level of
@@ -84,6 +88,10 @@ type Schedule struct {
 	// enough, but not once the journey from where a recruiter starts the
 	// day, or to where they end it, is counted (see Recruiter.Bases).
 	OutOfReach []int
+	// NoRoom lists the impossible requests that the rooms alone forbid:
+	// everybody is free together long enough, but no room that holds them
+	// all is (see Problem.Rooms).
+	NoRoom []int
 	// Absent lists the people, as indexes of their requests' recruiters and
 	// candidates, who are available at no time of the period (on the open
 	// days, within the hours of the day, outside the breaks): their
@@ -281,6 +289,10 @@ func checkRules(p *Problem, opts Options, s *Schedule) error {
 	}
 
 	if err := checkRooms(p, o, s); err != nil {
+		return err
+	}
+
+	if err := checkNamedRooms(p, o, s); err != nil {
 		return err
 	}
 

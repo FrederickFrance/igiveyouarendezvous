@@ -504,10 +504,10 @@ func printImpossible(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 	// A meeting may be out of reach for a journey alone, from where a
 	// recruiter starts the day or to where they end it: said apart, so
 	// that nobody looks for hours that do not meet when they do.
-	lines := [2]struct {
+	lines := [3]struct {
 		never map[int][]string
 		order []int
-	}{{never: map[int][]string{}}, {never: map[int][]string{}}}
+	}{{never: map[int][]string{}}, {never: map[int][]string{}}, {never: map[int][]string{}}}
 
 	for _, r := range impossible {
 		req := p.Requests[r]
@@ -518,6 +518,8 @@ func printImpossible(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		line := &lines[0]
 		if slices.Contains(s.OutOfReach, r) {
 			line = &lines[1]
+		} else if slices.Contains(s.NoRoom, r) {
+			line = &lines[2]
 		}
 
 		if _, ok := line.never[req.Candidate]; !ok {
@@ -529,7 +531,7 @@ func printImpossible(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 		}
 	}
 
-	for i, opening := range []string{"Impossible, never free together long enough:", impossibleFar} {
+	for i, opening := range []string{"Impossible, never free together long enough:", impossibleFar, impossibleRoom} {
 		var parts []string
 
 		for _, c := range lines[i].order {
@@ -548,6 +550,9 @@ func printImpossible(w io.Writer, p *planning.Problem, s *planning.Schedule) {
 //
 //nolint:lll // one line, to be found as it is printed
 const impossibleFar = "Impossible, never free together long enough once the journey from where the day starts, or to where it ends, is counted (starts-at, ends-at):"
+
+// impossibleRoom opens the line of the meetings that no room can hold.
+const impossibleRoom = "Impossible, no room holds everybody and is free when they are:"
 
 // withAbsent tells whether meeting req is impossible because it is held
 // with an absent recruiter: in a meeting of everybody at once (together),
@@ -818,11 +823,16 @@ func progressText(scores []planning.Score) string {
 }
 
 // interviewRecruiters names the recruiters of interview iv, with its desk
-// when its recruiter holds interviews at several: "Acme (desk 2)".
+// when its recruiter holds interviews at several: "Acme (desk 2)", and its
+// room when the rooms have names: "Alice + Bruno, in Hopper".
 func interviewRecruiters(p *planning.Problem, iv planning.Interview) string {
 	names := recruiterNames(p, iv.Recruiters)
 	if iv.Desk > 0 {
 		names += fmt.Sprintf(" (desk %d)", iv.Desk)
+	}
+
+	if iv.Room > 0 && iv.Room <= len(p.Rooms) {
+		names += ", in " + p.Rooms[iv.Room-1].Name
 	}
 
 	return names

@@ -622,6 +622,10 @@ func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period
 		}
 	}
 
+	for _, gone := range plan.Rehoused {
+		fmt.Fprintf(stderr, "note: %s\n", gone)
+	}
+
 	dropped := slices.Clone(plan.Dropped)
 	for _, d := range cleaned.Dropped {
 		dropped = append(dropped, fmt.Sprintf("%s %s with %s: %s", pe.when(planning.Interval{Start: d.Interview.Start, End: d.Interview.End}),

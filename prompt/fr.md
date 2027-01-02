@@ -112,7 +112,10 @@ a des valeurs par défaut) :
   les participants : les salles, les tables ou les stands dont on dispose.
   Rien d'autre ne le borne, donc donne-le pour un hall ou un salon
   (« quatre tables », `rooms: 4`) et omets-le quand chacun reçoit dans son
-  bureau.
+  bureau. Quand les salles ont un nom, une taille ou des horaires, écris-les
+  plutôt : `rooms: {Hopper: {seats: 5, availability: 09:00-12:00}, Monet: 3,
+  Cour: }`, les places comptant tout le monde dans la salle, recruteurs
+  compris.
 - `break-spread` : l'écart maximal entre les nombres de pauses des
   recruteurs, parmi ceux qui ont au moins deux entretiens. C'est une
   contrainte dure : avec `break-spread: 2`, personne n'attend plus de deux

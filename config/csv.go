@@ -69,6 +69,10 @@ func writeCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from strin
 		header = slices.Insert(slices.Clone(header), len(header)-1, "desk")
 	}
 
+	if len(p.Rooms) > 0 { // and its room (see planning.Interview.Room)
+		header = slices.Insert(slices.Clone(header), len(header)-1, "room")
+	}
+
 	if scores {
 		header = append(slices.Clone(header), "score")
 	}
@@ -113,6 +117,15 @@ func writeCSV(w io.Writer, p *planning.Problem, s *planning.Schedule, from strin
 			}
 
 			row = slices.Insert(row, len(row)-1, desk)
+		}
+
+		if len(p.Rooms) > 0 {
+			room := ""
+			if iv.Room > 0 {
+				room = cell(p.Rooms[iv.Room-1].Name)
+			}
+
+			row = slices.Insert(row, len(row)-1, room)
 		}
 
 		if scores {
