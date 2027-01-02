@@ -202,6 +202,10 @@ the name and **Find stand-ins**. The candidates keep their times; the text
 output says who receives them, and whom nobody can receive. **What if?** tells
 the same of each recruiter before it happens.
 
+**Somebody is not received?** Open **Why is somebody not received?** and give
+the name. The text output says what would be enough: somebody to call back, a
+recruiter there half an hour longer, one more room.
+
 ## 6. Common traps
 
 - **The default hours** are only `08:00-12:00`: always write `day`, such as

@@ -175,7 +175,10 @@
 // (Vieira et al., 2003). Giving the interviews of a recruiter who does not come
 // to others, at the times told (Replace), is the rerostering of nurses when one
 // is absent (Moz & Pato, 2003), held to one day and to the people who may stand
-// in. Several schedules to choose from, as good and really
+// in. Why a candidate is not received (Explain) is answered by the least change
+// that would have them received, a counterfactual explanation (Korikov & Beck,
+// 2021), where constraint programming first gave the constraints that cannot
+// hold together (Junker, 2004). Several schedules to choose from, as good and really
 // different (Differents), are the modelling to generate alternatives of Brill
 // et al. (1982). The scores the candidates
 // give the recruiters they choose among, and the regret, are those of the
@@ -260,8 +263,16 @@
 //   - Held, M., & Karp, R. M. (1970). The traveling-salesman problem and
 //     minimum spanning trees. Operations Research, 18(6), 1138–1162.
 //     https://doi.org/10.1287/opre.18.6.1138
+//   - Junker, U. (2004). QuickXplain: Preferred explanations and relaxations for
+//     over-constrained problems. In Proceedings of the Nineteenth National
+//     Conference on Artificial Intelligence (pp. 167–172). AAAI Press.
 //   - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). Knapsack problems.
 //     Springer. https://doi.org/10.1007/978-3-540-24777-7
+//   - Korikov, A., & Beck, J. C. (2021). Counterfactual explanations via inverse
+//     constraint programming. In L. D. Michel (Ed.), 27th International
+//     Conference on Principles and Practice of Constraint Programming (CP 2021)
+//     (LIPIcs, Vol. 210, 35:1–35:16). Schloss Dagstuhl.
+//     https://doi.org/10.4230/LIPIcs.CP.2021.35
 //   - Kuhn, H. W. (1955). The Hungarian method for the assignment problem.
 //     Naval Research Logistics Quarterly, 2(1–2), 83–97.
 //     https://doi.org/10.1002/nav.3800020109

@@ -47,6 +47,10 @@
 //
 //	igiveyouarendezvous -start plan.yaml -away Ada -out plan.yaml week1.yaml
 //
+// And when a candidate is not received, -why tells what would be enough:
+//
+//	igiveyouarendezvous -start plan.yaml -why Zoe week1.yaml
+//
 // With -import, nothing is planned: the people of a table, from a
 // spreadsheet, a form or a poll of dates, are put in the problem file.
 //
@@ -139,6 +143,7 @@ type options struct {
 	imported                     importOptions
 	late                         lateOptions // the delay of the day (see -late)
 	away                         awayOptions // who does not come (see -away)
+	why                          []string    // the candidates whose absence is to be explained
 	different                    int         // how many schedules to choose from (see -different)
 	ics                          icsOptions  // the calendars of the schedule (see -ics)
 	timeout, patience            time.Duration
@@ -204,6 +209,11 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 
 		return nil
 	})
+	fs.Func("why", "with -start: tell why this candidate is not received, and what would be enough to receive them, the least change first; nothing else is planned (give it once for each)", func(name string) error {
+		o.why = append(o.why, name)
+
+		return nil
+	})
 	fs.StringVar(&o.away.on, "away-on", "", `with -away: when they are away, "2026-11-03" or "2026-11-03 10:20-18:00" (default: the whole period)`)
 	fs.BoolVar(&o.away.what, "if-away", false, "with -start: for each recruiter, how many of their appointments would be held all the same if they did not come, and by whom")
 	fs.StringVar(&o.csvPath, "csv", "", "write the schedule as a table to this file, one row per interview, for a spreadsheet")
@@ -264,6 +274,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	}
 
 	if err := o.checkAway(); err != nil {
+		return nil, err
+	}
+
+	if err := o.checkWhy(); err != nil {
 		return nil, err
 	}
 
@@ -434,8 +448,8 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		return checkProblem(stdout, f, p, opts, pe)
 	}
 
-	if run := o.onTheDay(); run != nil { // nothing is searched
-		return run(stdout, stderr, p, opts, pe)
+	if run := o.aboutStart(); run != nil { // nothing is planned
+		return run(ctx, stdout, stderr, p, opts, pe)
 	}
 
 	start, plan, rejected, err := loadStart(o, p, opts, pe, stderr)

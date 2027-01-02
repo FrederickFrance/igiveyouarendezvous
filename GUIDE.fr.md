@@ -212,6 +212,10 @@ le nom et **Trouver des remplaçants**. Les candidats gardent leurs heures ; la
 sortie texte dit qui les reçoit, et qui personne ne peut recevoir. **Et si… ?**
 dit la même chose de chaque recruteur avant que cela n'arrive.
 
+**Quelqu'un n'est pas reçu ?** Ouvrez **Pourquoi n'est-il pas reçu ?** et donnez
+le nom. La sortie texte dit ce qui suffirait : quelqu'un à rappeler, un
+recruteur présent une demi-heure de plus, une salle de plus.
+
 ## 6. Les pièges courants
 
 - **Les horaires par défaut** ne sont que `08:00-12:00` : écrivez toujours

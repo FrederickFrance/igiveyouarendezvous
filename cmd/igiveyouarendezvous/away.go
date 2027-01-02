@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -97,14 +98,17 @@ func (a awayOptions) times(pe period) ([]planning.Interval, error) {
 	return []planning.Interval{{Start: span.Start + shift, End: span.End + shift}}, nil
 }
 
-// onTheDay returns what sets a schedule again on the day itself, a delay or an
-// absence, when one is asked for.
-func (o *options) onTheDay() func(stdout, stderr io.Writer, p *planning.Problem, opts planning.Options, pe period) error {
+// aboutStart returns what is asked of the schedule given: to set it again on
+// the day itself, after a delay or an absence, or to explain it; nil when it is
+// to plan.
+func (o *options) aboutStart() func(ctx context.Context, stdout, stderr io.Writer, p *planning.Problem, opts planning.Options, pe period) error {
 	switch {
 	case o.late.given:
 		return o.runLate
 	case len(o.away.who) > 0 || o.away.what:
 		return o.runAway
+	case len(o.why) > 0:
+		return o.runWhy
 	}
 
 	return nil
@@ -112,7 +116,7 @@ func (o *options) onTheDay() func(stdout, stderr io.Writer, p *planning.Problem,
 
 // runAway gives the appointments of those who are away to their stand-ins, and
 // says who holds what.
-func (o *options) runAway(stdout, stderr io.Writer, p *planning.Problem, opts planning.Options, pe period) error {
+func (o *options) runAway(_ context.Context, stdout, stderr io.Writer, p *planning.Problem, opts planning.Options, pe period) error {
 	plan, err := o.readPlan(p)
 	if err != nil {
 		return err

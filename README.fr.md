@@ -268,6 +268,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-away "Ada"` | avec `-start` : Ada ne vient pas ; ceux qui peuvent la remplacer (`stand-ins`) tiennent ses rendez-vous aux heures annoncées (voir [plus bas](#suivre-arrêter-et-reprendre)). Une fois par absent |
 | `-away-on 2026-11-03` | avec `-away` : quand ils sont absents, un jour ou `"2026-11-03 10:20-18:00"` (par défaut : toute la période) |
 | `-if-away` | avec `-start` : pour chaque recruteur, combien de ses rendez-vous seraient tenus quand même s'il ne venait pas, et par qui |
+| `-why "Zoe"` | avec `-start` : pourquoi ce candidat n'est pas reçu, et ce qui suffirait pour qu'il le soit, le plus petit changement d'abord (voir [plus bas](#suivre-arrêter-et-reprendre)). Une fois par candidat |
 | `-fix-all` | avec `-start` : tous les candidats du fichier sont figés |
 | `-timeout 1m` | temps de calcul maximal |
 | `-patience 30s` | arrêt après ce temps sans amélioration (`0` : jusqu'au timeout) |
@@ -2153,6 +2154,44 @@ If one of them did not come, appointments held all the same, at the times told:
   Ada  2 of 3  (Bob 1, Cid 1)
 ```
 
+**Pourquoi Zoe n'est-elle pas reçue ?** Elle le demandera, et « la journée était
+pleine » n'est pas une réponse :
+
+```sh
+igiveyouarendezvous -start planning.yaml -why Zoe probleme.yaml
+```
+
+```
+Why Zoe is not received
+
+Who they are to meet:
+  Ada, 1h: there at the same time 09:00-10:00, but never free for 1h in a row
+
+What would be enough, any one of these:
+  - 1 candidate called back (Yan 10:00-11:00 with Ada, instead of 09:00-10:00 with Ada): Zoe 09:00-10:00 with Ada
+  - Zoe there 10:00-11:00 too: Zoe 10:00-11:00 with Ada
+  - Yan left out, and Zoe in their place
+```
+
+Chaque ligne suffit à elle seule, et chacune est un planning trouvé et vérifié :
+personne ne bouge, sauf ceux qu'elle nomme. Elles vont de celle qui demande le
+moins aux autres à celle qui demande le plus : une place qui reste ; des
+candidats à rappeler, le moins trouvé ; quelqu'un présent plus longtemps, une
+demi-heure d'abord, ou plusieurs quand un seul ne suffit pas ; une journée plus
+longue, pour ceux qui n'ont pas donné d'heures, ou pour les autres aussi quand
+personne ne suffit en restant plus longtemps dans la journée ; un recruteur au-delà de ses
+`max-meetings` ; une salle de plus ; une attente plus longue que
+`max-gap` ; et qui devrait laisser sa place. Les rendez-vous `fixed` ne bougent
+jamais. Avec `-out`, le planning qui la reçoit sans laisser personne est écrit, quand
+il y en a un.
+
+Quand aucun changement ne suffit à lui seul, il donne le plus petit ensemble
+trouvé de gens à rappeler et de candidats à laisser. Ce qui n'est pas listé n'a
+pas été trouvé, ce qui ne prouve pas qu'il n'y en a pas. Sur un gros fichier,
+cela prend quelques secondes, et davantage quand il y a des salles, qui lient
+tout le monde ; `-timeout` limite ce temps, et la réponse dit quand il a
+manqué : il reste alors peut-être à trouver, ou moins de gens à rappeler.
+
 **Bouger le moins possible.** Un candidat non fixé peut bouger : sur un
 problème inchangé, la recherche ne fait pas pire, passé une poignée de
 coups, mais dès que quelque
@@ -2494,7 +2533,10 @@ rappels, est la remise en état des emplois du temps de Lindahl et al.
 (2019) ; recaler dans le même ordre une journée en retard est le décalage à
 droite des ateliers (`-late` ; Vieira et al., 2003) ; confier à d'autres les
 rendez-vous d'un absent, aux heures annoncées, est la refonte du tableau de
-service des infirmières (`-away` ; Moz et Pato, 2003) ; plusieurs plannings
+service des infirmières (`-away` ; Moz et Pato, 2003) ; dire pourquoi quelqu'un
+n'est pas reçu par le plus petit changement qui suffirait est une explication
+contrefactuelle (`-why` ; Korikov et Beck, 2021), après les ensembles de
+contraintes qui ne tiennent pas ensemble (Junker, 2004) ; plusieurs plannings
 aussi bons et vraiment différents sont la modélisation pour engendrer des
 variantes de Brill et al. (1982). Les notes que les candidats donnent aux recruteurs
 parmi lesquels ils choisissent, et le regret, sont ceux du problème
@@ -2575,8 +2617,16 @@ des salons professionnels (Ernst et al., 2008).
 - Held, M., & Karp, R. M. (1970). The traveling-salesman problem and minimum
   spanning trees. *Operations Research, 18*(6), 1138–1162.
   https://doi.org/10.1287/opre.18.6.1138
+- Junker, U. (2004). QuickXplain: Preferred explanations and relaxations for
+  over-constrained problems. In *Proceedings of the Nineteenth National
+  Conference on Artificial Intelligence* (pp. 167–172). AAAI Press.
 - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). *Knapsack problems*.
   Springer. https://doi.org/10.1007/978-3-540-24777-7
+- Korikov, A., & Beck, J. C. (2021). Counterfactual explanations via inverse
+  constraint programming. In L. D. Michel (Ed.), *27th International
+  Conference on Principles and Practice of Constraint Programming (CP 2021)*
+  (LIPIcs, Vol. 210, 35:1–35:16). Schloss Dagstuhl.
+  https://doi.org/10.4230/LIPIcs.CP.2021.35
 - Kuhn, H. W. (1955). The Hungarian method for the assignment problem.
   *Naval Research Logistics Quarterly, 2*(1–2), 83–97.
   https://doi.org/10.1002/nav.3800020109
