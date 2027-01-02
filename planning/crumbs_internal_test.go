@@ -69,7 +69,7 @@ func TestTheCrumbsFollowTheMoves(t *testing.T) {
 	}
 
 	require.Positive(t, lost)
-	require.Greater(t, guided, 500)
+	require.Greater(t, guided, 100) // on a third of the seeds too (DEEP_FEW)
 }
 
 // On days of any length, the words of 64 slots that the count reads are
