@@ -606,6 +606,14 @@ type Options struct {
 	// agendas those the second keeps as they were. Nil leaves both counting
 	// nothing, and changes nothing else.
 	Previous *Schedule
+	// MostCalled caps the candidates to call back: those who have interviews
+	// in Previous and no longer have just those (see Problem.Called). It
+	// comes before every objective: the search returns a schedule that calls
+	// back more only when it has found none that keeps the cap, as when the
+	// interviews of some no longer hold. It starts best from that schedule
+	// (SearchOptions.Start). Nil is no cap. See CallBacks for what each call is
+	// worth.
+	MostCalled *int
 }
 
 // Noon separates the morning from the afternoon when there is no break.
@@ -932,6 +940,10 @@ func (p *Problem) check(o Options) error {
 	}
 
 	if err := p.checkRoomList(o); err != nil {
+		return err
+	}
+
+	if err := o.checkMostCalled(); err != nil {
 		return err
 	}
 

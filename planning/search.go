@@ -1188,7 +1188,13 @@ type searcher struct {
 	// they were, the fixed interviews counted apart in fixedHeldBy and
 	// fixedKeptBy. fixedAgendas is what the fixed candidates add to the
 	// total (see keepFixed). All nil without Options.Previous.
-	agendasAt                int
+	agendasAt int
+	// calledAt is the index of the candidates called back in crit, or -1:
+	// told[c] is how many interviews candidate c was told, and sameFixed the
+	// fixed candidates whose interviews are those (see Options.MostCalled).
+	calledAt                 int
+	told                     []int
+	sameFixed                int
 	prevOf, prevBy           []int
 	heldBy, keptBy           []int
 	fixedHeldBy, fixedKeptBy []int
@@ -1284,6 +1290,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		stayAt:        indexOf(in.crit, MinCandidateStays),
 		changesAt:     indexOf(in.crit, MinChanges),
 		agendasAt:     indexOf(in.crit, MinChangedAgendas),
+		calledAt:      slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.called }),
 		returnsAt:     slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.returns }),
 		brokenAt:      slices.IndexFunc(in.crit, func(cr criterion) bool { return cr.broken }),
 		invited:       make([][]int, nR),
@@ -2004,6 +2011,12 @@ func (s *searcher) bounds() []int {
 					b[i]--
 				}
 			}
+
+			continue
+		}
+
+		if cr.called {
+			b[i] = s.overCalled(s.fewestCalled())
 
 			continue
 		}
@@ -4658,6 +4671,7 @@ func (s *searcher) bestPlacementFrom(c int, from []placed) []placed {
 
 		s.vector(vec, c, n)
 		s.recruiterSharesOf(vec, cur)
+		s.freeToMove(vec)
 
 		share := s.shareAt(c, n.requests)
 
@@ -5149,8 +5163,8 @@ func (s *searcher) vectorOf(dst []int, c int, n *node, from, to int) {
 
 	for i := from; i < to; i++ {
 		cr := &s.crit[i]
-		if cr.required || cr.returns || cr.broken {
-			dst[i] = s.ownValue(*cr, c, *n)
+		if cr.own() {
+			dst[i] = s.ownValue(*cr, c, n)
 
 			continue
 		}
@@ -5226,7 +5240,11 @@ func (s *searcher) completeValue(cr criterion, c int, need uint64, n *node) int 
 // ownValue is what a placement counts on a criterion the search keeps for
 // itself: a required candidate with all they need, or nought for what is
 // counted over the guests' days, by score.
-func (s *searcher) ownValue(cr criterion, c int, n node) int {
+func (s *searcher) ownValue(cr criterion, c int, n *node) int {
+	if cr.called && s.asTold(c, n) {
+		return -1
+	}
+
 	if need := s.needMask[c]; cr.required && s.needed[c] && need != 0 && n.mask&need == need {
 		return -1
 	}
@@ -6113,7 +6131,7 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 	// The organisations complete are counted by score, once.
 	if s.org != nil {
 		for i, cr := range s.crit {
-			if countsCandidates(cr.obj) && !cr.required && !cr.returns && !cr.broken {
+			if countsCandidates(cr.obj) && !cr.own() {
 				dst[i] -= s.orgValue(cr, c, n.mask)
 			}
 		}
@@ -6224,6 +6242,10 @@ func (s *searcher) score() []int {
 
 	if s.brokenAt >= 0 {
 		score[s.brokenAt] = s.guestReturns(true, -1, nil)
+	}
+
+	if s.calledAt >= 0 {
+		score[s.calledAt] = s.overCalled(score[s.calledAt])
 	}
 
 	return score
@@ -6355,7 +6377,7 @@ func (s *searcher) evaluate(sched *Schedule, score []int) {
 	// the objectives (the continuous guests' returns, the required
 	// candidates) and after them (the guests' returns), and have no score.
 	own := 0
-	for own < len(s.crit) && (s.crit[own].required || s.crit[own].broken) {
+	for own < len(s.crit) && s.crit[own].own() {
 		own++
 	}
 

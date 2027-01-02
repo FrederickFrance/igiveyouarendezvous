@@ -30,7 +30,7 @@ type leastUse struct {
 // out of Score.Bound (see evaluate).
 func (s *searcher) useBounds(b []int) {
 	for i, cr := range s.crit {
-		if cr.required || cr.broken || cr.returns || !countsUse(cr.obj) {
+		if cr.own() || !countsUse(cr.obj) {
 			continue
 		}
 

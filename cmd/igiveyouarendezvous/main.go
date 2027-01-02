@@ -117,6 +117,7 @@ type options struct {
 	csvPath                      string
 	csvSeparator                 rune
 	page                         pageOptions // the page of the schedule (see -page)
+	callBack                     callBack    // how many may be called back (see -call-back)
 	timeout, patience            time.Duration
 	seed                         uint64
 	retime                       float64
@@ -169,6 +170,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.StringVar(&o.restPath, "rest", "", "write the problem file of what is left, without the candidates served, to this file (.yaml or .json)")
 	fs.StringVar(&o.outPath, "out", "", "write the schedule to this plan file (.yaml or .json), to resume from with -start")
 	fs.StringVar(&o.startPath, "start", "", "resume from the schedule of this plan file (written by -out)")
+	back := fs.String("call-back", "", "with -start: how many candidates may be called back, their appointments changed, at most (2), or what each call brings, from nobody (0-3; with -out plan.yaml, a plan for each: plan-0.yaml, plan-1.yaml…)")
 	fs.StringVar(&o.csvPath, "csv", "", "write the schedule as a table to this file, one row per interview, for a spreadsheet")
 
 	fs.StringVar(&o.page.path, "page", "", "write the schedule day by day to this file, a page to read on a phone, print or save as a PDF (.html)")
@@ -206,6 +208,14 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	var err error
 	if o.csvSeparator, err = config.ParseSeparator(*separator); err != nil {
 		return nil, fmt.Errorf("-csv-separator: %w", err)
+	}
+
+	if o.callBack, err = parseCallBack(*back); err != nil {
+		return nil, err
+	}
+
+	if err := o.checkCallBack(); err != nil {
+		return nil, err
 	}
 
 	if err := o.page.check(); err != nil {
@@ -371,7 +381,7 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		return checkProblem(stdout, f, p, opts, pe)
 	}
 
-	start, previous, rejected, err := loadStart(o, p, opts, pe, stderr)
+	start, plan, rejected, err := loadStart(o, p, opts, pe, stderr)
 	if err != nil {
 		return err
 	}
@@ -379,8 +389,11 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 	// The schedule of -start is also the one changes and changed-agendas
 	// compare with, as it was written, before the cleaning took out what no
 	// longer fits.
-	opts.Previous = previous
-	replanningNotes(stderr, opts.Objectives, previous != nil)
+	if plan != nil {
+		opts.Previous = plan.Schedule
+	}
+
+	replanningNotes(stderr, opts.Objectives, plan != nil)
 
 	limited, cancel := context.WithTimeout(ctx, o.timeout)
 	defer cancel()
@@ -390,7 +403,19 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		so.Progress = bestReporter(o, p, pe, so.Progress)
 	}
 
-	s, err := planning.Search(limited, p, opts, so)
+	if o.callBack.list {
+		if err := o.runCallBacks(limited, stdout, p, opts, so, pe, plan.Written); err != nil {
+			return err
+		}
+
+		if ctx.Err() != nil {
+			return errInterrupted
+		}
+
+		return withAlerts(stdout, p, start, pe, rejected)
+	}
+
+	s, err := o.plan(limited, p, opts, so, plan)
 	interrupted := ctx.Err() != nil
 
 	switch {
@@ -418,6 +443,12 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 
 	printSchedule(stdout, p, s, pe, o.scoresShown)
 
+	if o.callBack.given {
+		back := p.Called(plan.Written.Schedule, s)
+		fmt.Fprintf(stdout, "\n%s called back\n", count(len(back), "candidate"))
+		printCalled(stdout, p, plan.Written, s, back, pe)
+	}
+
 	if err := o.writeFiles(f, p, s, pe); err != nil {
 		return err
 	}
@@ -437,6 +468,33 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 	}
 
 	return nil
+}
+
+// plan searches for the schedule, within the calls of -call-back when it is
+// given.
+func (o *options) plan(ctx context.Context, p *planning.Problem, opts planning.Options, so planning.SearchOptions, start *config.Plan) (*planning.Schedule, error) {
+	if !o.callBack.given {
+		return planning.Search(ctx, p, opts, so)
+	}
+
+	opts.Previous = start.Written.Schedule // what people were told, those who are gone included
+
+	back, err := planning.CallBackAtMost(ctx, p, opts, so, o.callBack.most)
+
+	return back.Schedule, err
+}
+
+// withAlerts prints the fixed appointments that no longer hold, and returns
+// the error that tells there are some; nil without any.
+func withAlerts(w io.Writer, p *planning.Problem, s *planning.Schedule, pe period, gone []rejected) error {
+	if len(gone) == 0 {
+		return nil
+	}
+
+	fmt.Fprintln(w)
+	printAlerts(w, p, s, pe, gone)
+
+	return errAlerts
 }
 
 // loadProblem reads the problem file, for the period of the flags or of the
@@ -576,7 +634,7 @@ func replanningNotes(w io.Writer, objectives []planning.Objective, withStart boo
 // loadStart reads the plan file of -start and cleans it against the problem;
 // it returns it cleaned, as it was read, and the fixed plans that no longer
 // hold.
-func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period, stderr io.Writer) (*planning.Schedule, *planning.Schedule, []rejected, error) {
+func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period, stderr io.Writer) (*planning.Schedule, *config.Plan, []rejected, error) {
 	if o.startPath == "" {
 		if o.fixAll {
 			return nil, nil, nil, errors.New("-fix-all fixes the appointments of the -start file: give one")
@@ -645,7 +703,7 @@ func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period
 		fmt.Fprintln(stderr, "  "+d)
 	}
 
-	return cleaned.Schedule, plan.Schedule, alerts, nil
+	return cleaned.Schedule, plan, alerts, nil
 }
 
 // moveProfile returns the profile of the search: the one of

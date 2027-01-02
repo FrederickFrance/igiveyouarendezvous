@@ -69,7 +69,7 @@ func (p *Problem) Outlook(given Options) (Outlook, error) {
 	out := Outlook{Pairs: s.ofPairs(), Short: s.shortages()}
 
 	for i, cr := range s.crit {
-		if cr.required || cr.broken || cr.returns {
+		if cr.own() {
 			continue
 		}
 

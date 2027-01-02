@@ -1033,3 +1033,39 @@ func TestTheChangesOfDesksAsEvaluated(t *testing.T) {
 		require.Equal(t, s.Interviews, again.Interviews, "seed %d", seed)
 	}
 }
+
+// A recruiter who is gone is not taken for the second desk of another: the
+// interview they held is changed, whoever holds it now.
+func TestSomeoneGoneIsNobodysSecondDesk(t *testing.T) {
+	t.Parallel()
+
+	const gone = 2 // past the two recruiters of the problem
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Ada", Desks: 2}, {Name: "Bob"}},
+		Candidates: []planning.Candidate{{Name: "a"}, {Name: "b"}},
+		Requests:   []planning.Request{{Candidate: 0, Recruiter: 0}, {Candidate: 1, Recruiter: 0}},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(9, 0), End: clock(10, 0)}}, Duration: time.Hour,
+		Objectives: []planning.Objective{planning.MaxMeetings, planning.MinChanges},
+		Previous: &planning.Schedule{Interviews: []planning.Interview{
+			{Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: clock(9, 0), End: clock(10, 0)},
+			{Candidate: 1, Recruiters: []int{gone}, Start: clock(9, 0), End: clock(10, 0)},
+		}},
+	}
+
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Seed: 1, Iterations: 300, Workers: 1})
+	require.NoError(t, err)
+	require.Len(t, s.Interviews, 2)
+	require.Equal(t, 1, s.Scores[1].Value, "b no longer meets who they were to meet")
+	require.Equal(t, []int{gone}, o.Previous.Interviews[1].Recruiters, "the schedule given is left as it was")
+
+	scores, err := planning.Evaluate(p, o, s)
+	require.NoError(t, err)
+	require.Equal(t, 1, scores[1].Value)
+
+	cleaned, err := planning.Clean(p, o, s)
+	require.NoError(t, err)
+	require.Equal(t, 1, cleaned.Schedule.Scores[1].Value)
+}

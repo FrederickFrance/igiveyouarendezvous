@@ -241,6 +241,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-csv-separator ";"` | the separator of the table: `,` (default), `;` (what Excel expects in French) or `tab` |
 | `-show-scores screen` | show the scores the candidates give what they get (`choose`): `screen`, `csv` (a column of the table of `-csv`) or `both`; none by default, they are the candidates' own |
 | `-start plan.yaml` | start from this schedule instead of from scratch (see below) |
+| `-call-back 0-3` | with `-start`: what calling candidates back is worth, from nobody to three; `-call-back 2`: a schedule with two at most (see [below](#following-stopping-and-resuming)) |
 | `-fix-all` | with `-start`: every candidate of the file is fixed |
 | `-timeout 1m` | maximum computing time |
 | `-patience 30s` | stop after this long without improvement (`0`: until the timeout) |
@@ -1802,6 +1803,41 @@ nothing new is planned before Wednesday, so C, whose interview fell on
 Monday, and N are planned from Wednesday on. X comes as an alert (exit code
 2): a reminder to cancel their appointments left.
 
+**What a call back is worth.** Somebody withdraws from a schedule already
+announced. Left as it is, it has a hole; planned again, it may be better, at
+the price of calling back half of the candidates. Take them out of the
+problem file, then ask what each call brings:
+
+```sh
+igiveyouarendezvous -start plan.yaml -call-back 0-3 -out new.yaml problem.yaml
+```
+
+The program gives the best schedule it finds when nobody is called back,
+then those that one call, two and three make better, with who is called,
+their new appointments and their old ones:
+
+```
+Nobody called back
+  meetings 41, recruiter-breaks 6
+  the plan: new-0.yaml
+
+1 candidate called back
+  meetings 42, recruiter-breaks 5
+    Alix: 09:30-10:00 with Ada, instead of 09:00-09:30 with Ada
+    Dan, new: 09:00-09:30 with Ada
+    to tell too, their day changes: Ada
+  the plan: new-1.yaml
+```
+
+A call that brings nothing is not proposed. Those whose appointments no
+longer hold, a recruiter being away for instance, are called in any case, and
+the calls you allow come on top. The recruiters to tell are those whose day
+is no longer what they were told, the one who loses an appointment
+included. With a number alone, `-call-back 1`, the program gives one
+schedule, with that many calls at most. A fixed candidate is never called:
+write `fixed: false` for those you accept to call. The time is shared between
+the schedules of the list.
+
 **Moving as little as possible.** A candidate who is not fixed may move: on
 an unchanged problem the search does no worse, given more than a handful of
 moves, but once anything has
@@ -2120,7 +2156,9 @@ minimax of equitable allocation, on the meetings of the candidates and of
 the recruiters, on the recruiters' time in interviews and on the regrets of
 the candidates (`fair-share`, `recruiter-fair-share`, `recruiter-load` and
 `regret`; Luss, 1999), and the minimal perturbation problem of timetabling
-(`changes`; Müller et al., 2005). The scores the candidates give the
+(`changes`; Müller et al., 2005); what each call back is worth, a schedule
+for each number of them, is the recovery of timetables by Lindahl et al.
+(2019). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
 assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
@@ -2203,6 +2241,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
   and generalized ejection chains for the vehicle routing problem with time
   windows. *INFORMS Journal on Computing, 19*(3), 443–457.
   https://doi.org/10.1287/ijoc.1060.0186
+- Lindahl, M., Stidsen, T., & Sørensen, M. (2019). Quality recovering of
+  university timetables. *European Journal of Operational Research, 276*(2),
+  422–435. https://doi.org/10.1016/j.ejor.2019.01.026
 - Luss, H. (1999). On equitable resource allocation problems: A
   lexicographic minimax approach. *Operations Research, 47*(3), 361–378.
   https://doi.org/10.1287/opre.47.3.361

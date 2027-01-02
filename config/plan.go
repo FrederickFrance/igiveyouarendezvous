@@ -107,6 +107,8 @@ type Plan struct {
 	// Rehoused tells which interviews were held in a room that is not in
 	// the problem any more: they are kept, and another room is found.
 	Rehoused []string
+	// Written is the plan as it was written, those who are gone included.
+	Written *Written
 }
 
 // Rejected is a fixed plan left out by ReadPlan.
@@ -207,6 +209,8 @@ func ReadPlan(data []byte, p *planning.Problem, fixAll bool) (*Plan, error) {
 			plan.Dropped = append(plan.Dropped, fmt.Sprintf("%s: %s", e.Name, unknown))
 		}
 	}
+
+	plan.Written = writtenPlan(p, &f, dates)
 
 	return plan, nil
 }

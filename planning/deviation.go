@@ -45,7 +45,7 @@ func (s *searcher) leads() bool {
 	first := -1
 
 	for i, proven := range s.proven(s.best.score) {
-		if cr := s.crit[i]; !cr.required && !cr.broken {
+		if cr := s.crit[i]; !cr.required && !cr.broken && !cr.called {
 			if first < 0 {
 				first = i
 			}
