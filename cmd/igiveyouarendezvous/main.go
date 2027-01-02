@@ -36,6 +36,11 @@
 // then:
 //
 //	igiveyouarendezvous -start plan.yaml -not-before 2026-11-04 -out plan.yaml week1.yaml
+//
+// With -import, nothing is planned: the people of a table, from a
+// spreadsheet, a form or a poll of dates, are put in the problem file.
+//
+//	igiveyouarendezvous -import answers.csv -into problem.yaml settings.yaml
 package main
 
 import (
@@ -104,10 +109,13 @@ type files struct {
 	// best, when set (online demo), receives every better schedule found:
 	// as printed, and as a plan file in JSON.
 	best func(text, plan, table, page string)
+	// folder makes the directory of -ics and lists the calendars it holds;
+	// nil in the demo, where a name with its directory is a name.
+	folder func(path string) ([]string, error)
 }
 
 // disk is the file system of the computer.
-var disk = files{read: os.ReadFile, write: writeDiskFile}
+var disk = files{read: os.ReadFile, write: writeDiskFile, folder: makeFolder}
 
 // options holds the command-line flags.
 type options struct {
@@ -118,6 +126,8 @@ type options struct {
 	csvSeparator                 rune
 	page                         pageOptions // the page of the schedule (see -page)
 	callBack                     callBack    // how many may be called back (see -call-back)
+	imported                     importOptions
+	ics                          icsOptions // the calendars of the schedule (see -ics)
 	timeout, patience            time.Duration
 	seed                         uint64
 	retime                       float64
@@ -137,6 +147,7 @@ type options struct {
 	// screen, in the table of -csv, or both (see -show-scores).
 	scoresShown, scoresInCSV bool
 	problem                  string // the problem file, or "" for stdin
+	stdinGiven               bool   // the problem file is "-", or the text of the demo
 	files                    files
 	// cpuProfile and memProfile are the files of the profiles of the run,
 	// for go tool pprof; none in the demo (see profileFlags).
@@ -177,6 +188,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.StringVar(&o.page.who, "page-for", "", "with -page: the page of one person alone, a recruiter or a candidate, to send them (default: everybody, each person's page one choice away)")
 	fs.StringVar(&o.page.title, "page-title", "", `with -page: its title (default: "Schedule")`)
 	fs.StringVar(&o.page.lang, "page-lang", "en", `with -page: the language of its words, "en" or "fr"`)
+	fs.StringVar(&o.ics.path, "ics", "", "write the appointments as calendars: in this directory, one file for each recruiter and each candidate, to send them; or, for a name in .ics, everybody's in one file")
+	fs.StringVar(&o.imported.table, "import", "", "read the people of this table, a CSV file from a spreadsheet, a form or a poll of dates, and put them in the problem file, which may hold the settings alone or not be given; nothing is planned (needs -into)")
+	fs.StringVar(&o.imported.into, "into", "", "with -import: the problem file to write (.yaml or .json); never one that is there already")
+	fs.StringVar(&o.imported.dates, "import-dates", "", `with -import: how its dates read, "dmy" (02/11 is in November) or "mdy" (in February), when the table does not tell`)
 	separator := fs.String("csv-separator", ",", `with -csv: the separator of the columns, "," or ";" (Excel in French, among others) or "tab"`)
 	shown := fs.String("show-scores", "", `show the scores the candidates give what they get (choose): "screen", "csv" (with -csv) or "both"; none by default, they are the candidates' own`)
 	fs.BoolVar(&o.fixAll, "fix-all", false, "with -start: keep every appointment of the file as it is (once they are announced)")
@@ -222,6 +237,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 		return nil, err
 	}
 
+	if err := o.imported.check(); err != nil {
+		return nil, err
+	}
+
 	switch *shown {
 	case "":
 	case "screen":
@@ -242,7 +261,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	case 0:
 	case 1:
 		if o.problem = fs.Arg(0); o.problem == "-" {
-			o.problem = ""
+			o.problem, o.stdinGiven = "", true
 		}
 	default:
 		return nil, fmt.Errorf("one problem file is expected, not %d (the flags go before it)", fs.NArg())
@@ -282,6 +301,7 @@ func (o *options) checkOutputs() error {
 
 	outputs := []struct{ flag, path string }{
 		{"-out", o.outPath}, {"-csv", o.csvPath}, {"-rest", o.restPath}, {"-page", o.page.path},
+		{"-ics", o.ics.path}, {"-into", o.imported.into},
 		{"-cpuprofile", o.cpuProfile}, {"-memprofile", o.memProfile},
 	}
 
@@ -367,13 +387,16 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		return nil
 	}
 
+	if o.imported.table != "" {
+		return o.importTable(stdin, stdout)
+	}
+
 	f, p, opts, pe, err := loadProblem(o, stdin, stderr)
 	if err != nil {
 		return err
 	}
 
-	// Before the search: a name nobody has would be told at its end.
-	if err := o.page.known(p); err != nil {
+	if err := o.checkFor(p, pe); err != nil {
 		return err
 	}
 
@@ -449,7 +472,7 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		printCalled(stdout, p, plan.Written, s, back, pe)
 	}
 
-	if err := o.writeFiles(f, p, s, pe); err != nil {
+	if err := o.writeFiles(f, p, s, pe, stderr); err != nil {
 		return err
 	}
 
@@ -468,6 +491,22 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 	}
 
 	return nil
+}
+
+// checkFor refuses the outputs the problem cannot give, before the search
+// rather than at its end: the page of a name nobody has, calendars without
+// dates. The demo asks for a calendar whatever the file: none, then.
+func (o *options) checkFor(p *planning.Problem, pe period) error {
+	err := o.ics.dated(pe)
+	if err != nil && o.files.folder != nil {
+		return err
+	}
+
+	if err != nil {
+		o.ics.path = ""
+	}
+
+	return o.page.known(p)
 }
 
 // plan searches for the schedule, within the calls of -call-back when it is
@@ -535,7 +574,7 @@ func loadProblem(o *options, stdin io.Reader, stderr io.Writer) (*config.File, *
 	given := f.Dates()
 	if len(dates) == 0 && len(given) > 0 {
 		return nil, nil, planning.Options{}, period{}, fmt.Errorf(
-			"availabilities are given by date (%s): choose the period with -from and -to, or the day with -date", abbreviate(given, maxListed))
+			"availabilities are given by date (%s): choose the period with -from and -to, or the day with -date", abbreviate(given))
 	}
 
 	if len(dates) > 0 {
@@ -580,11 +619,11 @@ func loadProblem(o *options, stdin io.Reader, stderr io.Writer) (*config.File, *
 			day = f.Day.String()
 		}
 
-		fmt.Fprintf(stderr, "note: no availability for %s: available whenever the day allows (%s)\n", abbreviate(without, maxListed), day)
+		fmt.Fprintf(stderr, "note: no availability for %s: available whenever the day allows (%s)\n", abbreviate(without), day)
 	}
 
 	if unnamed := f.PlacesWithoutJourney(); len(unnamed) > 0 {
-		fmt.Fprintf(stderr, "note: no journey names %s: the default, %s, applies (a typo?)\n", abbreviate(unnamed, maxListed), *f.Travel.Default)
+		fmt.Fprintf(stderr, "note: no journey names %s: the default, %s, applies (a typo?)\n", abbreviate(unnamed), *f.Travel.Default)
 	}
 
 	if o.objectives != "" {
@@ -835,9 +874,9 @@ func also(first, next func(planning.HistoryChange)) func(planning.HistoryChange)
 	}
 }
 
-// writeFiles writes the files asked for: the plan, the table, the page and
-// what is left to plan.
-func (o *options) writeFiles(f *config.File, p *planning.Problem, s *planning.Schedule, pe period) error {
+// writeFiles writes the files asked for: the plan, the table, the page, the
+// calendars and what is left to plan.
+func (o *options) writeFiles(f *config.File, p *planning.Problem, s *planning.Schedule, pe period, stderr io.Writer) error {
 	if o.outPath != "" {
 		if err := o.files.write(o.outPath, func(w io.Writer) error {
 			return config.WritePlan(w, p, s, o.from, o.to, config.FormatOf(o.outPath))
@@ -858,6 +897,12 @@ func (o *options) writeFiles(f *config.File, p *planning.Problem, s *planning.Sc
 		if err := o.files.write(o.page.path, func(w io.Writer) error {
 			return writePage(w, p, s, pe, o.page)
 		}); err != nil {
+			return err
+		}
+	}
+
+	if o.ics.path != "" {
+		if err := o.writeCalendars(p, s, pe, stderr); err != nil {
 			return err
 		}
 	}
@@ -908,20 +953,20 @@ func bestReporter(o *options, p *planning.Problem, pe period, next func(planning
 func writeDiskFile(path string, write func(io.Writer) error) error {
 	tmp := path + ".tmp"
 
-	f, err := os.Create(tmp) //nolint:gosec // the user names the file to write
+	f, err := os.Create(tmp) //nolint:gosec // the user names the file to write, or its directory (see fileOf)
 	if err != nil {
 		return err
 	}
 
 	if err := write(f); err != nil {
-		return errors.Join(err, f.Close(), os.Remove(tmp))
+		return errors.Join(err, f.Close(), os.Remove(tmp)) //nolint:gosec // see above
 	}
 
 	if err := f.Close(); err != nil {
-		return errors.Join(err, os.Remove(tmp))
+		return errors.Join(err, os.Remove(tmp)) //nolint:gosec // see above
 	}
 
-	return os.Rename(tmp, path)
+	return os.Rename(tmp, path) //nolint:gosec // see above
 }
 
 // periodName names a period for people: "2026-11-02 to 2026-11-06",
@@ -937,13 +982,13 @@ func periodName(from, to string) string {
 	}
 }
 
-// abbreviate joins at most n names.
-func abbreviate(names []string, n int) string {
-	if len(names) <= n {
+// abbreviate joins at most maxListed names.
+func abbreviate(names []string) string {
+	if len(names) <= maxListed {
 		return strings.Join(names, ", ")
 	}
 
-	return strings.Join(names[:n], ", ") + fmt.Sprintf(" and %d more", len(names)-n)
+	return strings.Join(names[:maxListed], ", ") + fmt.Sprintf(" and %d more", len(names)-maxListed)
 }
 
 // writeCSV writes the table of -csv, with the scores when -show-scores asks.

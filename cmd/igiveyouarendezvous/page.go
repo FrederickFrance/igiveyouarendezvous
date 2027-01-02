@@ -147,6 +147,25 @@ func viewOf(p *planning.Problem, name string) (view, error) {
 	return view{}, fmt.Errorf("-page-for: nobody is called %s, neither a recruiter nor a candidate", name)
 }
 
+// viewsOf returns the view of everyone: the recruiters, then the candidates
+// who are not recruiters too.
+func viewsOf(p *planning.Problem) []view {
+	views := make([]view, 0, len(p.Recruiters)+len(p.Candidates))
+
+	for _, r := range p.Recruiters {
+		v, _ := viewOf(p, r.Name) // of the problem: found
+		views = append(views, v)
+	}
+
+	for c, cand := range p.Candidates {
+		if !slices.ContainsFunc(views, func(v view) bool { return v.candidate == c }) { // a recruiter too, and theirs already
+			views = append(views, view{cand.Name, -1, c})
+		}
+	}
+
+	return views
+}
+
 // known tells whether -page-for names somebody of the problem.
 func (o pageOptions) known(p *planning.Problem) error {
 	if !o.alone {
@@ -186,16 +205,7 @@ func writePage(w io.Writer, p *planning.Problem, s *planning.Schedule, pe period
 
 		views[0] = v
 	} else {
-		for _, r := range p.Recruiters {
-			v, _ := viewOf(p, r.Name) // of the problem: found
-			views = append(views, v)
-		}
-
-		for c, cand := range p.Candidates {
-			if !slices.ContainsFunc(views, func(v view) bool { return v.candidate == c }) { // a recruiter too, and theirs already
-				views = append(views, view{cand.Name, -1, c})
-			}
-		}
+		views = append(views, viewsOf(p)...)
 	}
 
 	title := strings.TrimSpace(o.title)
@@ -448,16 +458,7 @@ func (pg *page) appointment(v view, iv planning.Interview) {
 		}
 	}
 
-	place := pg.p.PlaceOf(iv)
-
-	if iv.Room > 0 && iv.Room <= len(pg.p.Rooms) {
-		if place != "" {
-			place += ", "
-		}
-
-		place += pg.p.Rooms[iv.Room-1].Name
-	}
-
+	place := whereIs(pg.p, iv)
 	if place != "" {
 		pg.raw(` <span class="place">`)
 		pg.text(place)

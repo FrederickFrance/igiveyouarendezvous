@@ -76,6 +76,14 @@ const texts = {
     editorHelp: "Who must meet whom, and when everybody is free, in YAML (or JSON). The comments of the examples explain every key. Tab indents; Esc then Tab leaves the editor.",
     aiHelp: "No time to learn the format? Give an AI assistant this prompt and your rules in plain words, then paste the file it writes here.",
     aiPrompt: "The prompt for an AI",
+    tableSummary: "Add people from a table",
+    tableHelp: "A CSV file saved from a spreadsheet, the answers to a form or a Framadate poll: one line for each person, with their name, whom they meet and when they are free. They are added to the file above, which keeps its settings; empty it first to start from nothing. The table stays in your browser.",
+    tableDates: "Its dates:",
+    tableDatesFound: "as the table tells",
+    tableDatesDay: "day first (02/11 is in November)",
+    tableDatesMonth: "month first (02/11 is in February)",
+    importTable: "Choose the table",
+    tableDone: "The people of the table are in the file: read it over, then check it.",
     startSummary: "Start from a plan",
     startHelp: "To plan again around appointments already sent: paste a plan file, import one, or take the last schedule computed here. Candidates with fixed: true keep their appointments exactly; the others may move.",
     useLast: "Take the last schedule",
@@ -136,6 +144,7 @@ const texts = {
     dlSchedule: "the schedule (text)",
     dlPage: "the page to print (one for each person)",
     dlTable: "the table (CSV, for a spreadsheet)",
+    dlCalendar: "the calendar (ICS)",
     dlPlan: "the plan (JSON)",
     dlRest: "the problem left for later (YAML)",
     dlProblem: "the problem (YAML)",
@@ -172,6 +181,14 @@ const texts = {
     editorHelp: "Qui doit rencontrer qui, et quand chacun est libre, en YAML (ou JSON). Les commentaires des exemples expliquent chaque clé. Tab indente ; Échap puis Tab quitte l'éditeur.",
     aiHelp: "Pas le temps d'apprendre le format ? Donnez cette consigne et vos règles en français courant à un assistant IA, puis collez ici le fichier qu'il écrit.",
     aiPrompt: "La consigne pour une IA",
+    tableSummary: "Ajouter les personnes d'un tableau",
+    tableHelp: "Un fichier CSV enregistré depuis un tableur, les réponses à un formulaire ou un sondage Framadate : une ligne par personne, avec son nom, qui elle rencontre et quand elle est libre. Elles s'ajoutent au fichier ci-dessus, qui garde ses réglages ; videz-le d'abord pour partir de rien. Le tableau reste dans votre navigateur.",
+    tableDates: "Ses dates :",
+    tableDatesFound: "comme le tableau l'indique",
+    tableDatesDay: "le jour d'abord (02/11 est en novembre)",
+    tableDatesMonth: "le mois d'abord (02/11 est en février)",
+    importTable: "Choisir le tableau",
+    tableDone: "Les personnes du tableau sont dans le fichier : relisez-le, puis vérifiez-le.",
     startSummary: "Partir d'un plan",
     startHelp: "Pour replanifier autour de rendez-vous déjà envoyés : collez un fichier plan, importez-en un, ou reprenez le dernier planning calculé ici. Les candidats en fixed: true gardent exactement leurs rendez-vous ; les autres peuvent bouger.",
     useLast: "Reprendre le dernier planning",
@@ -232,6 +249,7 @@ const texts = {
     dlSchedule: "le planning (texte)",
     dlPage: "la page à imprimer (une par personne)",
     dlTable: "le tableau (CSV, pour un tableur)",
+    dlCalendar: "l'agenda (ICS)",
     dlPlan: "le plan (JSON)",
     dlRest: "le problème restant (YAML)",
     dlProblem: "le problème (YAML)",
@@ -291,6 +309,7 @@ let worker = null;
 let ready = false;
 let running = false;
 let checking = false; // the run in flight is a -check, which returns a report and no schedule
+let importing = false; // it is an -import, which returns the problem file
 let startedAt = 0;
 let ticker = 0;
 let status = { key: "loading", args: [] };
@@ -709,7 +728,7 @@ function plan() {
   // Excel in French reads semicolons.
   const args = ["-timeout", `${limit}s`, "-patience", `${patience}s`, "-progress-json", "-out", "plan.json", "-rest", "rest.yaml",
     "-csv", "schedule.csv", "-csv-separator", lang === "fr" ? ";" : ",",
-    "-page", "schedule.html", "-page-lang", lang];
+    "-page", "schedule.html", "-page-lang", lang, "-ics", "schedule.ics"];
 
   if (chosen.length > 0) {
     args.push("-objectives", chosen.join(","));
@@ -797,6 +816,12 @@ function elapsed() {
 function finish(result) {
   clearInterval(ticker);
 
+  if (importing) {
+    finishImport(result);
+
+    return;
+  }
+
   if (checking) {
     finishCheck(result);
 
@@ -826,7 +851,7 @@ function finish(result) {
 
   const files = result.files || {};
   lastPlan = files["plan.json"] || "";
-  best = { text: result.output, plan: lastPlan, table: files["schedule.csv"] || "", page: files["schedule.html"] || "", rest: files["rest.yaml"] || "" };
+  best = { text: result.output, plan: lastPlan, table: files["schedule.csv"] || "", page: files["schedule.html"] || "", ics: files["schedule.ics"] || "", rest: files["rest.yaml"] || "" };
   showSchedule(best);
 
   if (result.alerts) {
@@ -848,6 +873,7 @@ function stop() {
   worker.terminate(); // the search cannot be told to stop: it is restarted
   running = false;
   checking = false; // or the next search would be shown as a report
+  importing = false;
   clearInterval(ticker);
 
   if (best) {
@@ -882,6 +908,7 @@ function updateButtons() {
   button.classList.toggle("is-stop", running);
   $("use-last").disabled = running || lastPlan === "";
   $("check").disabled = !ready || running;
+  $("import-table").disabled = !ready || running;
 }
 
 function clearResult() {
@@ -1113,7 +1140,7 @@ function renderDay({ date, from, to, rows }) {
 
 // ---------- downloads
 
-function renderDownloads({ text, plan, table, page, rest }) {
+function renderDownloads({ text, plan, table, page, ics, rest }) {
   for (const url of downloadURLs) {
     URL.revokeObjectURL(url);
   }
@@ -1130,6 +1157,7 @@ function renderDownloads({ text, plan, table, page, rest }) {
     ["dlSchedule", "schedule.txt", text, "text/plain"],
     ["dlPage", "schedule.html", page, "text/html"],
     ["dlTable", "schedule.csv", table, "text/csv"],
+    ["dlCalendar", "schedule.ics", ics, "text/calendar"],
     ["dlPlan", "plan.json", plan, "application/json"],
     ["dlRest", "rest.yaml", rest, "text/yaml"],
     ["dlProblem", "problem.yaml", $("problem").value, "text/yaml"],
@@ -1170,6 +1198,87 @@ async function importPlan(input) {
     showError(t("importFailed"));
   }
   input.value = "";
+}
+
+// ---------- a table of people
+
+// importTable runs the program's own -import on the file of the page: the
+// page and the command read a table the same way.
+async function importTable(input) {
+  const [file] = input.files;
+  if (!file || !ready || running) {
+    return;
+  }
+
+  let table;
+  try {
+    table = tableText(new Uint8Array(await file.arrayBuffer()));
+  } catch {
+    showError(t("importFailed"));
+    return;
+  } finally {
+    input.value = "";
+  }
+
+  clearResult();
+  clearSchedule();
+  running = true;
+  importing = true;
+  curve = [];
+  ranFor = 0;
+  renderCharts();
+
+  const args = ["-import", "table.csv", "-into", "problem.yaml"];
+  if ($("table-dates").value) {
+    args.push("-import-dates", $("table-dates").value);
+  }
+  args.push("-");
+
+  worker.postMessage({ problem: $("problem").value, args, inputs: { "table.csv": table } });
+
+  setStatus("checking");
+  updateButtons();
+}
+
+// tableText decodes a table as the program does: Excel does not always write
+// UTF-8.
+function tableText(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return new TextDecoder("utf-16le").decode(bytes);
+  }
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return new TextDecoder("utf-16be").decode(bytes);
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+function finishImport(result) {
+  running = false;
+  importing = false;
+  setStatus("idle");
+  updateButtons();
+
+  const written = (result.files || {})["problem.yaml"];
+  if (result.error || !written) {
+    showError(result.error || t("importFailed"));
+
+    return;
+  }
+
+  $("problem").value = written;
+  store.set("igy.problem", written);
+
+  // What the program understood of the table, without the commands it tells
+  // to type next.
+  $("output").textContent = result.output.split("\n\n")[0];
+  $("output").classList.add("prose");
+  $("output-box").hidden = false;
+  $("output-box").open = true;
+  addNote(t("tableDone"));
 }
 
 // ---------- the link of a case: the problem, compressed, after the #, which
@@ -1329,6 +1438,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $("objectives-reset").addEventListener("click", () => setChosen([]));
   $("import-plan").addEventListener("change", (event) => importPlan(event.target));
+  $("import-table").addEventListener("change", (event) => importTable(event.target));
   $("copy-link").addEventListener("click", copyCaseLink);
   $("download-problem").addEventListener("click", downloadProblem);
 

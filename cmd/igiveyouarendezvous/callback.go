@@ -49,8 +49,8 @@ func (o *options) checkCallBack() error {
 		return nil
 	case o.startPath == "":
 		return errors.New("-call-back counts the candidates of the -start schedule who were told their appointments: give one")
-	case o.callBack.list && (o.csvPath != "" || o.page.path != "" || o.restPath != ""):
-		return errors.New("-call-back 0-N writes the plans only (-out): choose one, then make its table, its page or the rest from it, with -start")
+	case o.callBack.list && (o.csvPath != "" || o.page.path != "" || o.ics.path != "" || o.restPath != ""):
+		return errors.New("-call-back 0-N writes the plans only (-out): choose one, then make its table, its page, its calendars or the rest from it, with -start")
 	}
 
 	return nil

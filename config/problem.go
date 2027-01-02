@@ -137,7 +137,8 @@ type File struct {
 	// Schema is the JSON schema of the file, for editors; it is ignored.
 	Schema string `yaml:"$schema"`
 
-	doc *yaml.Node // the text read, to write it back with its comments
+	doc  *yaml.Node // the text read, to write it back with its comments
+	bare bool       // the text was empty (see ParseSettings)
 }
 
 // Recruiter is a recruiter of the problem file.

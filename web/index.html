@@ -42,6 +42,24 @@
     <textarea id="problem" class="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="problem-help"></textarea>
 
     <details class="start">
+      <summary data-i18n="tableSummary"></summary>
+      <p class="help" data-i18n="tableHelp"></p>
+      <label class="inline-field"><span data-i18n="tableDates"></span>
+        <select id="table-dates">
+          <option value="" data-i18n="tableDatesFound"></option>
+          <option value="dmy" data-i18n="tableDatesDay"></option>
+          <option value="mdy" data-i18n="tableDatesMonth"></option>
+        </select>
+      </label>
+      <div class="start-actions">
+        <label class="file-button">
+          <input type="file" id="import-table" accept=".csv,.tsv,.txt" disabled>
+          <span data-i18n="importTable"></span>
+        </label>
+      </div>
+    </details>
+
+    <details class="start">
       <summary data-i18n="startSummary"></summary>
       <p class="help" data-i18n="startHelp"></p>
       <div class="start-actions">

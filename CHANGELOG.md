@@ -7,6 +7,32 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.90.0] - 2027-01-02 "Bob Cratchit" 📒
+
+From a spreadsheet to everybody's calendar, without typing a name again.
+
+### Added
+
+- **`-import answers.csv -into problem.yaml`** puts the people of a table in
+  a problem file: a spreadsheet saved as CSV, the answers to a form, or a
+  poll of dates of Framadate. It finds the separator, the letters Excel
+  writes, the columns in English or in French, the dates in their titles and
+  the times as people write them, then says what it understood, whom it did
+  not know and which columns it did not read; what reads two ways, 02/11 or
+  2-4, is refused rather than guessed. The file it writes is a
+  problem file like another, to read over before planning; it never writes
+  over one. A problem file given besides brings its settings and its
+  recruiters, comments kept.
+- **`-ics calendars`** writes the appointments as calendars, one file for each
+  recruiter and each candidate, with their own appointments and nothing of
+  the others'; `-ics all.ics`, everybody's in one. An appointment that moves
+  keeps its identity from one schedule to the next.
+- **The demo** reads a table, which stays in the browser, and gives the
+  calendar.
+
+For the library: `config.ReadTable`, `config.ParseSettings`,
+`File.WithTable`, `TableReport`, `DateOrder`.
+
 ## [0.89.0] - 2027-01-02 "Ferris Bueller" 🕶️
 
 One wait of two hours rather than four of half an hour: free time that can

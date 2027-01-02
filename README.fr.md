@@ -253,6 +253,10 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-page-for "Anne"` | avec `-page` : la page d'une seule personne, recruteur ou candidat, pour la lui envoyer |
 | `-page-title "Trois jours à la mer"` | avec `-page` : son titre (par défaut : `Schedule`, ou `Planning` en français) |
 | `-page-lang fr` | avec `-page` : la langue de ses mots, `en` (par défaut) ou `fr` |
+| `-ics agendas` | écrit aussi les rendez-vous en agendas, à importer dans Outlook, Google Agenda, un téléphone… : un fichier par personne dans ce dossier ; `-ics tous.ics` : ceux de tout le monde en un seul (voir plus bas) |
+| `-import reponses.csv` | ne planifie rien : met les personnes de ce tableau, venu d'un tableur, d'un formulaire ou d'un sondage de dates, dans le fichier problème (voir [À partir d'un tableau](#à-partir-dun-tableau)) |
+| `-into probleme.yaml` | avec `-import` : le fichier problème à écrire, jamais un fichier qui existe déjà |
+| `-import-dates dmy` | avec `-import` : comment se lisent les dates du tableau, `dmy` (02/11 est en novembre) ou `mdy` (en février), quand il ne le dit pas |
 | `-csv-separator ";"` | le séparateur du tableau : `,` (par défaut), `;` (ce qu'attend Excel en français) ou `tab` |
 | `-show-scores screen` | montre les notes que les candidats donnent à ce qu'ils obtiennent (`choose`) : `screen` (à l'écran), `csv` (une colonne du tableau de `-csv`) ou `both` (les deux) ; aucune par défaut, elles appartiennent aux candidats |
 | `-start plan.yaml` | part de ce planning au lieu de partir de zéro (voir plus bas) |
@@ -307,6 +311,18 @@ contient les rendez-vous de tous, quelle que soit celle qui est affichée :
 pour envoyer la sienne à quelqu'un, et rien de celles des autres,
 écrivez-la seule avec `-page-for "Anne"`. Elle nomme les personnes qu'Anne
 rencontre ou devait rencontrer, et personne d'autre. `-page-lang fr` la met en français.
+
+**Des agendas à envoyer.** `-ics agendas` écrit un fichier par recruteur et
+par candidat qui a un rendez-vous, `Anne.ics` : ses rendez-vous à lui, qui il
+rencontre et où, et rien de ceux des autres. Ouvert ou importé, il remplit son
+agenda. Les heures sont celles de la pendule, sans fuseau horaire : un agenda
+les montre telles qu'elles sont écrites, où qu'on l'ouvre. Après un
+changement, envoyez le nouveau fichier : un rendez-vous déplacé garde son
+identité, et l'agenda qui en tient compte déplace l'ancien au lieu d'en
+ajouter un second. Un rendez-vous annulé est à retirer à la main ; et le
+programme dit quels fichiers du dossier viennent d'un autre planning, quand
+quelqu'un n'a plus de rendez-vous. Un agenda demande des dates : `from` et
+`to`, ou `-date`.
 
 ## Le fichier problème
 
@@ -831,6 +847,53 @@ de ligne, se recolle dans l'assistant pour qu'il corrige.
 Ce que vous tapez part chez le fournisseur de l'assistant : donnez des noms
 de remplacement (`Candidat 1`, des initiales), et remettez les vrais noms
 dans le fichier ensuite. La démo et le programme, eux, n'envoient rien.
+
+### À partir d'un tableau
+
+Les noms et les disponibilités sont souvent déjà dans un tableau : un
+tableur, les réponses à un formulaire, un sondage de dates. Enregistrez-le en
+CSV, puis :
+
+```sh
+igiveyouarendezvous -import reponses.csv -into probleme.yaml reglages.yaml
+```
+
+`reglages.yaml` est un fichier problème qui peut n'avoir que les réglages,
+`day`, `breaks`, `duration`, et les recruteurs ; ne le donnez pas pour partir
+du tableau seul. Les personnes du tableau y sont ajoutées, et le résultat est
+un fichier problème comme un autre, `probleme.yaml`, à relire avant de
+planifier. Le programme dit ce qu'il a compris : qui est nouveau, les jours,
+quelles colonnes il n'a pas lues. Quelqu'un qui est déjà dans le fichier,
+quels que soient les majuscules et les accents, prend ce que dit le tableau et
+garde le reste, ses heures des autres dates comprises.
+
+Deux formes sont lues :
+
+- **une ligne de titres, puis une ligne par personne** (ou par rencontre :
+  les lignes d'une même personne s'additionnent). Les colonnes, dans
+  n'importe quel ordre, en français ou en anglais : `nom`, ou `prénom` et
+  `nom` (`candidat` et `recruteur` disent ce qu'ils sont et, côte à côte, qui
+  rencontre qui) ; `rencontre`, qui ils rencontrent, séparés par des virgules ; `disponibilités` ; `priorité`,
+  `durée`, `lieu`, `poste`, `places`. Une colonne qui a pour titre une date,
+  seule ou avec une heure (`2 novembre 2026`, `02/11/2026 9h-10h`, ou une
+  ligne d'une grille de Google Forms, `Vos disponibilités [lundi 2
+  novembre]`), dit quand ils sont libres : `9h-12h, 14h-16h`, `à partir de 14h`, `matin`,
+  `toute la journée`, `oui`, ou rien pour pas du tout ;
+- **le sondage de dates de Framadate**, tel qu'il l'exporte : chaque créneau
+  où l'on a répondu oui, et ceux où l'on a répondu « si nécessaire », que le
+  programme compte et signale.
+
+Qui a répondu deux fois à un sondage ou à un formulaire a changé d'avis : la
+dernière réponse compte. Sans colonne qui dise qui ils rencontrent, les
+nouveaux candidats rencontrent tous les recruteurs. Les dates donnent la
+période quand le fichier n'en a pas. Ce qui se lit de deux façons est refusé
+plutôt que deviné : `2-4`, qui peut être le matin ou l'après-midi ; une date à
+côté du mauvais jour de la semaine ; 02/11/2026, si rien d'autre dans le
+tableau ne tranche, ni `-import-dates` (dans un tableau en français, le jour
+vient d'abord). Deux
+petits tableaux pour essayer : [un sondage](example/tables/framadate.csv),
+[un formulaire](example/tables/form.csv). La démo lit aussi un tableau, qui
+reste dans votre navigateur.
 
 ## Par usage
 
@@ -2151,7 +2214,7 @@ relire ; un fichier de planning (`-start`) ; chaque sorte de valeur seule.
 chercher de nouveaux, une cible à la fois :
 
 ```sh
-go test ./config -run '^$' -fuzz '^FuzzProblemFile$' -fuzztime 10m   # ou FuzzPlanFile, FuzzValues
+go test ./config -run '^$' -fuzz '^FuzzProblemFile$' -fuzztime 10m   # ou FuzzPlanFile, FuzzTable, FuzzValues
 ```
 
 La commande est compilée avec une optimisation guidée par profil : `go
