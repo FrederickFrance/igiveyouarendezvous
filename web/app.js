@@ -103,6 +103,14 @@ const texts = {
     checking: "Checking…",
     checkClean: "Nothing in the file looks like a slip of the pen.",
     checkDoubts: "The file holds together, and something in it is worth a look.",
+    lateSummary: "On the day: we are late",
+    lateHelp: "The interviews under way end late, and the rest of the day waits as little as it can, in the same order: see who is to be told a new time. It is about the last schedule computed here, or the plan file above.",
+    lateBy: "Late by (minutes)",
+    lateFor: "Who (empty: everybody)",
+    lateNow: "The time it is (empty: now)",
+    late: "Set the day again",
+    lateNothing: "Plan first, or paste a plan file in “Start from a plan”: there is no schedule to set again.",
+    lateOut: "Some appointments no longer fit in the day: they are listed in the text output.",
     objectivesSummary: "Choose what counts",
     objectivesHelp: "Tick the objectives and order them: the first one decides, the next one only breaks ties, and so on. Nothing ticked leaves the objectives of the file, which is what you want in most cases; this is here for the cases of the literature, where the criterion is set by the problem.",
     objectivesReset: "Back to the file",
@@ -208,6 +216,14 @@ const texts = {
     checking: "Vérification…",
     checkClean: "Rien dans le fichier ne ressemble à une faute de frappe.",
     checkDoubts: "Le fichier tient debout, et quelque chose dedans mérite un coup d'œil.",
+    lateSummary: "Le jour même : on est en retard",
+    lateHelp: "Les entretiens en cours finissent en retard, et la suite de la journée attend le moins possible, dans le même ordre : voyez qui prévenir d'une nouvelle heure. Il s'agit du dernier planning calculé ici, ou du fichier plan ci-dessus.",
+    lateBy: "Retard (en minutes)",
+    lateFor: "Qui (vide : tout le monde)",
+    lateNow: "L'heure qu'il est (vide : maintenant)",
+    late: "Recaler la journée",
+    lateNothing: "Planifiez d'abord, ou collez un fichier plan dans « Partir d'un plan » : il n'y a pas de planning à recaler.",
+    lateOut: "Des rendez-vous ne tiennent plus dans la journée : ils sont listés dans la sortie texte.",
     objectivesSummary: "Choisir ce qui compte",
     objectivesHelp: "Cochez les objectifs et ordonnez-les : le premier décide, le suivant ne sert qu'à départager, et ainsi de suite. Rien de coché laisse les objectifs du fichier, ce qui convient dans presque tous les cas ; ceci est là pour les cas de la littérature, où le critère est imposé par le problème.",
     objectivesReset: "Revenir au fichier",
@@ -310,6 +326,7 @@ let ready = false;
 let running = false;
 let checking = false; // the run in flight is a -check, which returns a report and no schedule
 let importing = false; // it is an -import, which returns the problem file
+let postponing = false; // it is a -late, whose report says who is to be told
 let startedAt = 0;
 let ticker = 0;
 let status = { key: "loading", args: [] };
@@ -765,6 +782,51 @@ function plan() {
   updateButtons();
 }
 
+// late sets the day of the last schedule again after a delay, with the
+// program's own -late.
+function late() {
+  if (!ready || running) {
+    return;
+  }
+
+  const start = $("start-plan").value.trim() !== "" ? $("start-plan").value : lastPlan;
+  if (start === "") {
+    showError(t("lateNothing"));
+    return;
+  }
+
+  clearResult();
+  running = true;
+  postponing = true;
+  progressText = "";
+  curve = [];
+  ranFor = 0;
+  renderCharts();
+  startedAt = performance.now();
+
+  const args = ["-start", "start.plan", "-late", $("late-by").value || "0", "-out", "plan.json",
+    "-csv", "schedule.csv", "-csv-separator", lang === "fr" ? ";" : ",",
+    "-page", "schedule.html", "-page-lang", lang, "-ics", "schedule.ics"];
+
+  if ($("late-for").value.trim() !== "") {
+    args.push("-late-for", $("late-for").value);
+  }
+  if ($("late-now").value) {
+    args.push("-now", $("late-now").value.replace("T", " "));
+  }
+  if ($("from").value) {
+    args.push("-from", $("from").value);
+  }
+  if ($("to").value) {
+    args.push("-to", $("to").value);
+  }
+
+  worker.postMessage({ problem: $("problem").value, args, inputs: { "start.plan": start } });
+
+  setStatus("checking");
+  updateButtons();
+}
+
 // check runs the program's own -check: it reads the file, counts what it
 // holds and names what looks like a slip of the pen, without planning
 // anything. It is the same flag the command takes, so the page and the
@@ -842,7 +904,10 @@ function finish(result) {
 
   if (result.error) {
     best = null;
-    clearSchedule();
+    if (!postponing) { // the schedule shown is still the one of the day
+      clearSchedule();
+    }
+    postponing = false;
     showError(result.error);
     setStatus("idle");
     updateButtons();
@@ -855,9 +920,12 @@ function finish(result) {
   showSchedule(best);
 
   if (result.alerts) {
-    addNote(t("alerts"));
+    addNote(t(postponing ? "lateOut" : "alerts"));
+  }
+  if (result.alerts || postponing) {
     $("output-box").open = true;
   }
+  postponing = false;
 
   ranFor = (performance.now() - startedAt) / 1000;
   setStatus("done", elapsed());
@@ -874,6 +942,7 @@ function stop() {
   running = false;
   checking = false; // or the next search would be shown as a report
   importing = false;
+  postponing = false;
   clearInterval(ticker);
 
   if (best) {
@@ -909,6 +978,7 @@ function updateButtons() {
   $("use-last").disabled = running || lastPlan === "";
   $("check").disabled = !ready || running;
   $("import-table").disabled = !ready || running;
+  $("late").disabled = !ready || running;
 }
 
 function clearResult() {
@@ -1428,6 +1498,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   $("plan").addEventListener("click", () => (running ? stop() : plan()));
   $("check").addEventListener("click", check);
+  $("late").addEventListener("click", late);
   $("use-last").addEventListener("click", () => {
     $("start-plan").value = lastPlan;
   });

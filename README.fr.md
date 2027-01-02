@@ -261,6 +261,9 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-show-scores screen` | montre les notes que les candidats donnent à ce qu'ils obtiennent (`choose`) : `screen` (à l'écran), `csv` (une colonne du tableau de `-csv`) ou `both` (les deux) ; aucune par défaut, elles appartiennent aux candidats |
 | `-start plan.yaml` | part de ce planning au lieu de partir de zéro (voir plus bas) |
 | `-call-back 0-3` | avec `-start` : ce que vaut le rappel de candidats, de personne à trois ; `-call-back 2` : un planning avec deux au plus (voir [plus bas](#suivre-arrêter-et-reprendre)) |
+| `-late 20m` | avec `-start`, le jour même : on est en retard ; la suite de la journée attend le moins possible, et le programme dit les nouvelles heures (voir [plus bas](#suivre-arrêter-et-reprendre)) |
+| `-late-for "Ada"` | avec `-late` : qui est en retard, recruteur ou candidat (par défaut : tout le monde) |
+| `-now 10:20` | avec `-late` : l'heure qu'il est, `10:20` ou `"2026-11-03 10:20"` (par défaut : l'horloge de l'ordinateur) |
 | `-fix-all` | avec `-start` : tous les candidats du fichier sont figés |
 | `-timeout 1m` | temps de calcul maximal |
 | `-patience 30s` | arrêt après ce temps sans amélioration (`0` : jusqu'au timeout) |
@@ -2022,6 +2025,44 @@ programme donne un seul planning, avec autant d'appels au plus. Un candidat
 figé n'est jamais rappelé : écrivez `fixed: false` pour ceux que vous
 acceptez d'appeler. Le temps est partagé entre les plannings de la liste.
 
+**Le jour même, on est en retard.** Il est neuf heures dix, et l'entretien en
+cours finira avec vingt minutes de retard. Qui prévenir, et de quoi ?
+
+```sh
+igiveyouarendezvous -start planning.yaml -late 20m -now "2026-11-02 09:10" -out planning.yaml probleme.yaml
+```
+
+```
+Everybody: 20m late at Mon 2026-11-02 09:10
+
+To tell:
+  Emma with Ada: 09:50-10:20, instead of 09:30-10:00
+
+The appointments told after 09:30 stay as they are.
+```
+
+Rien n'est replanifié : chacun garde les personnes qu'il devait rencontrer,
+sa salle et son tour, et commence à l'heure annoncée ou, si ce n'est pas
+possible, dès que ceux d'avant ont fini. Aucune autre façon de garder l'ordre
+ne fait commencer quelqu'un plus tôt. Les temps libres, les pauses et les fins
+de journée absorbent le retard ; un rendez-vous qui ne tient plus est listé,
+avec qui sera parti à cette heure-là, et le code de sortie est 2. Un candidat
+peut alors attendre entre deux entretiens plus que `max-gap` : personne n'est
+déplacé pour le lui éviter. Avec un nombre de salles sans noms (`rooms: 3`),
+chacun prend la première libre.
+
+`-late-for "Bob"` : Bob seul est en retard, et ceux qui l'attendent. Quand
+c'est un candidat, les autres passent avant lui si cela laisse moins de
+rendez-vous de côté, ou moins de gens à prévenir ; et une séance commence sans
+ceux qui arrivent en retard pour les mêmes raisons, sauf s'ils seraient trop
+peu (`min-capacity`).
+Sans `-now`, c'est l'heure de l'ordinateur. Quand personne n'est en entretien,
+d'après le planning, c'est le prochain qui commence en retard. Le retard
+augmente ? Relancez-le sur le planning qu'il vient d'écrire : tant que
+l'entretien en cours est dans son heure, donnez son retard total ; ensuite, ce
+qui s'ajoute à l'heure annoncée au suivant. `-csv`, `-page` et `-ics` écrivent la
+nouvelle journée.
+
 **Bouger le moins possible.** Un candidat non fixé peut bouger : sur un
 problème inchangé, la recherche ne fait pas pire, passé une poignée de
 coups, mais dès que quelque
@@ -2360,7 +2401,8 @@ des recruteurs en entretien et sur les regrets des candidats (`fair-share`,
 problème de la perturbation minimale des emplois du temps (`changes` ;
 Müller et al., 2005) ; ce que vaut chaque rappel, un planning par nombre de
 rappels, est la remise en état des emplois du temps de Lindahl et al.
-(2019). Les notes que les candidats donnent aux recruteurs
+(2019) ; recaler dans le même ordre une journée en retard est le décalage à
+droite des ateliers (`-late` ; Vieira et al., 2003). Les notes que les candidats donnent aux recruteurs
 parmi lesquels ils choisissent, et le regret, sont ceux du problème
 d'affectation d'entretiens de CSPLib (`preferences` et `regret` ; Simonis,
 s.d.), le moindre regret de chacun étant trouvé par la méthode hongroise
@@ -2477,6 +2519,10 @@ des salons professionnels (Ernst et al., 2008).
 - Simonis, H. (n.d.). CSPLib problem 062: Interview assignment problem. In
   C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.), *CSPLib:
   A problem library for constraints*. http://www.csplib.org/Problems/prob062
+- Vieira, G. E., Herrmann, J. W., & Lin, E. (2003). Rescheduling
+  manufacturing systems: A framework of strategies, policies, and methods.
+  *Journal of Scheduling, 6*(1), 39–62.
+  https://doi.org/10.1023/A:1022235519958
 - Winker, P., & Fang, K.-T. (1997). Application of threshold-accepting to
   the evaluation of the discrepancy of a set of points. *SIAM Journal on
   Numerical Analysis, 34*(5), 2028–2042.

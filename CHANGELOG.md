@@ -7,6 +7,27 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.91.0] - 2027-01-02 "Kermit the Frog" 🐸
+
+The show goes on: it is ten past nine, everything runs twenty minutes late.
+Who is to be told?
+
+### Added
+
+- **`-late 20m`, with `-start`**: the interviews under way end late, and the
+  rest of the day waits as little as it can. Everybody keeps the people they
+  meet, their room and their turn; the free times and the breaks take the
+  delay in. The program tells who has a new time, what no longer fits in the
+  day and who is gone by then, and from when nothing changes. No other way of
+  keeping the order lets anybody start earlier.
+- **`-late-for "Ada"`**: one person alone is late. When it is a candidate, the
+  others go before them if fewer appointments are lost, or fewer people to be
+  told. A sitting begins without those who come late on the same grounds.
+- **`-now 10:20`**: the time it is, when it is not that of the computer.
+- **The demo** sets the day of the last schedule again.
+
+For the library: `Postpone`, `Late`, `Postponed`.
+
 ## [0.90.0] - 2027-01-02 "Bob Cratchit" 📒
 
 From a spreadsheet to everybody's calendar, without typing a name again.

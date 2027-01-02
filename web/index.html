@@ -76,6 +76,17 @@
       <label class="inline-field"><span data-i18n="notBefore"></span> <input type="date" id="not-before"></label>
     </details>
 
+    <details class="start">
+      <summary data-i18n="lateSummary"></summary>
+      <p class="help" data-i18n="lateHelp"></p>
+      <label class="inline-field"><span data-i18n="lateBy"></span> <input type="number" id="late-by" min="1" max="600" value="20"></label>
+      <label class="inline-field"><span data-i18n="lateFor"></span> <input type="text" id="late-for" autocomplete="off"></label>
+      <label class="inline-field"><span data-i18n="lateNow"></span> <input type="datetime-local" id="late-now"></label>
+      <div class="start-actions">
+        <button type="button" id="late" disabled data-i18n="late"></button>
+      </div>
+    </details>
+
     <details class="objectives" id="objectives-box">
       <summary data-i18n="objectivesSummary"></summary>
       <p class="help" data-i18n="objectivesHelp"></p>
