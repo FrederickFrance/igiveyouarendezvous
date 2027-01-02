@@ -355,6 +355,7 @@
           "recruiter-crumbs",
           "preferred-hours",
           "uncovered",
+          "busiest-day",
           "recruiter-load",
           "panel-spread",
           "candidate-wait",
@@ -425,6 +426,11 @@
           },
           "min-meetings": {
             "description": "The fewest meetings held with the recruiter that the objective recruiter-shortfall asks for, one per candidate met: a company that comes for no fewer than five interviews at a job fair. None by default.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "max-per-day": {
+            "description": "The most interviews the recruiter holds in a day, a sitting being one; see the objective busiest-day to even the days out. No limit by default.",
             "type": "integer",
             "minimum": 0
           },
@@ -655,6 +661,11 @@
             "description": "How many seats the candidate takes with a recruiter who receives several at once (see capacity, on a recruiter): 2 for a couple invited as one, 5 for a family. 1 by default.",
             "type": "integer",
             "minimum": 1
+          },
+          "max-per-day": {
+            "description": "The most interviews the candidate has in a day: 1 for a day each, with a max-gap that lets the days pass, such as unlimited (see also min-gap, in days). No limit by default.",
+            "type": "integer",
+            "minimum": 0
           },
           "required": {
             "type": "boolean",

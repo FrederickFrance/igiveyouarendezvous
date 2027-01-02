@@ -55,6 +55,7 @@ const objectives = [
   { name: "candidate-stay", en: "Candidates stay as short as possible", fr: "Les candidats restent le moins longtemps possible" },
   { name: "preferred-hours", en: "People received at the hours they prefer (prefers)", fr: "Des gens reçus aux heures qu'ils préfèrent (prefers)" },
   { name: "uncovered", en: "Somebody free to stand in for each appointment (stand-ins)", fr: "Quelqu'un de libre pour remplacer à chaque rendez-vous (stand-ins)" },
+  { name: "busiest-day", en: "Each recruiter's interviews spread over the days", fr: "Les entretiens de chaque recruteur étalés sur les jours" },
   { name: "earliest", en: "Interviews as early as possible", fr: "Entretiens le plus tôt possible" },
   { name: "day-end", en: "Each day ends as early as possible", fr: "Chaque journée finit le plus tôt possible" },
   { name: "span", en: "Over as soon as possible", fr: "Tout fini le plus tôt possible" },

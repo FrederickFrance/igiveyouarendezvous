@@ -390,6 +390,17 @@ const (
 	// needs nobody. It does not go with journeys (Problem.Travel), as it does
 	// not know who is an hour away, nor with a recruiter at several desks.
 	MinUncovered
+	// MinBusiestDays shares the interviews of each recruiter out between the
+	// days: it minimises how many they hold on their busiest day, summed over
+	// the recruiters. Ten interviews over five days are two a day at best, and
+	// an interview more on a day that is not the busiest costs nothing. It
+	// says nothing of a single day.
+	//
+	// It goes against the objectives that gather a recruiter's interviews on
+	// few days (MinRecruiters, MinRecruiterHalfDays): listed before them, it
+	// spreads first; and Recruiter.MaxPerDay is the rule, when more than so
+	// many is out of the question.
+	MinBusiestDays
 )
 
 var objectiveNames = map[Objective][2]string{
@@ -428,6 +439,7 @@ var objectiveNames = map[Objective][2]string{
 	MinRecruiterCrumbs:     {"recruiter-crumbs", "minimise the free time inside the recruiters' days in waits too short to be of use (useful-break)"},
 	MinUnpreferredHours:    {"preferred-hours", "minimise the interviews at other hours than those the people there prefer (prefers), one for each of them"},
 	MinUncovered:           {"uncovered", "keep somebody to stand in: minimise the interviews where no stand-in of the recruiter is there and free (stand-ins)"},
+	MinBusiestDays:         {"busiest-day", "share each recruiter's interviews out between the days: minimise how many they hold on their busiest day, summed"},
 	MaxEncounters:          {"encounters", "maximise the pairs of candidates who sit together at least once"},
 }
 
@@ -437,7 +449,7 @@ func AllObjectives() []Objective {
 		MaxPriorities, MaxUrgency, MaxCompleteCandidates, MaxGuestTime, MaxMeetings, MaxTeamMembers, MaxFairShare, MaxRecruiterFairShare, MinRecruiters,
 		MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits, MinInterviews, MinRecruiterSpan, MinRecruiterBreaks, MinRecruiterIdle,
 		MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterCrumbs, MinRecruiterLoad, MinPanelSpread, MinCandidateWait, MinCandidateBreaks,
-		MinCandidateDayEnds, MinCandidateStays, MinUnpreferredHours, MinUncovered, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
+		MinCandidateDayEnds, MinCandidateStays, MinUnpreferredHours, MinUncovered, MinBusiestDays, MinEndTimes, MinDayEnds, MinSpan, MinChanges, MinChangedAgendas,
 		MinRegret, MinPreferences, MinShortfall, MaxEncounters,
 	}
 }

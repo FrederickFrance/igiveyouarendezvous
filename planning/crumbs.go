@@ -151,6 +151,12 @@ func (s *searcher) callsAndCrumbs(score []int) {
 		}
 	}
 
+	if s.busiestAt >= 0 {
+		for h := range s.in.p.Recruiters {
+			score[s.busiestAt] += s.busiest(h)
+		}
+	}
+
 	if s.coverAt >= 0 {
 		score[s.coverAt] += s.countUncovered()
 	}

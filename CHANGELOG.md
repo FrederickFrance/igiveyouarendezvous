@@ -7,6 +7,25 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.97.0] - 2027-01-02 "Scheherazade" 🌙
+
+One tale a night, and not a thousand and one on the first. A schedule of several
+days no longer packs them all into the Monday.
+
+### Added
+
+- **`max-per-day: 3`**, on a recruiter or a candidate: the most interviews they
+  have in a day, a sitting being one. A rule.
+- **The objective `busiest-day`**: each recruiter's interviews shared out between
+  the days, by lowering how many they hold on their busiest one.
+- `-why` tells when somebody would be received if only one more a day were held,
+  and the stand-ins (`-away`, `uncovered`) keep to their `max-per-day`.
+- `-check` tells when `max-per-day` leaves somebody no place: too few days, or a
+  `max-gap` that keeps all their interviews on one.
+
+For the library: `Recruiter.MaxPerDay`, `Candidate.MaxPerDay`, `MinBusiestDays`,
+`MorePerDay`.
+
 ## [0.96.0] - 2027-01-02 "Kevin McCallister" 🏠
 
 His family left without him. Your candidates will not be left alone: somebody

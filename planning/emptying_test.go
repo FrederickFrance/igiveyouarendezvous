@@ -104,7 +104,7 @@ func TestAnObjectiveBestWithNothingHeldIsADoubtBeforeTheMeetings(t *testing.T) {
 		require.Empty(t, emptyingDoubts(p, o, planning.MaxCompleteCandidates, obj), "%v after the candidates", obj)
 	}
 
-	require.Equal(t, 12, doubted, "the objectives that the first interview costs")
+	require.Equal(t, 13, doubted, "the objectives that the first interview costs")
 
 	// The first of them is the one named, and once.
 	require.Equal(t, nothingHeld("span"),

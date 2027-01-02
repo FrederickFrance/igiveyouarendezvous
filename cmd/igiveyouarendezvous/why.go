@@ -372,6 +372,13 @@ func wayLine(p *planning.Problem, before *planning.Schedule, e *planning.Explana
 		return thereText(p, name, way, pe) + ": " + then
 	case planning.MoreMeetings:
 		return fmt.Sprintf("%s holding more than %s: %s", p.Recruiters[way.Recruiter].Name, count(p.Recruiters[way.Recruiter].MaxMeetings, "meeting"), then)
+	case planning.MorePerDay:
+		who, most := name, p.Candidates[e.Candidate].MaxPerDay
+		if way.Recruiter >= 0 {
+			who, most = p.Recruiters[way.Recruiter].Name, p.Recruiters[way.Recruiter].MaxPerDay
+		}
+
+		return fmt.Sprintf("%s with more than %s in a day: %s", who, count(most, "interview"), then)
 	case planning.MoreRooms:
 		return "one more room: " + then
 	case planning.LongerWait:

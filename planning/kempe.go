@@ -61,7 +61,7 @@ func (s *searcher) onlyTimes() bool {
 // timed tells whether the times of the meetings change an objective, on one
 // day and with the same people in each: the others only look at who is met.
 func timed(obj Objective) bool {
-	return countsSlots(obj) || obj == MinUnpreferredHours || obj == MinUncovered || obj == MinChanges || obj == MinChangedAgendas
+	return countsSlots(obj) || obj == MinUnpreferredHours || obj == MinUncovered || obj == MinBusiestDays || obj == MinChanges || obj == MinChangedAgendas
 }
 
 // ofPairs tells whether the problem is one of meetings of two recruiters, as

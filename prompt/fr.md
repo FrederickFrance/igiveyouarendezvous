@@ -59,6 +59,11 @@ a des valeurs par défaut) :
   s'ils comptent moins. « Je ne peux venir que le matin » est une `availability`.
   Donné par date, aucune heure des autres dates n'est préférée : liste chaque jour
   où la personne a une préférence.
+- `max-per-day`, sur un recruteur ou un candidat : le plus d'entretiens dans une
+  journée (« pas plus de quatre par jour », `max-per-day: 4` ; « un par jour »,
+  `1`, avec `max-gap: unlimited` : sinon les entretiens d'un candidat se
+  suivent). « Étale-les sur la semaine » est l'objectif `busiest-day`, après `meetings`,
+  avant ou sans `recruiters` et `recruiter-half-days`, qui les rassemblent.
 - **Une disponibilité est une contrainte, pas une décision.** Donne à une
   personne ou à un lieu ses horaires réels, et laisse la recherche choisir le
   jour et l'heure. Écrire une seule date et une fenêtre juste assez large pour

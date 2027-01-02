@@ -63,6 +63,8 @@ func whyNot(t *testing.T, p *planning.Problem, o planning.Options, s *planning.S
 			out = append(out, strings.Join(parts, " with "))
 		case planning.MoreMeetings:
 			out = append(out, "more "+p.Recruiters[way.Recruiter].Name)
+		case planning.MorePerDay:
+			out = append(out, "more a day")
 		case planning.MoreRooms:
 			out = append(out, "room")
 		case planning.LongerWait:

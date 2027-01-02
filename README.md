@@ -386,6 +386,7 @@ candidates:
 | `recruiters.<name>.capacity` | `1` | how many candidates they receive at once, in one sitting, such as a group exercise (see [Recruiting](#recruiting)) |
 | `recruiters.<name>.min-capacity` | `1` | with a `capacity`: the fewest seats a sitting is held with; with fewer, it is not held |
 | `recruiters.<name>.max-meetings` | none | the most meetings held with them over the period, one per candidate who asks for them, not counting those where a panel brings them along: the interviews a company wants at a job fair |
+| `recruiters.<name>.max-per-day` | none | the most interviews they hold in a day, a sitting being one; over the days, the objective `busiest-day` evens them out |
 | `recruiters.<name>.min-meetings` | none | the fewest meetings held with them that `recruiter-shortfall` asks for, counted the same way |
 | `recruiters.<name>.desks` | `1` | how many interviews they hold at once, each at a desk of its own with a candidate of its own: a company with several representatives (see [Recruiting](#recruiting)) |
 | `recruiters.<name>.prefers` | none | when they would rather hold interviews, written as an `availability`: a wish and not a rule, for the objective `preferred-hours` |
@@ -396,6 +397,7 @@ candidates:
 | `candidates.<name>.meetings` | none | meetings with several recruiters at once, each held as given; a recruiter may come back in several (see below) |
 | `candidates.<name>.availability` | `day` | time spans of the candidate, every day or by date |
 | `candidates.<name>.prefers` | none | when they would rather come, written as an `availability`: a wish and not a rule, for the objective `preferred-hours` |
+| `candidates.<name>.max-per-day` | none | the most interviews they have in a day: `1` for a day each, with a `max-gap` that lets the days pass (`unlimited`) |
 | `candidates.<name>.priority` | `1` | the higher, the more important (objective `priorities`) |
 | `candidates.<name>.required` | `false` | `true`: a constraint and no longer an objective — a schedule without this candidate is refused and they are named (see below) |
 | `candidates.<name>.duration` | the recruiters' | length of the interviews of this candidate, in place of the recruiters' ones (the length of a meeting in `meet` still wins) |
@@ -937,7 +939,7 @@ with a desk are placed; `desk: 1` is the only desk of a recruiter at one.
 `changes` and `changed-agendas` compare the recruiters, not their desks: an
 interview moved to another desk of the same recruiter, at the same time,
 is no change. For the objectives on the recruiters' days, such as
-`recruiter-idle`, each desk is a day of its own. Such a recruiter meets
+`recruiter-idle` or `busiest-day`, each desk is a day of its own. Such a recruiter meets
 their candidates alone: no joint interview, panel or team, no sitting
 (`capacity`), not a guest, not with a jury, not in a meeting of several
 (`meetings`), not asked by a candidate who meets everybody together
@@ -1263,6 +1265,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `recruiter-crumbs` | minimise the free time of the recruiters lost in waits too short to be of use, shorter than `useful-break` (an hour by default); a longer wait costs nothing, and lunch cuts one in two (`breaks`; a hole left in `day` does not) |
 | `preferred-hours` | minimise the interviews at other hours than those the people there prefer (`prefers`), one for each of them; last by default when somebody prefers some hours (see below) |
 | `uncovered` | minimise the interviews where nobody could stand in for the recruiter: none of their `stand-ins` is there and free then (see [below](#following-stopping-and-resuming)) |
+| `busiest-day` | over several days: share each recruiter's interviews out between them, by minimising how many they hold on their busiest day, summed over the recruiters (see below) |
 | `recruiter-load` | share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on (see below) |
 | `regret` | share the preferences out fairly: lower the regret of the worst-served candidate, what they get above the best they could have, then of the next, and so on (see [Recruiting](#recruiting)) |
 | `preferences` | minimise the scores the candidates give what they get (`choose`), summed: 1 is the best, and a choice not held counts its worst score |
@@ -1465,6 +1468,30 @@ recruiters' days. In a file that has its `objectives`, add it, or nothing is don
 for the wishes. When nothing better can be done, it is often proven: where Ada prefers the morning and Zoe the
 afternoon, one of the two is not granted, and twelve interviews do not fit in a
 morning.
+
+`busiest-day` is for a period of several days: ten interviews over a week are two
+a day, rather than eight on the Monday. It counts how many interviews each
+recruiter holds on their busiest day. And `max-per-day`, on a recruiter or a
+candidate, is the rule: no more than so many, whatever it costs. By default the
+interviews of a candidate follow each other: for them to be on several days, let
+time pass between them (`max-gap`).
+
+```yaml
+from: 2026-11-02
+to: 2026-11-06
+max-gap: unlimited
+objectives: [meetings, busiest-day, recruiter-span]
+recruiters:
+  Ada: {max-per-day: 4}
+  Bob:
+  Cid:
+candidates:
+  Zoe: {meet: [Ada, Bob, Cid], max-per-day: 1}
+```
+
+It goes against `recruiters` and `recruiter-half-days`, which gather the interviews
+on few days: the one listed first decides. To keep a candidate's days apart, give
+a `min-gap` in days (`2d`).
 
 `recruiter-idle` itself is `recruiter-span` less the interviews, which are
 the same wherever they are put: the two rank schedules alike as long as the
@@ -2079,7 +2106,7 @@ It counts the interviews where nobody could, and the output names them: those
 appointments depend on one person. So do all those of a recruiter without
 `stand-ins`: they are not counted, and the output names them too. Each interview
 counts on its own, as if it were the only one to take over, with the gap
-(`min-gap`) and the `max-meetings` of the stand-ins. For somebody away all day, or
+(`min-gap`), the `max-meetings` and the `max-per-day` of the stand-ins. For somebody away all day, or
 for two at once, see `-if-away` and `-away`: one stand-in may be wanted twice. Only
 `stand-ins` count here, not the other people of a `choose` or a team, whom `-away`
 asks first; nor somebody with a `capacity` when the rooms have names. Left
@@ -2111,7 +2138,7 @@ least of the others to the one that asks the most: a place that is left;
 candidates to call back, as few as were found; somebody there longer, half an
 hour first, or several people when one is not enough; a longer day, for those
 who gave no hours, or for the others too when nobody longer there within the
-day is enough; a recruiter past their `max-meetings`; one more room; a wait longer than `max-gap`; and who would have
+day is enough; a recruiter past their `max-meetings`, or somebody past their `max-per-day`; one more room; a wait longer than `max-gap`; and who would have
 to be left out. The appointments that are `fixed` never move. With `-out`, the
 schedule that receives her and everybody else still, when there is one, is
 written.
@@ -2456,7 +2483,9 @@ preferred times of timetabling (Rudová, 2001) and the windows that patients ask
 for (Vieira et al., 2020). Keeping somebody free to stand in for each recruiter
 (`uncovered`) makes a super solution of constraint programming (Hebrard et al.,
 2004), and is the substitutability of the rosters of staff (Ingels & Maenhout,
-2017). The scores the candidates give the
+2017). Spreading interviews over the days (`max-per-day`, `busiest-day`) is what
+timetabling asks for the lectures of a course (Bonutti et al., 2012) and the
+examinations of a student (Carter et al., 1996). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
 assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
@@ -2481,6 +2510,10 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Bent, R., & Van Hentenryck, P. (2004). A two-stage hybrid local search for
   the vehicle routing problem with time windows. *Transportation Science,
   38*(4), 515–530. https://doi.org/10.1287/trsc.1030.0049
+- Bonutti, A., De Cesco, F., Di Gaspero, L., & Schaerf, A. (2012). Benchmarking
+  curriculum-based course timetabling: Formulations, data formats, instances,
+  validation, visualization, and results. *Annals of Operations Research,
+  194*(1), 59–70. https://doi.org/10.1007/s10479-010-0707-0
 - Brill, E. D., Jr., Chang, S.-Y., & Hopkins, L. D. (1982). Modeling to
   generate alternatives: The HSJ approach and an illustration using a problem
   in land use planning. *Management Science, 28*(3), 221–235.
@@ -2488,6 +2521,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012
+- Carter, M. W., Laporte, G., & Lee, S. Y. (1996). Examination timetabling:
+  Algorithmic strategies and applications. *Journal of the Operational Research
+  Society, 47*(3), 373–383. https://doi.org/10.2307/3010580
 - Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by string
   removals for vehicle routing problems. *Transportation Science, 54*(2),
   417–433. https://doi.org/10.1287/trsc.2019.0914

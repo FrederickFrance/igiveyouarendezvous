@@ -88,6 +88,9 @@ const (
 	LongerDay
 	// MoreMeetings lets a recruiter hold more than Recruiter.MaxMeetings.
 	MoreMeetings
+	// MorePerDay lets a recruiter, or the candidate, have more interviews in a
+	// day than their MaxPerDay.
+	MorePerDay
 	// MoreRooms adds a room.
 	MoreRooms
 	// LongerWait lets the candidate wait more than Options.MaxGap.
@@ -113,7 +116,8 @@ type Way struct {
 	// enough alone, several (MoreHours); and those who have to be there when
 	// the day is longer (LongerDay).
 	There []Presence
-	// Recruiter is who meets more people (MoreMeetings), or -1.
+	// Recruiter is who meets more people (MoreMeetings, MorePerDay), or -1:
+	// the candidate, for MorePerDay.
 	Recruiter int
 	// LeftOut are the candidates who are not received any more.
 	LeftOut []int
@@ -771,6 +775,8 @@ func (e *explainer) moreOf(ctx context.Context) []Way {
 		out = append(out, ways...)
 	}
 
+	out = append(out, e.morePerDay(ctx)...)
+
 	switch {
 	case len(e.p.Rooms) > 0:
 		q := *e.p
@@ -786,6 +792,36 @@ func (e *explainer) moreOf(ctx context.Context) []Way {
 		o := e.o
 		o.MaxGap = Gap{Duration: NoLimit}
 		out = append(out, e.way(LongerWait, e.place(ctx, e.p, o, e.others))...)
+	}
+
+	return out
+}
+
+// morePerDay lifts the most interviews in a day of the candidate, then of each
+// recruiter they may meet.
+func (e *explainer) morePerDay(ctx context.Context) []Way {
+	var out []Way
+
+	for _, h := range append([]int{-1}, e.people()...) {
+		q := *e.p
+
+		switch {
+		case h < 0 && e.p.Candidates[e.c].MaxPerDay > 0:
+			q.Candidates = slices.Clone(e.p.Candidates)
+			q.Candidates[e.c].MaxPerDay = 0
+		case h >= 0 && e.p.Recruiters[h].MaxPerDay > 0:
+			q.Recruiters = slices.Clone(e.p.Recruiters)
+			q.Recruiters[h].MaxPerDay = 0
+		default:
+			continue
+		}
+
+		ways := e.way(MorePerDay, e.place(ctx, &q, e.o, e.others))
+		for i := range ways {
+			ways[i].Recruiter = h
+		}
+
+		out = append(out, ways...)
 	}
 
 	return out

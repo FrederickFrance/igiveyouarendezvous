@@ -138,6 +138,15 @@ func TestWhySaysWhatIsTrue(t *testing.T) {
 			[]string{"still free 09:00-11:00\n  (the rooms are not counted here)\n", "  - one more room: Zoe"}, "called back",
 		},
 		{
+			"one more in a day", "recruiters: {Ada: {max-per-day: 1}}\ncandidates: {Ann: {meet: [Ada]}, Zoe: {meet: [Ada]}}",
+			"{Ann: {fixed: false, interviews: [{time: 09:00-10:00, recruiters: [Ada]}]}}", nil,
+			[]string{"  - Ada with more than 1 interview in a day: Zoe 10:00-11:00 with Ada\n"}, "called back",
+		},
+		{
+			"one more in her day", "recruiters: {Ada: , Bob: }\ncandidates: {Zoe: {meet: [Ada, Bob], max-per-day: 1}}", "{}", nil,
+			[]string{"  - Zoe with more than 1 interview in a day: Zoe "}, "called back",
+		},
+		{
 			"a guest who is not there", "recruiters: {Ada: , Bob: {availability: 10:00-11:00}}\ncandidates: {Zoe: {meet: {Ada: {}, Bob: {optional: true}}, together: true, availability: 09:00-10:00}}",
 			"{Zoe: {fixed: false, interviews: [{time: 09:00-10:00, recruiters: [Ada]}]}}", nil,
 			[]string{"Zoe is received: 09:00-10:00 with Ada, without Bob, invited as a guest\n"}, "Why",

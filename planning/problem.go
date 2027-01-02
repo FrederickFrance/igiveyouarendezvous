@@ -178,6 +178,9 @@ type Recruiter struct {
 	// and not those where another brings them along (Request.With) — the
 	// interviews a company wants to hold at a job fair. Zero: no limit.
 	MaxMeetings int
+	// MaxPerDay, when positive, is the most interviews this recruiter holds in
+	// a day, a sitting being one. Zero: no limit.
+	MaxPerDay int
 	// MinMeetings is the fewest meetings held with this recruiter that
 	// MinShortfall asks for, counted as MaxMeetings counts them: a company
 	// that comes for no fewer than five interviews. It is no rule of the
@@ -218,6 +221,9 @@ type Candidate struct {
 	// Availability lists when the candidate can be interviewed, as for a
 	// Recruiter.
 	Availability []Interval
+	// MaxPerDay, when positive, is the most interviews this candidate has in a
+	// day: one, for a day each. Options.MinGap keeps the days apart.
+	MaxPerDay int
 	// Prefers lists the hours the candidate would rather be interviewed at,
 	// as for a Recruiter.
 	Prefers []Interval

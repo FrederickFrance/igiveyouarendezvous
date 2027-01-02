@@ -34,7 +34,9 @@ func TestTheCoversFollowTheMoves(t *testing.T) {
 				}
 			}
 
-			switch rnd.IntN(4) {
+			switch rnd.IntN(5) {
+			case 4:
+				p.Recruiters[h].MaxPerDay = 2
 			case 0:
 				p.Recruiters[h].Availability = []Interval{{9 * time.Hour, 11 * time.Hour}, {13 * time.Hour, 14 * time.Hour}}
 			case 1:

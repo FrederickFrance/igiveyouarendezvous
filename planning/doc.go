@@ -185,7 +185,9 @@
 // patients ask for (Vieira et al., 2020). Keeping somebody free to stand in for
 // each recruiter (MinUncovered) makes a super solution of constraint programming
 // (Hebrard et al., 2004), and is the substitutability of the rosters of staff
-// (Ingels & Maenhout, 2017). The scores the candidates
+// (Ingels & Maenhout, 2017). Spreading interviews over the days (MinBusiestDays,
+// MaxPerDay) is what timetabling asks for the lectures of a course (Bonutti et
+// al., 2012) and the examinations of a student (Carter et al., 1996). The scores the candidates
 // give the recruiters they choose among, and the regret, are those of the
 // interview assignment problem of CSPLib (MinPreferences and MinRegret;
 // Simonis, n.d.), the least regret of each found by the Hungarian method
@@ -215,6 +217,11 @@
 //     search for the vehicle routing problem with time windows.
 //     Transportation Science, 38(4), 515–530.
 //     https://doi.org/10.1287/trsc.1030.0049
+//   - Bonutti, A., De Cesco, F., Di Gaspero, L., & Schaerf, A. (2012).
+//     Benchmarking curriculum-based course timetabling: Formulations, data
+//     formats, instances, validation, visualization, and results. Annals of
+//     Operations Research, 194(1), 59–70.
+//     https://doi.org/10.1007/s10479-010-0707-0
 //   - Brill, E. D., Jr., Chang, S.-Y., & Hopkins, L. D. (1982). Modeling to
 //     generate alternatives: The HSJ approach and an illustration using a
 //     problem in land use planning. Management Science, 28(3), 221–235.
@@ -222,6 +229,9 @@
 //   - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
 //     heuristic. European Journal of Operational Research, 258(1), 70–78.
 //     https://doi.org/10.1016/j.ejor.2016.07.012
+//   - Carter, M. W., Laporte, G., & Lee, S. Y. (1996). Examination timetabling:
+//     Algorithmic strategies and applications. Journal of the Operational
+//     Research Society, 47(3), 373–383. https://doi.org/10.2307/3010580
 //   - Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by
 //     string removals for vehicle routing problems. Transportation
 //     Science, 54(2), 417–433. https://doi.org/10.1287/trsc.2019.0914

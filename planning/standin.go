@@ -262,10 +262,12 @@ func (p *Problem) checkStandIns(o Options) error {
 	}
 
 	if slices.Contains(o.Objectives, MinUncovered) {
-		return p.checkCovers()
+		if err := p.checkCovers(); err != nil {
+			return err
+		}
 	}
 
-	return nil
+	return p.checkMostPerDay()
 }
 
 // maxCoverTries is how many ways to give the interviews Replace tries.
@@ -599,7 +601,7 @@ func (d *cover) left(iv Interview, rest []int) Interview {
 func (d *cover) holds(ivs []Interview) error {
 	s := &Schedule{Interviews: ivs}
 
-	return cmp.Or(checkOverlaps(d.p, s), checkBases(d.p, d.o, s))
+	return cmp.Or(checkOverlaps(d.p, s), checkBases(d.p, d.o, s), checkPerDay(d.p, s))
 }
 
 // never tells why a stand-in cannot fill a seat, whatever the others; "" when
