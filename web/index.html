@@ -105,6 +105,14 @@
           <option value="300">5 min</option>
         </select>
       </label>
+      <label class="inline-field"><span data-i18n="different"></span>
+        <select id="different">
+          <option value="1" selected>1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </label>
       <label class="check"><input type="checkbox" id="show-scores"> <span data-i18n="showScores"></span></label>
       <p class="help period-help" data-i18n="periodHelp"></p>
       <div class="buttons">
@@ -125,6 +133,7 @@
       <div class="chart-list" id="charts"></div>
     </details>
     <ul class="notes" id="notes" hidden></ul>
+    <div class="views choices" id="choices" role="group" data-i18n-label="different" hidden></div>
     <div class="board-head" id="board-head" hidden>
       <div class="views" role="group" data-i18n-label="viewsLabel">
         <button type="button" data-view="recruiters" data-i18n="viewRecruiters"></button>

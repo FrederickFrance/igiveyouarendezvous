@@ -392,7 +392,7 @@ func TestTheDemoGetsThePage(t *testing.T) {
 
 	app, err := os.ReadFile(filepath.Join("..", "..", "web", "app.js"))
 	require.NoError(t, err)
-	require.Contains(t, string(app), `"-page", "schedule.html", "-page-lang", lang, "-ics", "schedule.ics"]`)
+	require.Contains(t, string(app), `"-page", "schedule.html", "-page-lang", lang, "-ics", "schedule.ics");`)
 	require.Regexp(t, `best = \{[^}]*page: files\["schedule\.html"\]`, string(app))
 	require.Regexp(t, `best = \{[^}]*page: message\.page`, string(app))
 }

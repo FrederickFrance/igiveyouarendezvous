@@ -95,6 +95,10 @@ const texts = {
     from: "From",
     to: "To",
     timeLimit: "Search for at most",
+    different: "Schedules to choose from",
+    choice: (n) => `Schedule ${n}`,
+    choiceHelp: "Each serves as well, at other times: compare them in the text output. Click one to see it, then “Take the last schedule” in “Start from a plan” makes its page and its table.",
+    choiceAlone: "No other schedule was found that serves as well and is really different.",
     showScores: "Show the candidates' scores (choose), in the result and the table",
     periodHelp: "Leave the dates empty to plan the period of the file. The search also stops when it no longer improves.",
     plan: "Plan",
@@ -208,6 +212,10 @@ const texts = {
     from: "Du",
     to: "Au",
     timeLimit: "Chercher au plus",
+    different: "Plannings au choix",
+    choice: (n) => `Planning ${n}`,
+    choiceHelp: "Chacun sert aussi bien, à d'autres heures : comparez-les dans la sortie texte. Cliquez sur l'un d'eux pour le voir, puis « Reprendre le dernier planning », dans « Partir d'un plan », permet de faire sa page et son tableau.",
+    choiceAlone: "Aucun autre planning trouvé ne sert aussi bien en étant vraiment différent.",
     showScores: "Afficher les notes des candidats (choose), dans le résultat et le tableau",
     periodHelp: "Laissez les dates vides pour planifier la période du fichier. La recherche s'arrête aussi quand elle ne s'améliore plus.",
     plan: "Planifier",
@@ -743,15 +751,21 @@ function plan() {
   const patience = Math.min(30, Math.max(5, Math.round(limit / 6)));
   // The table separates its columns as a spreadsheet of the language expects:
   // Excel in French reads semicolons.
-  const args = ["-timeout", `${limit}s`, "-patience", `${patience}s`, "-progress-json", "-out", "plan.json", "-rest", "rest.yaml",
-    "-csv", "schedule.csv", "-csv-separator", lang === "fr" ? ";" : ",",
-    "-page", "schedule.html", "-page-lang", lang, "-ics", "schedule.ics"];
+  const args = ["-timeout", `${limit}s`, "-patience", `${patience}s`, "-progress-json", "-out", "plan.json"];
+  const several = Number($("different").value);
+
+  if (several > 1) { // the plans only: the one chosen makes the rest
+    args.push("-different", String(several));
+  } else {
+    args.push("-rest", "rest.yaml", "-csv", "schedule.csv", "-csv-separator", lang === "fr" ? ";" : ",",
+      "-page", "schedule.html", "-page-lang", lang, "-ics", "schedule.ics");
+  }
 
   if (chosen.length > 0) {
     args.push("-objectives", chosen.join(","));
   }
 
-  if ($("show-scores").checked) { // the scores are the candidates' own: shown when asked only
+  if ($("show-scores").checked && several === 1) { // the scores are the candidates' own: shown when asked only
     args.push("-show-scores", "both");
   }
 
@@ -915,9 +929,16 @@ function finish(result) {
   }
 
   const files = result.files || {};
-  lastPlan = files["plan.json"] || "";
+  const plans = [1, 2, 3, 4].map((n) => files[`plan-${n}.json`]).filter(Boolean);
+  lastPlan = files["plan.json"] || plans[0] || "";
   best = { text: result.output, plan: lastPlan, table: files["schedule.csv"] || "", page: files["schedule.html"] || "", ics: files["schedule.ics"] || "", rest: files["rest.yaml"] || "" };
   showSchedule(best);
+
+  renderChoices(plans);
+  if (plans.length > 0) {
+    addNote(t(plans.length > 1 ? "choiceHelp" : "choiceAlone"));
+    $("output-box").open = true;
+  }
 
   if (result.alerts) {
     addNote(t(postponing ? "lateOut" : "alerts"));
@@ -931,6 +952,31 @@ function finish(result) {
   setStatus("done", elapsed());
   renderCharts();
   updateButtons();
+}
+
+// renderChoices shows a button for each of several schedules: the one
+// clicked is on the board, and is the last schedule from then on.
+function renderChoices(plans) {
+  const box = $("choices");
+  box.hidden = plans.length < 2;
+  box.replaceChildren(
+    ...plans.map((plan, i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = t("choice", i + 1);
+      button.setAttribute("aria-pressed", String(i === 0));
+      button.addEventListener("click", () => {
+        lastPlan = plan;
+        best = { ...best, plan };
+        for (const other of box.children) {
+          other.setAttribute("aria-pressed", String(other === button));
+        }
+        renderBoard(plan);
+        renderDownloads(best);
+      });
+      return button;
+    }),
+  );
 }
 
 function stop() {
@@ -989,6 +1035,7 @@ function clearResult() {
 }
 
 function clearSchedule() {
+  renderChoices([]);
   $("board").replaceChildren();
   $("board-head").hidden = true;
   $("summary").hidden = true;

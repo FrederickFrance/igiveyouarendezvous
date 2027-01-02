@@ -85,7 +85,8 @@ jobs:
   # apart, beside the tests above, and leaves out the comparisons with an
   # exhaustive search (-short): they share nothing between goroutines, so
   # the detector has nothing to find there, and they take most of the time
-  # of the suite.
+  # of the suite. Twenty minutes, as above: the ten of go test were reached on a
+  # slow runner.
   race:
     runs-on: ubuntu-latest
     steps:
@@ -96,7 +97,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Tests, with the race detector
-        run: go test -race -short ./...
+        run: go test -race -short -timeout 20m ./...
 
   lint:
     runs-on: ubuntu-latest

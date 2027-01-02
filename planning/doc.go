@@ -172,7 +172,9 @@
 // worth, a schedule for each number of them (CallBacks), is the recovery of
 // timetables by Lindahl et al. (2019); and a day that runs late, set again
 // in the same order (Postpone), is the right-shift rescheduling of workshops
-// (Vieira et al., 2003). The scores the candidates
+// (Vieira et al., 2003). Several schedules to choose from, as good and really
+// different (Differents), are the modelling to generate alternatives of Brill
+// et al. (1982). The scores the candidates
 // give the recruiters they choose among, and the regret, are those of the
 // interview assignment problem of CSPLib (MinPreferences and MinRegret;
 // Simonis, n.d.), the least regret of each found by the Hungarian method
@@ -202,6 +204,10 @@
 //     search for the vehicle routing problem with time windows.
 //     Transportation Science, 38(4), 515–530.
 //     https://doi.org/10.1287/trsc.1030.0049
+//   - Brill, E. D., Jr., Chang, S.-Y., & Hopkins, L. D. (1982). Modeling to
+//     generate alternatives: The HSJ approach and an illustration using a
+//     problem in land use planning. Management Science, 28(3), 221–235.
+//     https://doi.org/10.1287/mnsc.28.3.221
 //   - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
 //     heuristic. European Journal of Operational Research, 258(1), 70–78.
 //     https://doi.org/10.1016/j.ejor.2016.07.012
