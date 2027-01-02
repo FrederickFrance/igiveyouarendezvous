@@ -57,6 +57,16 @@ fournisseur. Donnez-lui des noms de remplacement (`Candidat 1`, des
 initiales) et remettez les vrais noms dans la démo ensuite : elle, n'envoie
 rien.
 
+### À partir d'un tableau que vous avez déjà
+
+Les noms et les disponibilités sont dans un tableur, un formulaire ou un
+sondage Framadate ? Enregistrez le tableau en CSV, videz l'exemple de la démo,
+puis **Ajouter les personnes d'un tableau**. Une ligne par personne : une
+colonne `nom`, une colonne `rencontre` pour qui elle voit, et les heures dans
+une colonne `disponibilités` ou dans une colonne par date. La démo écrit le
+fichier : relisez-le, ajoutez la pause déjeuner et la durée des entretiens,
+et planifiez. Le tableau reste dans votre navigateur.
+
 ### En partant d'un exemple
 
 Prenez l'exemple le plus proche de votre cas, puis changez les noms, les
@@ -162,6 +172,9 @@ Sous le planning, **Télécharger** propose :
   de tout le monde ;
 - **le tableau (CSV, pour un tableur)** : une ligne par entretien, pour Excel
   ou un publipostage des convocations dans Word ou LibreOffice ;
+- **l'agenda (ICS)**, quand la période a des dates : tous les rendez-vous, à
+  importer dans Outlook, Google Agenda ou un téléphone. Le programme, sur
+  votre ordinateur, en écrit un par personne, à lui envoyer (`-ics agendas`) ;
 - **le plan (JSON)** : gardez-le, il sert à replanifier (section suivante) ;
 - **le problème restant (YAML)** : les candidats qui n'ont pas trouvé de
   place, pour la période suivante.

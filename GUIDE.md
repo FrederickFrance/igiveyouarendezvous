@@ -54,6 +54,15 @@ is free. Two ways to write it, without knowing the format.
 provider. Give it placeholders (`Candidate 1`, initials) and put the real
 names back in the demo afterwards: the demo sends nothing.
 
+### From a table you have already
+
+The names and the availabilities are in a spreadsheet, a form or a Framadate
+poll? Save the table as CSV, empty the example of the demo, then **Add people
+from a table**. One line for each person: a column `name`, a column `meet`
+for whom they see, and the times in a column `availability` or in one column
+for each date. The demo writes the file: read it over, add the lunch break
+and the length of the interviews, and plan. The table stays in your browser.
+
 ### From an example
 
 Take the example closest to your case, then change the names, dates and
@@ -156,6 +165,9 @@ Under the schedule, **Download** offers:
   the page itself holds everybody's;
 - **the table (CSV, for a spreadsheet)**: one row per interview, for Excel
   or a mail merge of the invitations in Word or LibreOffice;
+- **the calendar (ICS)**, when the period has dates: every appointment, to
+  import in Outlook, Google Calendar or a phone. The program, on your
+  computer, writes one for each person, to send them (`-ics calendars`);
 - **the plan (JSON)**: keep it, it serves to plan again (next section);
 - **the problem left for later (YAML)**: the candidates who found no place,
   for the next period.

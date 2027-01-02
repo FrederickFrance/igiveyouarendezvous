@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -179,5 +180,59 @@ func FuzzValues(f *testing.F) {
 		_, _ = ParseWeekday(s)
 		_, _ = ParseSeparator(s)
 		_ = NormalizeName(s)
+	})
+}
+
+// FuzzTable reads a table whatever its bytes, a spreadsheet's or not: it
+// gives an answer or an error, and a file it gives reads back, with the
+// people of the table.
+func FuzzTable(f *testing.F) {
+	names, err := filepath.Glob(filepath.Join("..", "example", "tables", "*.csv"))
+	require.NoError(f, err)
+	require.NotEmpty(f, names)
+
+	for _, name := range names {
+		data, err := os.ReadFile(name)
+		require.NoError(f, err)
+		f.Add(data, "", "")
+	}
+
+	f.Add([]byte("Nom;Rencontre;2 nov 9h;Disponibilités\r\nZo\xe9;L\xe9a + Bo;oui;matin\r\n"), "dmy", "2026-11-01")
+	f.Add([]byte("\xff\xfeN\x00a\x00m\x00e\x00\n\x00A\x00\n\x00"), "mdy", "")
+
+	f.Fuzz(func(t *testing.T, data []byte, order, from string) {
+		if d, err := ParseDate(from); err != nil || d != from { // as WithTable's caller reads it
+			from = ""
+		}
+
+		table, err := ReadTable(data, DateOrder(order), from)
+		if err != nil {
+			return
+		}
+
+		for _, settings := range []string{"", "recruiters: {A: }\ncandidates: {B: {meet: [A]}}\n"} {
+			file, err := ParseSettings([]byte(settings))
+			require.NoError(t, err)
+
+			out, report, err := file.WithTable(table)
+			if err != nil {
+				continue
+			}
+
+			for _, fm := range []Format{YAML, JSON} {
+				var b bytes.Buffer
+
+				require.NoError(t, out.Write(&b, fm))
+
+				back, err := Parse(b.Bytes())
+				require.NoError(t, err, "%s", b.String())
+				require.Len(t, back.Candidates, len(out.Candidates))
+				require.Len(t, back.Recruiters, len(out.Recruiters))
+
+				for _, name := range report.Candidates {
+					require.True(t, slices.ContainsFunc(back.Candidates, func(e Entry[Candidate]) bool { return e.Name == name }), "%q", name)
+				}
+			}
+		}
 	})
 }

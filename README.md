@@ -238,6 +238,10 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-page-for "Ann"` | with `-page`: the page of one person alone, a recruiter or a candidate, to send them |
 | `-page-title "Three days by the sea"` | with `-page`: its title (default: `Schedule`) |
 | `-page-lang fr` | with `-page`: the language of its words, `en` (default) or `fr` |
+| `-ics calendars` | also write the appointments as calendars, to import in Outlook, Google Calendar, a phone…: one file for each person in this directory; `-ics all.ics`: everybody's in one (see below) |
+| `-import answers.csv` | plan nothing: put the people of this table, from a spreadsheet, a form or a poll of dates, in the problem file (see [From a table](#from-a-table)) |
+| `-into problem.yaml` | with `-import`: the problem file to write, never one that is there already |
+| `-import-dates dmy` | with `-import`: how the dates of the table read, `dmy` (02/11 is in November) or `mdy` (in February), when it does not tell |
 | `-csv-separator ";"` | the separator of the table: `,` (default), `;` (what Excel expects in French) or `tab` |
 | `-show-scores screen` | show the scores the candidates give what they get (`choose`): `screen`, `csv` (a column of the table of `-csv`) or `both`; none by default, they are the candidates' own |
 | `-start plan.yaml` | start from this schedule instead of from scratch (see below) |
@@ -289,6 +293,17 @@ journeys from `starts-at` and to `ends-at` are not told, nor the scores.
 Everybody's page holds everybody's appointments, whichever is shown: to
 send somebody theirs and nothing of the others', write it alone with
 `-page-for "Ann"`. It names those Ann meets or was to meet, and nobody else.
+
+**Calendars to send.** `-ics calendars` writes a file for each recruiter and
+each candidate with an appointment, `Ann.ics`: their own appointments, whom
+they meet and where, and nothing of the others'. Opened or imported, it fills
+their calendar. The times are those of the clock on the wall, without a time
+zone: a calendar shows them as they are written, wherever it is opened. After
+a change, send the new file: an appointment that moved keeps its identity, so
+that a calendar that goes by it moves the old one rather than adding a
+second. One that is cancelled has to be taken out by hand; and the program
+says which files of the directory are of another schedule, somebody having no
+appointment any more. A calendar needs dates: `from` and `to`, or `-date`.
 
 ## The problem file
 
@@ -789,6 +804,47 @@ back to the assistant to correct.
 Whatever you type goes to the assistant's provider: give placeholders
 (`Candidate 1`, initials), and put the real names back in the file
 afterwards. The demo and the program send nothing anywhere.
+
+### From a table
+
+The names and the availabilities are often in a table already: a
+spreadsheet, the answers to a form, a poll of dates. Save it as CSV, then:
+
+```sh
+igiveyouarendezvous -import answers.csv -into problem.yaml settings.yaml
+```
+
+`settings.yaml` is a problem file that may hold the settings alone, `day`,
+`breaks`, `duration`, and the recruiters; leave it out to start from the
+table alone. The people of the table are added to it, and the result is a
+problem file like another, `problem.yaml`, to read over before planning.
+The program says what it understood: who is new, the days, which columns it
+did not read. Somebody the file has already, whatever the capitals and the
+accents, takes what the table says and keeps the rest, their times on other
+dates included.
+
+Two shapes are read:
+
+- **one line of titles, then a line for each person** (or for each meeting:
+  the lines of one person add up). The columns, in any order, in English or
+  in French: `name`, or `first name` and `last name` (`candidate` and
+  `recruiter` say which they are, and side by side, who meets whom); `meet`,
+  whom they meet, separated by commas; `availability`; `priority`, `duration`, `place`, `track`, `seats`.
+  A column titled with a date, alone or with a time (`2 November 2026`,
+  `02/11/2026 9h-10h`, or a line of a grid of Google Forms, `Your times
+  [Monday 2 November]`), says when they are free: `9:00-12:00, 14:00-16:00`,
+  `from 2 pm`, `morning`, `all day`, `yes`, or nothing for not at all;
+- **the poll of dates of Framadate**, as it exports it: every slot answered
+  yes, and those answered "if need be", which the program counts and tells.
+
+Who answered a poll or a form twice changed their mind: the last answer
+counts. Without a column saying whom they meet, the new candidates meet every
+recruiter. The dates give the period when the file has none. What reads two
+ways is refused rather than guessed: `2-4`, which may be hours of the morning
+or of the afternoon; a date beside the wrong day of the week; 02/11/2026,
+unless the rest of the table settles it, or `-import-dates`. Two small tables to try: [a
+poll](example/tables/framadate.csv), [a form](example/tables/form.csv).
+The demo reads a table too, and it stays in your browser.
 
 ## By use
 
@@ -2036,7 +2092,7 @@ schedule and the file of the rest, which must read back; a plan file
 `config/testdata/fuzz`; to look for new ones, one target at a time:
 
 ```sh
-go test ./config -run '^$' -fuzz '^FuzzProblemFile$' -fuzztime 10m   # or FuzzPlanFile, FuzzValues
+go test ./config -run '^$' -fuzz '^FuzzProblemFile$' -fuzztime 10m   # or FuzzPlanFile, FuzzTable, FuzzValues
 ```
 
 The command is built with profile-guided optimisation: `go build` and `go
