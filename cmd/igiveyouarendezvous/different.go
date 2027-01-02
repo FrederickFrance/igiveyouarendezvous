@@ -103,7 +103,9 @@ func printDifferent(w io.Writer, p *planning.Problem, list []planning.Different,
 
 	head("Candidate")
 
-	for c, cand := range p.Candidates {
+	for c := range p.Candidates {
+		cand := &p.Candidates[c]
+
 		cells := make([]string, len(list))
 		for k, d := range list {
 			cells[k] = timesOf(d.Schedule, c, pe)

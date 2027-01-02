@@ -31,6 +31,7 @@ func (f *File) Doubts(dates []string) []planning.Doubt {
 	for _, r := range f.Recruiters {
 		out = append(out, daysOffDoubt(person(r.Name), r.Value.Availability)...)
 		out = append(out, f.droppedDoubts(person(r.Name), r.Value.Availability, dates)...)
+		out = append(out, f.droppedDoubts(wisher(r.Name), r.Value.Prefers, dates)...)
 		out = append(out, f.baseDoubts(r.Name, "starts-at", r.Value.StartsAt, dates)...)
 		out = append(out, f.baseDoubts(r.Name, "ends-at", r.Value.EndsAt, dates)...)
 	}
@@ -49,6 +50,7 @@ func (f *File) Doubts(dates []string) []planning.Doubt {
 	for _, c := range f.Candidates {
 		out = append(out, daysOffDoubt(person(c.Name), c.Value.Availability)...)
 		out = append(out, f.droppedDoubts(person(c.Name), c.Value.Availability, dates)...)
+		out = append(out, f.droppedDoubts(wisher(c.Name), c.Value.Prefers, dates)...)
 		entries(c.Name, c.Value.Meet)
 	}
 
@@ -85,6 +87,14 @@ func person(name string) whose {
 		about: name, the: "the availability", never: "they are never there", there: "they are there",
 		every: "they are there every day", free: "free on",
 	}
+}
+
+// wisher is whose for the hours somebody prefers.
+func wisher(name string) whose {
+	w := person(name)
+	w.the, w.free = "what they prefer", "prefers hours on"
+
+	return w
 }
 
 // meetingWith is whose for the meeting of name (a candidate, or an

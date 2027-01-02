@@ -22,8 +22,8 @@ type Written struct {
 func writtenPlan(p *planning.Problem, f *planFile, dates []string) *Written {
 	w := &Written{Schedule: &planning.Schedule{}}
 
-	for _, c := range p.Candidates {
-		w.Candidates = append(w.Candidates, c.Name)
+	for c := range p.Candidates {
+		w.Candidates = append(w.Candidates, p.Candidates[c].Name)
 	}
 
 	for h := range p.Recruiters {

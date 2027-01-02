@@ -178,6 +178,9 @@ type Recruiter struct {
 	// StandIns are the recruiters who may hold their interviews on a day
 	// they do not come, the first ones first (see planning.Recruiter.StandIns).
 	StandIns []string `yaml:"stand-ins"`
+	// Prefers is when they would rather hold interviews, written as an
+	// availability is: a wish (objective preferred-hours).
+	Prefers Availability `yaml:"prefers"`
 }
 
 // Candidate is a candidate of the problem file.
@@ -195,6 +198,9 @@ type Candidate struct {
 	// outranks any number of candidates of lower priority. 1 by default.
 	Priority     int
 	Availability Availability
+	// Prefers is when they would rather come, written as an availability is:
+	// a wish (objective preferred-hours).
+	Prefers Availability
 	// Duration is the length of the interviews of the candidate, in place of
 	// those of the recruiters.
 	Duration Duration
@@ -232,6 +238,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 		Choose       Chooses      `yaml:"choose"`
 		Priority     *int         `yaml:"priority"`
 		Availability Availability `yaml:"availability"`
+		Prefers      Availability `yaml:"prefers"`
 		Duration     Length       `yaml:"duration"`
 		Together     bool         `yaml:"together"`
 		Place        string       `yaml:"place"`
@@ -270,7 +277,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	}
 
 	*c = Candidate{
-		Meet: *raw.Meet, Meetings: raw.Meetings, Choose: raw.Choose, Availability: raw.Availability, Duration: Duration(raw.Duration),
+		Meet: *raw.Meet, Meetings: raw.Meetings, Choose: raw.Choose, Availability: raw.Availability, Prefers: raw.Prefers, Duration: Duration(raw.Duration),
 		Together: raw.Together, Place: NormalizeName(raw.Place), Track: NormalizeName(raw.Track), Required: raw.Required,
 		missing: missing,
 	}
@@ -345,8 +352,8 @@ var problemKeys = shape{
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
 	"rooms":         {"*": {"seats": nil, "availability": nil}}, "break-spread": nil, "useful-break": nil, "precedences": nil, "apart": nil,
-	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil, "stand-ins": nil}},
-	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "seats": nil, "required": nil}},
+	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil, "stand-ins": nil, "prefers": nil}},
+	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "prefers": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "seats": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
 }
 
@@ -585,6 +592,17 @@ func on(a Availability, dates []string) ([]planning.Interval, bool, error) {
 	return out, true, nil
 }
 
+// wanted returns the hours somebody prefers over the period (see on): nil when
+// they wrote none, or only dates out of it, which say nothing of its days.
+func (a Availability) wanted(dates []string) ([]planning.Interval, error) {
+	spans, set, err := on(a, dates)
+	if err != nil || !set || len(spans) == 0 {
+		return nil, err
+	}
+
+	return spans, nil
+}
+
 // start sets the first day of new interviews in o, and returns its date, ""
 // without dates.
 func (f *File) start(dates []string, o *planning.Options) (string, error) {
@@ -681,7 +699,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 			r.Availability = spans
 		}
 
-		if err := e.Value.setBases(&r, dates); err != nil {
+		if err := e.Value.setTimes(&r, dates); err != nil {
 			return nil, o, fmt.Errorf("line %d: recruiter %s: %w", e.Line, e.Name, err)
 		}
 
@@ -721,6 +739,10 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 		if set {
 			cand.Availability = spans
+		}
+
+		if cand.Prefers, err = e.Value.Prefers.wanted(dates); err != nil {
+			return nil, o, fmt.Errorf("line %d: candidate %s: prefers: %w", e.Line, e.Name, err)
 		}
 
 		candidates[e.Name] = c
@@ -796,9 +818,14 @@ func (f *File) travel() planning.Travel {
 	return t
 }
 
-// setBases gives out where the recruiter starts and ends their days over
-// the period of dates (see planning.Bases), when the file names a place.
-func (r Recruiter) setBases(out *planning.Recruiter, dates []string) error {
+// setTimes gives out, over the period of dates, the hours the recruiter
+// prefers, and where they start and end their days (see planning.Bases), when
+// the file names a place.
+func (r Recruiter) setTimes(out *planning.Recruiter, dates []string) (err error) {
+	if out.Prefers, err = r.Prefers.wanted(dates); err != nil {
+		return fmt.Errorf("prefers: %w", err)
+	}
+
 	starts, err := r.StartsAt.byDay(dates)
 	if err != nil {
 		return fmt.Errorf("starts-at: %w", err)

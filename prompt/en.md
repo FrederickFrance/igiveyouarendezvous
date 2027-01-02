@@ -50,6 +50,14 @@ has defaults):
   Without `availability`: the hours of `day`. Somebody absent on a few
   days: list by date every day they are present; the absent days alone,
   with `none`, would make them absent for the whole period.
+- `prefers`, on a recruiter or a candidate and written the same way: when they
+  would *rather* have their interviews, though they are free at other times ("I
+  would rather come in the morning", "if possible not before ten"). Put
+  `preferred-hours` in `objectives` with it, after `meetings`: before the
+  objectives on the recruiters' days if the wishes matter more, after them if
+  they matter less. "I can only come in the morning" is an `availability`. Given
+  by date, no hour of the other dates is preferred: list every day somebody
+  prefers hours of.
 - **An availability is a constraint, not a decision.** Give a person or a
   place the hours they are really open, and let the search choose the day and
   the time. Writing one date and a window just wide enough for the length

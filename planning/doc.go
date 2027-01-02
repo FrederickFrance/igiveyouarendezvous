@@ -180,7 +180,9 @@
 // 2021), where constraint programming first gave the constraints that cannot
 // hold together (Junker, 2004). Several schedules to choose from, as good and really
 // different (Differents), are the modelling to generate alternatives of Brill
-// et al. (1982). The scores the candidates
+// et al. (1982). The hours people would rather have (MinUnpreferredHours) are
+// the preferred times of timetabling (Rudová, 2001) and the windows that
+// patients ask for (Vieira et al., 2020). The scores the candidates
 // give the recruiters they choose among, and the regret, are those of the
 // interview assignment problem of CSPLib (MinPreferences and MinRegret;
 // Simonis, n.d.), the least regret of each found by the Hungarian method
@@ -301,6 +303,8 @@
 //     search heuristic for the pickup and delivery problem with time
 //     windows. Transportation Science, 40(4), 455–472.
 //     https://doi.org/10.1287/trsc.1050.0135
+//   - Rudová, H. (2001). Soft scheduling. arXiv.
+//     https://doi.org/10.48550/arXiv.cs/0106004
 //   - Santini, A., Ropke, S., & Hvattum, L. M. (2018). A comparison of
 //     acceptance criteria for the adaptive large neighbourhood search
 //     metaheuristic. Journal of Heuristics, 24(5), 783–815.
@@ -318,6 +322,10 @@
 //     problem. In C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P.
 //     Gent (Eds.), CSPLib: A problem library for constraints.
 //     http://www.csplib.org/Problems/prob062
+//   - Vieira, B., Demirtas, D., van de Kamer, J. B., Hans, E. W., Rousseau,
+//     L.-M., Lahrichi, N., & van Harten, W. H. (2020). Radiotherapy treatment
+//     scheduling considering time window preferences. Health Care Management
+//     Science, 23(4), 520–534. https://doi.org/10.1007/s10729-020-09510-8
 //   - Vieira, G. E., Herrmann, J. W., & Lin, E. (2003). Rescheduling
 //     manufacturing systems: A framework of strategies, policies, and methods.
 //     Journal of Scheduling, 6(1), 39–62.

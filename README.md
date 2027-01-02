@@ -388,12 +388,14 @@ candidates:
 | `recruiters.<name>.max-meetings` | none | the most meetings held with them over the period, one per candidate who asks for them, not counting those where a panel brings them along: the interviews a company wants at a job fair |
 | `recruiters.<name>.min-meetings` | none | the fewest meetings held with them that `recruiter-shortfall` asks for, counted the same way |
 | `recruiters.<name>.desks` | `1` | how many interviews they hold at once, each at a desk of its own with a candidate of its own: a company with several representatives (see [Recruiting](#recruiting)) |
+| `recruiters.<name>.prefers` | none | when they would rather hold interviews, written as an `availability`: a wish and not a rule, for the objective `preferred-hours` |
 | `recruiters.<name>.stand-ins` | none | who may hold their appointments on a day they do not come, the first ones first: `[Bob, Cid]` (see `-away`). The schedule is made without them: for an alternative it may choose, see `choose` |
 | `recruiter-min-gap` | `0` | the `min-gap` of every recruiter without one of their own, such as `10m` of break for everybody |
 | `candidates.<name>.meet` | mandatory without `meetings` | the recruiters to meet, one interview each, in any order, or with their ranks, the lengths of the meetings and the times they may be held (see below) |
 | `candidates.<name>.choose` | none | interviews to choose among recruiters, whichever suit the schedule, with the scores the candidate gives them: `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (see [Recruiting](#recruiting)) |
 | `candidates.<name>.meetings` | none | meetings with several recruiters at once, each held as given; a recruiter may come back in several (see below) |
 | `candidates.<name>.availability` | `day` | time spans of the candidate, every day or by date |
+| `candidates.<name>.prefers` | none | when they would rather come, written as an `availability`: a wish and not a rule, for the objective `preferred-hours` |
 | `candidates.<name>.priority` | `1` | the higher, the more important (objective `priorities`) |
 | `candidates.<name>.required` | `false` | `true`: a constraint and no longer an objective — a schedule without this candidate is refused and they are named (see below) |
 | `candidates.<name>.duration` | the recruiters' | length of the interviews of this candidate, in place of the recruiters' ones (the length of a meeting in `meet` still wins) |
@@ -1259,6 +1261,7 @@ after allow. Only the alternatives of one choice of a candidate have places.
 | `recruiter-idle-spread` | minimise the difference between the recruiter with the most free time inside their day and the one with the least, among those with at least two interviews that day |
 | `recruiter-idle-max` | minimise the free time inside the day of the recruiter who has the most of it, all their waits of that day together: the day where somebody waits the most |
 | `recruiter-crumbs` | minimise the free time of the recruiters lost in waits too short to be of use, shorter than `useful-break` (an hour by default); a longer wait costs nothing, and lunch cuts one in two (`breaks`; a hole left in `day` does not) |
+| `preferred-hours` | minimise the interviews at other hours than those the people there prefer (`prefers`), one for each of them; last by default when somebody prefers some hours (see below) |
 | `recruiter-load` | share the work out between the recruiters: minimise the time the most loaded recruiter spends in interviews, then the next, and so on (see below) |
 | `regret` | share the preferences out fairly: lower the regret of the worst-served candidate, what they get above the best they could have, then of the next, and so on (see [Recruiting](#recruiting)) |
 | `preferences` | minimise the scores the candidates give what they get (`choose`), summed: 1 is the best, and a choice not held counts its worst score |
@@ -1436,6 +1439,31 @@ until it can be used, or goes. It says nothing of the long ones, so
 useful-break: 1h30
 objectives: [meetings, recruiter-crumbs, recruiter-idle]
 ```
+
+`preferred-hours` is for the people who are free all day and would rather come
+in the morning. Their `availability` is a rule, and `prefers` a wish: each
+interview counts one for each of the people there who would rather have it at
+other hours, and the schedule says whom, so that somebody may have a word with
+them. An interview half in those hours is out of them. Given by date, the hours
+preferred are those alone: on the other days, none is. `none` is no preference.
+A recruiter who receives several candidates at once counts once for each.
+
+```yaml
+objectives: [meetings, preferred-hours, recruiter-span]
+recruiters:
+  Ada: {prefers: 09:00-12:00}
+candidates:
+  Zoe: {meet: [Ada], prefers: 14:00-17:00}
+```
+
+Without `objectives`, it comes last as soon as somebody prefers some hours: the
+wishes are granted as far as they cost nothing else. Put it higher, but after
+`meetings` (and `guest-time` or `team-members`, or somebody who may stay away
+does, rather than come at other hours), for them to weigh more than the
+recruiters' days. In a file that has its `objectives`, add it, or nothing is done
+for the wishes. When nothing better can be done, it is often proven: where Ada prefers the morning and Zoe the
+afternoon, one of the two is not granted, and twelve interviews do not fit in a
+morning.
 
 `recruiter-idle` itself is `recruiter-span` less the interviews, which are
 the same wherever they are put: the two rank schedules alike as long as the
@@ -2398,7 +2426,9 @@ received, told by the least change that would have them received, is a
 counterfactual explanation (`-why`; Korikov & Beck, 2021), after the sets of
 constraints that cannot hold together (Junker, 2004); several schedules as
 good and really different are the modelling to generate alternatives of Brill
-et al. (1982). The scores the candidates give the
+et al. (1982). The hours people would rather have (`preferred-hours`) are the
+preferred times of timetabling (Rudová, 2001) and the windows that patients ask
+for (Vieira et al., 2020). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
 assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
@@ -2513,6 +2543,8 @@ are the complex preferences of trade events (Ernst et al., 2008).
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.
   https://doi.org/10.1287/trsc.1050.0135
+- Rudová, H. (2001). *Soft scheduling*. arXiv.
+  https://doi.org/10.48550/arXiv.cs/0106004
 - Santini, A., Ropke, S., & Hvattum, L. M. (2018). A comparison of
   acceptance criteria for the adaptive large neighbourhood search
   metaheuristic. *Journal of Heuristics, 24*(5), 783–815.
@@ -2529,6 +2561,10 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Simonis, H. (n.d.). CSPLib problem 062: Interview assignment problem. In
   C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.), *CSPLib:
   A problem library for constraints*. http://www.csplib.org/Problems/prob062
+- Vieira, B., Demirtas, D., van de Kamer, J. B., Hans, E. W., Rousseau, L.-M.,
+  Lahrichi, N., & van Harten, W. H. (2020). Radiotherapy treatment scheduling
+  considering time window preferences. *Health Care Management Science*,
+  *23*(4), 520–534. https://doi.org/10.1007/s10729-020-09510-8
 - Vieira, G. E., Herrmann, J. W., & Lin, E. (2003). Rescheduling
   manufacturing systems: A framework of strategies, policies, and methods.
   *Journal of Scheduling, 6*(1), 39–62.

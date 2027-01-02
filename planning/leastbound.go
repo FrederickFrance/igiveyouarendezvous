@@ -24,7 +24,8 @@ type leastUse struct {
 // the time, the days or the runs of the recruiters, and the interviews: a
 // recruiter is there at least as long as the interviews they must hold
 // last, on as many days as these take, and through the lunch break when
-// they do not fit on one side of it. What they must hold is what the
+// they do not fit on one side of it; the hours somebody prefers hold only so
+// many of them (see wishBound). What they must hold is what the
 // criteria before hold when they are at their bounds, which is all that
 // proven asks of a bound: like those of the loads, these prove and are kept
 // out of Score.Bound (see evaluate).
@@ -35,6 +36,12 @@ func (s *searcher) useBounds(b []int) {
 		}
 
 		most, sure := s.heldBefore(b, i)
+		if cr.obj == MinUnpreferredHours {
+			b[i] = s.wishBound(most, sure)
+
+			continue
+		}
+
 		b[i] = s.useValue(cr.obj, s.leastUse(most, sure))
 	}
 }
@@ -43,7 +50,7 @@ func (s *searcher) useBounds(b []int) {
 func countsUse(obj Objective) bool {
 	switch obj {
 	case MinInterviews, MinRecruiterSpan, MinRecruiters, MinRecruiterHalfDays, MinRecruiterPlaces,
-		MinRecruiterVisits, MinRecruiterBreaks, MinDayEnds, MinSpan:
+		MinRecruiterVisits, MinRecruiterBreaks, MinDayEnds, MinSpan, MinUnpreferredHours:
 		return true
 	default:
 		return false

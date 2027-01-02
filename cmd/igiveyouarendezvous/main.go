@@ -1041,14 +1041,14 @@ func writeDiskFile(path string, write func(io.Writer) error) error {
 	}
 
 	if err := write(f); err != nil {
-		return errors.Join(err, f.Close(), os.Remove(tmp)) //nolint:gosec // see above
+		return errors.Join(err, f.Close(), os.Remove(tmp)) //nolint:gosec,nolintlint // see above; gosec sees nothing here in WebAssembly
 	}
 
 	if err := f.Close(); err != nil {
-		return errors.Join(err, os.Remove(tmp)) //nolint:gosec // see above
+		return errors.Join(err, os.Remove(tmp)) //nolint:gosec,nolintlint // see above; gosec sees nothing here in WebAssembly
 	}
 
-	return os.Rename(tmp, path) //nolint:gosec // see above
+	return os.Rename(tmp, path) //nolint:gosec,nolintlint // see above; gosec sees nothing here in WebAssembly
 }
 
 // periodName names a period for people: "2026-11-02 to 2026-11-06",

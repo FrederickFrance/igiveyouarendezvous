@@ -1736,10 +1736,10 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return candidateDayEndMinutes(s)
 	case MinCandidateStays:
 		return candidateStayMinutes(p, o, s)
-	case MinChanges:
-		return changes(p, o.Previous, s)
-	case MinChangedAgendas:
-		return changedAgendas(p, o.Previous, s)
+	case MinUnpreferredHours:
+		return unpreferred(p, s)
+	case MinChanges, MinChangedAgendas:
+		return changedSince(p, o.Previous, s, obj)
 	}
 
 	return 0

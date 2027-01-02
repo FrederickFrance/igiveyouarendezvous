@@ -408,12 +408,14 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.max-meetings` | aucune | le plus de rencontres tenues avec lui sur la période, une par candidat qui le demande, sans compter celles où un jury l'amène : les entretiens qu'une entreprise veut tenir à un forum |
 | `recruiters.<nom>.min-meetings` | aucune | le moins de rencontres tenues avec lui que demande `recruiter-shortfall`, comptées de la même façon |
 | `recruiters.<nom>.desks` | `1` | combien d'entretiens il tient à la fois, chacun à un bureau, avec un candidat à lui : une entreprise venue à plusieurs représentants (voir [Recrutement](#recrutement)) |
+| `recruiters.<nom>.prefers` | aucune | quand il préfère recevoir, écrit comme une `availability` : un souhait et non une règle, pour l'objectif `preferred-hours` |
 | `recruiters.<nom>.stand-ins` | aucun | qui peut tenir ses rendez-vous un jour où il ne vient pas, les premiers d'abord : `[Bob, Cid]` (voir `-away`). Le planning se fait sans eux : pour un autre choix qu'il peut faire, voir `choose` |
 | `recruiter-min-gap` | `0` | le `min-gap` de chaque recruteur qui n'a pas le sien, comme `10m` de battement pour tout le monde |
 | `candidates.<nom>.meet` | obligatoire sans `meetings` | les recruteurs à rencontrer, un entretien chacun, dans n'importe quel ordre, ou avec leurs rangs, les durées des rencontres et les moments où elles peuvent se tenir (voir plus bas) |
 | `candidates.<nom>.choose` | aucune | des entretiens à choisir parmi des recruteurs, ceux qui arrangent le planning, avec les notes que le candidat leur donne : `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (voir [Recrutement](#recrutement)) |
 | `candidates.<nom>.meetings` | aucune | des rencontres avec plusieurs recruteurs à la fois, chacune telle quelle ; un recruteur peut revenir dans plusieurs (voir plus bas) |
 | `candidates.<nom>.availability` | `day` | plages du candidat, chaque jour ou par date |
+| `candidates.<nom>.prefers` | aucune | quand il préfère venir, écrit comme une `availability` : un souhait et non une règle, pour l'objectif `preferred-hours` |
 | `candidates.<nom>.priority` | `1` | plus c'est haut, plus c'est important (objectif `priorities`) |
 | `candidates.<nom>.required` | `false` | `true` : une contrainte et non plus un objectif — un planning sans ce candidat est refusé et il est nommé (voir plus bas) |
 | `candidates.<nom>.duration` | celle des recruteurs | durée des entretiens de ce candidat, à la place de celles des recruteurs (la durée d'une rencontre dans `meet` l'emporte) |
@@ -1330,6 +1332,7 @@ choix d'un candidat ont des lieux.
 | `recruiter-idle-spread` | minimise l'écart entre le recruteur qui a le plus de temps libre à l'intérieur de sa journée et celui qui en a le moins, parmi ceux qui ont au moins deux entretiens ce jour-là |
 | `recruiter-idle-max` | minimise le temps libre à l'intérieur de la journée du recruteur qui en a le plus, toutes ses attentes de ce jour-là ensemble : la journée où quelqu'un attend le plus |
 | `recruiter-crumbs` | minimise le temps libre des recruteurs perdu en attentes trop courtes pour servir, plus courtes que `useful-break` (une heure par défaut) ; une attente plus longue ne coûte rien, et le déjeuner en coupe une en deux (`breaks` ; un trou laissé dans `day`, non) |
+| `preferred-hours` | minimise les entretiens à d'autres heures que celles que préfèrent ceux qui y sont (`prefers`), un pour chacun d'eux ; en dernier par défaut quand quelqu'un préfère des heures (voir plus bas) |
 | `recruiter-load` | répartit le travail entre les recruteurs : minimise le temps que le recruteur le plus chargé passe en entretien, puis celui du suivant, et ainsi de suite (voir plus bas) |
 | `regret` | répartit équitablement les préférences : abaisse le regret du candidat le moins bien servi, ce qu'il obtient au-dessus du mieux qu'il pouvait avoir, puis celui du suivant, et ainsi de suite (voir [Recrutement](#recrutement)) |
 | `preferences` | minimise les notes que les candidats donnent à ce qu'ils obtiennent (`choose`), additionnées : 1 est la meilleure, et un choix non tenu compte sa plus mauvaise note |
@@ -1520,6 +1523,33 @@ longues, donc `recruiter-idle` vient après lui.
 useful-break: 1h30
 objectives: [meetings, recruiter-crumbs, recruiter-idle]
 ```
+
+`preferred-hours` est pour ceux qui sont libres toute la journée et préfèrent
+venir le matin. Leur `availability` est une règle, `prefers` un souhait : chaque
+entretien compte un pour chacun de ceux qui y sont et l'auraient préféré à une
+autre heure, et le planning dit qui, pour qu'on puisse leur en dire un mot. Un
+entretien à moitié dans ces heures est en dehors. Données par date, les heures
+préférées sont celles-là seules : les autres jours, aucune ne l'est. `none` veut
+dire sans préférence. Un recruteur qui reçoit plusieurs candidats à la fois
+compte une fois pour chacun.
+
+```yaml
+objectives: [meetings, preferred-hours, recruiter-span]
+recruiters:
+  Ada: {prefers: 09:00-12:00}
+candidates:
+  Zoe: {meet: [Ada], prefers: 14:00-17:00}
+```
+
+Sans `objectives`, il vient en dernier dès que quelqu'un préfère des heures : les
+souhaits sont exaucés tant qu'ils ne coûtent rien d'autre. Placez-le plus haut,
+mais après `meetings` (et `guest-time` ou `team-members`, sinon quelqu'un qui peut
+s'abstenir ne vient pas plutôt que de venir à une autre heure), pour qu'ils
+pèsent plus que les journées des recruteurs. Dans un fichier qui a ses
+`objectives`, ajoutez-le, ou rien n'est fait pour les souhaits.
+Quand on ne peut pas faire mieux, c'est souvent prouvé : si Ada préfère le matin et
+Zoe l'après-midi, l'un des deux souhaits n'est pas exaucé, et douze entretiens ne
+tiennent pas dans une matinée.
 
 `recruiter-idle` lui-même est `recruiter-span` moins les entretiens, qui
 sont les mêmes où qu'on les place : les deux classent les plannings pareil
@@ -2538,7 +2568,9 @@ n'est pas reçu par le plus petit changement qui suffirait est une explication
 contrefactuelle (`-why` ; Korikov et Beck, 2021), après les ensembles de
 contraintes qui ne tiennent pas ensemble (Junker, 2004) ; plusieurs plannings
 aussi bons et vraiment différents sont la modélisation pour engendrer des
-variantes de Brill et al. (1982). Les notes que les candidats donnent aux recruteurs
+variantes de Brill et al. (1982). Les heures que les gens préfèrent
+(`preferred-hours`) sont les heures préférées des emplois du temps (Rudová,
+2001) et les fenêtres que demandent des patients (Vieira et al., 2020). Les notes que les candidats donnent aux recruteurs
 parmi lesquels ils choisissent, et le regret, sont ceux du problème
 d'affectation d'entretiens de CSPLib (`preferences` et `regret` ; Simonis,
 s.d.), le moindre regret de chacun étant trouvé par la méthode hongroise
@@ -2654,6 +2686,8 @@ des salons professionnels (Ernst et al., 2008).
   heuristic for the pickup and delivery problem with time windows.
   *Transportation Science, 40*(4), 455–472.
   https://doi.org/10.1287/trsc.1050.0135
+- Rudová, H. (2001). *Soft scheduling*. arXiv.
+  https://doi.org/10.48550/arXiv.cs/0106004
 - Santini, A., Ropke, S., & Hvattum, L. M. (2018). A comparison of
   acceptance criteria for the adaptive large neighbourhood search
   metaheuristic. *Journal of Heuristics, 24*(5), 783–815.
@@ -2670,6 +2704,10 @@ des salons professionnels (Ernst et al., 2008).
 - Simonis, H. (n.d.). CSPLib problem 062: Interview assignment problem. In
   C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.), *CSPLib:
   A problem library for constraints*. http://www.csplib.org/Problems/prob062
+- Vieira, B., Demirtas, D., van de Kamer, J. B., Hans, E. W., Rousseau, L.-M.,
+  Lahrichi, N., & van Harten, W. H. (2020). Radiotherapy treatment scheduling
+  considering time window preferences. *Health Care Management Science*,
+  *23*(4), 520–534. https://doi.org/10.1007/s10729-020-09510-8
 - Vieira, G. E., Herrmann, J. W., & Lin, E. (2003). Rescheduling
   manufacturing systems: A framework of strategies, policies, and methods.
   *Journal of Scheduling, 6*(1), 39–62.

@@ -533,8 +533,8 @@ func withoutTeams(all []planning.Objective) []planning.Objective {
 // own (see TestFairShareAgainstBruteForce, TestChangesAgainstBruteForce,
 // TestChangedAgendasAgainstBruteForce,
 // TestRecruiterFairShareAgainstBruteForce,
-// TestRecruiterLoadAgainstBruteForce, TestSharedChoicesAgainstBruteForce and
-// TestTheCrumbsAgainstBruteForce),
+// TestRecruiterLoadAgainstBruteForce, TestSharedChoicesAgainstBruteForce,
+// TestTheCrumbsAgainstBruteForce and TestPreferredHoursAgainstBruteForce),
 // and the changes count nothing
 // without a schedule to compare with anyway.
 func withoutLater(all []planning.Objective) []planning.Objective {
@@ -542,6 +542,6 @@ func withoutLater(all []planning.Objective) []planning.Objective {
 		return o == planning.MaxFairShare || o == planning.MinChanges || o == planning.MinChangedAgendas ||
 			o == planning.MaxRecruiterFairShare || o == planning.MinRecruiterLoad ||
 			o == planning.MinPreferences || o == planning.MinRegret || o == planning.MinShortfall || o == planning.MaxEncounters ||
-			o == planning.MinRecruiterCrumbs
+			o == planning.MinRecruiterCrumbs || o == planning.MinUnpreferredHours
 	})
 }

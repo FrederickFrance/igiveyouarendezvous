@@ -122,7 +122,9 @@ func (p *Problem) journeys() journeys {
 	}
 
 	j.placeOf = make([]int, len(p.Candidates))
-	for c, cand := range p.Candidates {
+	for c := range p.Candidates {
+		cand := &p.Candidates[c]
+
 		j.placeOf[c] = -1
 		if cand.Place != "" {
 			j.placeOf[c] = add(cand.Place)
