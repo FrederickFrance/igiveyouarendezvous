@@ -246,7 +246,7 @@
     "max-joint-size": {
       "type": "integer",
       "minimum": 0,
-      "description": "Maximum recruiters in a joint interview (0: no limit)."
+      "description": "Most meetings held together in a joint interview: most recruiters when each comes alone, a jury counting for one (0: no limit)."
     },
     "rooms": {
       "type": "integer",

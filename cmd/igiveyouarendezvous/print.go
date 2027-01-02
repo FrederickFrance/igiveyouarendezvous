@@ -592,7 +592,7 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 	case planning.MaxCompleteCandidates, planning.MaxPriorities, planning.MaxUrgency:
 		return completeText(p, sc)
 	case planning.MaxMeetings:
-		return fmt.Sprintf("%d/%d", sc.Value, meetingsAsked(p))
+		return outOf(sc, meetingsAsked(p))
 	case planning.MaxTeamMembers: // of the members of the teams asked for
 		asked := 0
 
@@ -711,13 +711,18 @@ func completeText(p *planning.Problem, sc planning.Score) string {
 		}
 	}
 
-	// The bound says how much room is left above a value that is not
-	// proven: "147/200, at most 154" tells what "not proven" cannot.
-	if !sc.Proven && sc.Bound > sc.Value && sc.Bound < len(asked) {
-		return fmt.Sprintf("%d/%d, at most %d", sc.Value, len(asked), sc.Bound)
+	return outOf(sc, len(asked))
+}
+
+// outOf writes what is held out of what is asked for. The bound says how
+// much room is left above a value that is not proven: "147/200, at most 154"
+// tells what "not proven" cannot.
+func outOf(sc planning.Score, asked int) string {
+	if !sc.Proven && sc.Bound > sc.Value && sc.Bound < asked {
+		return fmt.Sprintf("%d/%d, at most %d", sc.Value, asked, sc.Bound)
 	}
 
-	return fmt.Sprintf("%d/%d", sc.Value, len(asked))
+	return fmt.Sprintf("%d/%d", sc.Value, asked)
 }
 
 // organisations returns the organisation of each candidate, -1 for none.

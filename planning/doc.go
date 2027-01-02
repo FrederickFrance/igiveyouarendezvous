@@ -158,7 +158,9 @@
 // (Held & Karp, 1962); two times exchanged along a chain of interviews, an
 // alternating path of an edge colouring (Gabow & Kariv, 1982), as at a job
 // fair (Bartholdi & McCroan, 1990); to know when no schedule can serve more
-// candidates, a knapsack of each recruiter's hours (Kellerer et al., 2004);
+// candidates, a knapsack of each recruiter's hours (Kellerer et al., 2004),
+// and a price put on the hours of all those who are asked for more than
+// they have, a Lagrangian relaxation (Held & Karp, 1970; Fisher, 1981);
 // and, to know when none shares the work out better, an optimal
 // semi-matching of the work that several recruiters can do (Harvey et al.,
 // 2006). Five objectives come from it too: the lexicographic minimax of
@@ -215,6 +217,9 @@
 //     multiple sources and sinks, with applications to oil and gas lease
 //     investment programs. Operations Research, 34(2), 218–225.
 //     https://doi.org/10.1287/opre.34.2.218
+//   - Fisher, M. L. (1981). The Lagrangian relaxation method for solving
+//     integer programming problems. Management Science, 27(1), 1–18.
+//     https://doi.org/10.1287/mnsc.27.1.1
 //   - Fujishige, S. (1980). Lexicographically optimal base of a polymatroid with
 //     respect to a weight vector. Mathematics of Operations Research, 5(2),
 //     186–196. https://doi.org/10.1287/moor.5.2.186
@@ -239,6 +244,9 @@
 //   - Held, M., & Karp, R. M. (1962). A dynamic programming approach to
 //     sequencing problems. Journal of the Society for Industrial and Applied
 //     Mathematics, 10(1), 196–210. https://doi.org/10.1137/0110015
+//   - Held, M., & Karp, R. M. (1970). The traveling-salesman problem and
+//     minimum spanning trees. Operations Research, 18(6), 1138–1162.
+//     https://doi.org/10.1287/opre.18.6.1138
 //   - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). Knapsack problems.
 //     Springer. https://doi.org/10.1007/978-3-540-24777-7
 //   - Kuhn, H. W. (1955). The Hungarian method for the assignment problem.

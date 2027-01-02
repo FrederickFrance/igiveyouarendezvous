@@ -368,12 +368,21 @@ func (s *searcher) freeSlots(h int) int {
 	n := 0
 
 	for t, there := range s.in.availR[h] {
-		if there && (s.fixedBusy == nil || s.in.p.sits(h) || !s.fixedBusy[h].has(t)) {
+		if there && !s.lost(h, t) {
 			n++
 		}
 	}
 
 	return n
+}
+
+// lost tells whether an interview kept as it is takes slot t of recruiter h
+// away from every other. Not when they receive several candidates at once;
+// and never when one of those kept is off the grid (see offGrid): it takes
+// whole slots here and a part of them in truth, and an hour that the grid
+// cuts in two halves may still hold an interview of an hour.
+func (s *searcher) lost(h, t int) bool {
+	return s.fixedBusy != nil && !s.offGrid && !s.in.p.sits(h) && s.fixedBusy[h].has(t)
 }
 
 // recruiterUnits sets in n the units of the network of the recruiters'

@@ -1964,16 +1964,22 @@ func indexOf(crit []criterion, obj Objective) int {
 	return slices.IndexFunc(crit, func(cr criterion) bool { return cr.obj == obj })
 }
 
+// allMeetings returns the meetings of a schedule where every candidate
+// holds as many as a plan of theirs can (see mostMeetings).
+func (s *searcher) allMeetings() int {
+	n := s.sharedMeetings()
+	for c := range s.needMask {
+		n += s.mostMeetings(c)
+	}
+
+	return n
+}
+
 // bounds returns, for each objective, a value no schedule can beat.
 func (s *searcher) bounds() []int {
 	meetings := 0
-
 	if indexOf(s.crit, MaxMeetings) >= 0 {
-		for c := range s.needMask {
-			meetings += s.mostMeetings(c)
-		}
-
-		meetings += s.sharedMeetings()
+		meetings = s.allMeetings()
 	}
 
 	b := make([]int, len(s.crit))
@@ -2005,11 +2011,11 @@ func (s *searcher) bounds() []int {
 			orgs := s.possibleOrganisations(cr)
 			b[i] -= orgs
 
-			if fit := s.capacity() + orgs; -b[i] > fit {
+			if fit := min(s.capacity(), s.hoursBound(cr)) + orgs; -b[i] > fit {
 				b[i] = -fit
 			}
 		case MaxMeetings:
-			b[i] = -meetings
+			b[i] = -min(meetings, s.hoursBound(cr)+s.sharedMeetings())
 		case MaxGuestTime:
 			b[i] = -s.mostGuestTime()
 		case MaxTeamMembers:

@@ -7,6 +7,48 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.85.0] - 2027-01-02 "Tetsuya Ishigami" 📐
+
+On a day too short for everybody, the search often knows when nobody else
+fits, and turns to the rest.
+
+### Added
+
+- **The most meetings, and the most candidates, that the hours allow.** Every
+  meeting takes time of somebody, and some people are asked for more than
+  they have. The bound puts a price on their hours, all together, and works
+  out what no schedule can beat; it used to look at one recruiter at a time
+  for the candidates, and at nobody's hours for the meetings. When the
+  schedule reaches it, the objective is `proven optimal`; until then the line
+  tells the room left, for the meetings as for the candidates: `519/543, at
+  most 522`.
+
+### Changed
+
+- **Better schedules on days too full.** Some of the search waits until who
+  is met is proven at its best: the exchanges of two times of 0.83.0, and the
+  stricter acceptance of 0.82.0. On those days that proof was out of reach,
+  and they never came. Measured with paired seeds and a rule of decision
+  written first, where the proof now comes: as many meetings, and fewer
+  breaks or shorter days, with the moves given as with a time limit; clearly
+  worse on none of the problems tried.
+
+  Where nobody has to be left out, nothing changes: the schedules are those
+  of 0.84.0.
+
+### Fixed
+
+- **Proofs that were wrong.** With a schedule to start from (`-start`) whose
+  interviews are off the grid, their time was rounded out: the shares, the
+  recruiters and their places could be said `proven optimal` when a finer
+  `step` does better.
+- **Two meetings with one recruiter are two interviews.** A plan could hold in
+  one interview a candidate's meeting with somebody and the one with a jury
+  they head, which the search never does. It is now refused, unless a joint
+  group allows it, and `max-joint-size` counts the meetings joined, somebody
+  asked for twice included. An interview announced that way in a plan to
+  start from is dropped with a warning, and planned again.
+
 ## [0.84.0] - 2026-12-31 "Eugene H. Krabs" 🦀
 
 The same schedules, for less: the search makes more moves in the same time.

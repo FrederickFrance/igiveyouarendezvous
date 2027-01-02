@@ -150,7 +150,9 @@ func (s *searcher) heldBefore(b []int, upto int) (most bool, sure []bool) {
 			}
 		case cr.broken, cr.returns:
 		case cr.obj == MaxMeetings:
-			most = true
+			// When the recruiters' hours cut the count short, some
+			// candidates go without: which ones is not known.
+			most = -b[i] == s.allMeetings()
 		case countsCandidates(cr.obj):
 			n := s.possibleOrganisations(cr)
 

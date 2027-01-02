@@ -569,8 +569,9 @@ type Options struct {
 	// a MinGap of Days 3 asks for three days between interviews. A candidate
 	// meets all their recruiters within the period, or none of them.
 	MinGap, MaxGap Gap
-	// MaxJointSize caps the number of recruiters in a joint interview; zero
-	// means no cap.
+	// MaxJointSize caps the number of requests held together in a joint
+	// interview: of recruiters, when each comes alone, a request met with
+	// others (Request.With) counting for one. Zero means no cap.
 	MaxJointSize int
 	// BreakSpread caps how far the recruiters' numbers of breaks may differ:
 	// with 2, nobody waits more than two times more often than anybody

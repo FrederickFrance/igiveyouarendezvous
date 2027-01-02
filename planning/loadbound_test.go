@@ -250,7 +250,7 @@ func TestTheSittingsAreBoundByTheirSeats(t *testing.T) {
 // The bound rests on what the objectives before the load hold. When the
 // recruiters' hours cut the candidates served short, two of three, the
 // count is proven and says nothing of which two: nothing is known of the
-// load, which is not proven. Nor is it when the meetings are not all held.
+// load, which is not proven. Nor is it when the meetings are cut short.
 // A candidate the schedule is no answer without is held for sure, whatever
 // the order.
 func TestTheLoadIsBoundByWhatIsHeldForSure(t *testing.T) {
@@ -271,7 +271,7 @@ func TestTheLoadIsBoundByWhatIsHeldForSure(t *testing.T) {
 
 	s = loadsOf(t, p, o, planning.MaxMeetings, planning.MinRecruiterLoad)
 	require.Equal(t, 2, s.Scores[0].Value)
-	require.False(t, s.Scores[0].Proven)
+	require.True(t, s.Scores[0].Proven, "two hours hold two meetings")
 	require.Equal(t, []bool{false, false}, loadProofs(s.Scores))
 
 	// Two candidates: both are served, and Sam has their two hours.

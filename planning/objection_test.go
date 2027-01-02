@@ -572,3 +572,140 @@ func TestAnOrganisationIsCompleteWithoutItsGuest(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, s.Scores[0].Value)
 }
+
+// The reviews of 0.85: Ada's interviews are announced at half past nine and
+// at half past twelve, off a grid of hours. The two hours between them hold
+// two meetings from half past ten, which that grid does not have, and five
+// of the seven candidates are met then: the four the search can hold are
+// not said proven, nor is what they leave out.
+func TestTheHoursBetweenInterviewsKeptOffTheGridAreNotLost(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{Recruiters: []planning.Recruiter{{Name: "Ada"}}}
+	for c := range 7 {
+		p.Candidates = append(p.Candidates, planning.Candidate{Name: string(rune('a' + c))})
+		p.Requests = append(p.Requests, planning.Request{Candidate: c})
+	}
+
+	keep := func(c, h, m int) planning.Interview {
+		return planning.Interview{Candidate: c, Recruiters: []int{0}, Requests: []int{c}, Start: clock(h, m), End: clock(h+1, m), Fixed: true}
+	}
+	so := planning.SearchOptions{Start: &planning.Schedule{Interviews: []planning.Interview{keep(0, 9, 30), keep(1, 12, 30)}}}
+
+	for _, objective := range []planning.Objective{planning.MaxMeetings, planning.MaxCompleteCandidates} {
+		o := planning.Options{
+			Day: []planning.Interval{{Start: clock(8, 0), End: clock(14, 0)}}, Duration: time.Hour, Step: time.Hour,
+			Objectives: []planning.Objective{objective},
+		}
+		require.Zero(t, provenRight(t, p, o, so, 3, 5), "%v", objective)
+
+		o.Step = 30 * time.Minute
+		require.Positive(t, provenRight(t, p, o, so, 3, 5), "%v, on a grid that has half past ten", objective)
+	}
+
+	// The shares count the candidates left with nothing: two of them, and
+	// three on the grid of hours.
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(8, 0), End: clock(14, 0)}}, Duration: time.Hour, Step: time.Hour,
+		Objectives: []planning.Objective{planning.MaxFairShare},
+	}
+	s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Start: so.Start, Iterations: 300, Workers: 1})
+	require.NoError(t, err)
+	require.False(t, s.Scores[0].Proven)
+}
+
+// Bob alone and the jury Bob heads are two meetings, and two interviews: an
+// interview that holds both is refused, whoever is named first in the jury,
+// as the search has none. In a joint group, they may be joined.
+func TestTwoMeetingsWithOneRecruiterAreTwoInterviews(t *testing.T) {
+	t.Parallel()
+
+	for _, jury := range [][2]int{{0, 1}, {1, 0}} {
+		p := &planning.Problem{
+			Recruiters: []planning.Recruiter{{Name: "Bob"}, {Name: "Ada"}}, Candidates: []planning.Candidate{{Name: "Xavier"}},
+			Requests: []planning.Request{{Recruiter: jury[0], With: []int{jury[1]}}, {Recruiter: 0}},
+		}
+		o := planning.Options{
+			Day: []planning.Interval{{Start: clock(9, 0), End: clock(10, 0)}}, Duration: time.Hour, Step: time.Hour,
+			Objectives: []planning.Objective{planning.MaxMeetings},
+		}
+		both := &planning.Schedule{Interviews: []planning.Interview{{
+			Recruiters: []int{0, 1}, Requests: []int{0, 1}, Start: clock(9, 0), End: clock(10, 0),
+		}}}
+		require.Error(t, planning.Check(p, o, both), "the jury of %v", jury)
+		require.Positive(t, provenRight(t, p, o, planning.SearchOptions{}, 3, 0), "no hour for two interviews")
+
+		p.JointGroups = [][]int{{0, 1}}
+		require.NoError(t, planning.Check(p, o, both), "the jury of %v", jury)
+		require.Positive(t, provenRight(t, p, o, planning.SearchOptions{}, 3, 2))
+
+		o.MaxJointSize = 1
+		require.Error(t, planning.Check(p, o, both), "the jury of %v, one meeting at a time", jury)
+		require.Positive(t, provenRight(t, p, o, planning.SearchOptions{}, 3, 0))
+
+		o.MaxJointSize = 2
+		require.NoError(t, planning.Check(p, o, both), "the jury of %v", jury)
+	}
+}
+
+// The second review of 0.85: Ada's interviews with x and y are kept at half
+// past eight and half past ten, off a grid of hours, and fill her first
+// morning there. The hour between them holds z, and she comes one day: two,
+// which is all that grid has, are not said proven.
+func TestTheDaysOfInterviewsKeptOffTheGridAreNotProven(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Ada"}}, Candidates: []planning.Candidate{{Name: "x"}, {Name: "y"}, {Name: "z"}},
+		Requests: []planning.Request{{Candidate: 0}, {Candidate: 1}, {Candidate: 2}},
+	}
+	o := planning.Options{
+		Day: []planning.Interval{{Start: clock(8, 0), End: clock(12, 0)}}, Days: 2, Duration: time.Hour, Step: time.Hour,
+		Objectives: []planning.Objective{planning.MaxMeetings, planning.MinRecruiters},
+	}
+
+	var kept []planning.Interview
+	for c, h := range []int{8, 10} {
+		kept = append(kept, planning.Interview{Candidate: c, Recruiters: []int{0}, Requests: []int{c}, Start: clock(h, 30), End: clock(h+1, 30), Fixed: true})
+	}
+
+	so := planning.SearchOptions{Start: &planning.Schedule{Interviews: kept}}
+	require.Zero(t, provenRight(t, p, o, so, 3, 3, 1))
+
+	o.Step = 30 * time.Minute
+	require.Positive(t, provenRight(t, p, o, so, 3, 3, 1))
+}
+
+// Ada receives two at once, and one of them is announced: her half-hour is
+// not lost for the other, who joins the sitting. Bea has one of her own.
+func TestTheSeatLeftInASittingKeptIsNotLost(t *testing.T) {
+	t.Parallel()
+
+	p := &planning.Problem{
+		Recruiters: []planning.Recruiter{{Name: "Ada", Capacity: 2}, {Name: "Bea"}},
+		Candidates: []planning.Candidate{{Name: "a"}, {Name: "b"}, {Name: "c"}, {Name: "d"}},
+		Requests:   []planning.Request{{Candidate: 0, Recruiter: 0}, {Candidate: 1, Recruiter: 0}, {Candidate: 2, Recruiter: 0}, {Candidate: 3, Recruiter: 1}},
+	}
+
+	start := &planning.Schedule{Interviews: []planning.Interview{
+		{Candidate: 0, Recruiters: []int{0}, Requests: []int{0}, Start: clock(9, 0), End: clock(9, 30), Fixed: true},
+	}}
+
+	for _, objectives := range [][]planning.Objective{
+		{planning.MaxMeetings}, {planning.MaxCompleteCandidates, planning.MaxMeetings}, {planning.MaxFairShare, planning.MaxMeetings},
+	} {
+		o := planning.Options{
+			Day: []planning.Interval{{Start: clock(9, 0), End: clock(9, 30)}}, Duration: 30 * time.Minute, Objectives: objectives,
+		}
+
+		s, err := planning.Search(t.Context(), p, o, planning.SearchOptions{Iterations: 200, Workers: 1, Start: start})
+		require.NoError(t, err)
+		require.Len(t, s.Interviews, 3, "%v", objectives)
+
+		for _, sc := range s.Scores {
+			if sc.Bound != 0 && sc.Objective == planning.MaxMeetings {
+				require.GreaterOrEqual(t, sc.Bound, 3, "%v: no bound under what is held", objectives)
+			}
+		}
+	}
+}

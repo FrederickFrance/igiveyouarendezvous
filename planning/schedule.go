@@ -927,6 +927,19 @@ func checkGathering(p *Problem, o Options, iv Interview, recruiters []int, meeti
 		return fmt.Errorf("joint interview of %s with %w", candidate, err)
 	}
 
+	// Two meetings with one recruiter, alone and at the head of a jury for
+	// instance, are two interviews as well, unless they may be joined.
+	if len(heads) == 1 && len(iv.Requests) > 1 && !p.Candidates[c].Together && p.panelOf(heads[0]) < 0 &&
+		!slices.ContainsFunc(p.JointGroups, func(group []int) bool { return slices.Contains(group, heads[0]) }) {
+		return fmt.Errorf("joint interview of %s with %s, twice, and of no joint group", candidate, p.Recruiters[heads[0]].Name)
+	}
+
+	// The most of a joint interview counts the meetings it joins, as the
+	// search does, somebody asked for twice included.
+	if o.MaxJointSize > 0 && len(iv.Requests) > o.MaxJointSize && !p.Candidates[c].Together && p.panelOf(heads[0]) < 0 {
+		return fmt.Errorf("joint interview of %s: more than %s", candidate, plural(o.MaxJointSize, "meeting"))
+	}
+
 	if p.Candidates[c].Together {
 		if ok, _ := gathered(p, g.unit, g.mine[c], iv.Requests); !ok {
 			return fmt.Errorf("%s meets everybody together, in one interview", candidate)

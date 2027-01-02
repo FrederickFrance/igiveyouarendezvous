@@ -217,8 +217,8 @@ commande lance une recherche par cœur.
 
 Elle s'arrête après `-timeout`, après `-patience` sans amélioration, ou dès
 que tous les objectifs sont prouvés les meilleurs possibles : chacun atteint
-une borne qu'aucun planning ne franchit. Ce sont tout le monde servi, les
-parts et les charges, et, une fois ces rencontres fixées, ce qu'elles
+une borne qu'aucun planning ne franchit. Ce sont tout le monde servi, ou
+autant que les heures des recruteurs le permettent, les parts et les charges, et, une fois ces rencontres fixées, ce qu'elles
 prennent au moins : le nombre d'entretiens, le temps de présence des
 recruteurs, pause déjeuner comprise quand leurs entretiens ne tiennent pas
 d'un seul côté, les jours et les demi-journées où ils viennent, leurs trous,
@@ -363,7 +363,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `organisations.<nom>.members` | obligatoire | les délégués, parmi les candidats |
 | `organisations.<nom>.meet` | obligatoire | les rencontres de l'organisation, écrites comme le `meet` d'un candidat |
 | `organisations.<nom>.priority` | 1 | la priorité de l'organisation dans son ensemble |
-| `max-joint-size` | `0` | nombre maximal de recruteurs dans un entretien commun (`0` : sans limite) |
+| `max-joint-size` | `0` | nombre maximal de rencontres tenues ensemble dans un entretien commun, c'est-à-dire de recruteurs quand chacun vient seul ; un jury compte pour une (`0` : sans limite) |
 | `rooms` | `0` | nombre maximal d'entretiens en même temps, quels qu'en soient les participants : les salles, les tables ou les stands dont on dispose (`0` : sans limite) |
 | `break-spread` | aucun | écart maximal entre les nombres de pauses des recruteurs, parmi ceux qui ont au moins deux entretiens (`2` : personne n'attend plus de deux fois plus souvent qu'un autre) ; aucun : sans limite |
 | `precedences` | aucune | candidats à tenir dans l'ordre : des paires de noms, `[[a, b], [a, c]]` demandant que `a` soit fini avant que `b` et `c` commencent (voir plus bas) |
@@ -1500,8 +1500,8 @@ average (morning 10:32, afternoon 15:32)`.
 
 ## Suivre, arrêter et reprendre
 
-- **Combien de candidats les heures permettent.** Chaque entretien prend du
-  temps à un recruteur, donc aucun planning ne sert plus de candidats que
+- **Combien de candidats, ou de rencontres, les heures permettent.** Chaque
+  entretien prend du temps à un recruteur, donc aucun planning ne sert plus de candidats que
   ce que les plus courts d'entre eux font tenir dans les heures
   disponibles. Le programme le calcule et l'affiche à côté du compte :
   `147/200, at most 154`. Il ignore l'ordre des entretiens, ce qui en fait
@@ -1510,7 +1510,10 @@ average (morning 10:32, afternoon 15:32)`.
   compte aussi les heures de chaque recruteur : si tout le monde doit voir
   Alice, présente deux heures, quatre entretiens d'une demi-heure avec elle,
   c'est tout ce que la journée peut tenir, si libres que soient les autres.
-  Là où le compte l'atteint, la réponse est prouvée sans rien énumérer.
+  Et il compte ensemble celles de tous les gens très demandés : un candidat
+  qui a besoin d'Alice et de Bob prend du temps aux deux à la fois. Là où le
+  compte l'atteint, la réponse est prouvée sans rien énumérer, et la
+  recherche passe aux objectifs qui suivent.
 - **Suivre** : `-progress` affiche les objectifs à chaque amélioration, avec
   le temps écoulé, et à la fin ceux du planning rendu, quand ce n'est pas le
   dernier affiché. `-progress-json` affiche la même chose en un objet JSON
@@ -2185,7 +2188,9 @@ Karp, 1962) ; deux heures échangées le long d'une chaîne d'entretiens
 (`-kempe`), un chemin alterné d'une coloration des arêtes (Gabow & Kariv,
 1982), comme à un salon de l'emploi (Bartholdi & McCroan, 1990) ; pour
 savoir quand aucun planning ne peut recevoir plus de candidats, un sac à dos
-des heures de chaque recruteur (Kellerer et al., 2004) ; et, pour savoir
+des heures de chaque recruteur (Kellerer et al., 2004), et un prix mis sur les
+heures de tous ceux qu'on demande plus qu'ils n'en ont (une relaxation
+lagrangienne : Held & Karp, 1970 ; Fisher, 1981) ; et, pour savoir
 quand aucun ne répartit mieux le travail, un semi-couplage optimal du
 travail que plusieurs recruteurs peuvent faire (Harvey et al., 2006). Cinq
 objectifs en viennent aussi : le minimax lexicographique de l'allocation
@@ -2241,6 +2246,9 @@ des salons professionnels (Ernst et al., 2008).
 - Fujishige, S. (1980). Lexicographically optimal base of a polymatroid with
   respect to a weight vector. *Mathematics of Operations Research, 5*(2),
   186–196. https://doi.org/10.1287/moor.5.2.186
+- Fisher, M. L. (1981). The Lagrangian relaxation method for solving integer
+  programming problems. *Management Science, 27*(1), 1–18.
+  https://doi.org/10.1287/mnsc.27.1.1
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
@@ -2262,6 +2270,9 @@ des salons professionnels (Ernst et al., 2008).
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015
+- Held, M., & Karp, R. M. (1970). The traveling-salesman problem and minimum
+  spanning trees. *Operations Research, 18*(6), 1138–1162.
+  https://doi.org/10.1287/opre.18.6.1138
 - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). *Knapsack problems*.
   Springer. https://doi.org/10.1007/978-3-540-24777-7
 - Kuhn, H. W. (1955). The Hungarian method for the assignment problem.
