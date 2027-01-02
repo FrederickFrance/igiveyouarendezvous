@@ -84,6 +84,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.recruiterFairShareDoubts(o)...)
 	out = append(out, p.emptyingDoubts(o)...)
 	out = append(out, p.gridDoubts(o)...)
+	out = append(out, p.wishDoubts(o)...)
 	out = append(out, p.linkDoubts()...)
 
 	return out
@@ -972,7 +973,8 @@ func (p *Problem) availabilityDoubts(o Options) []Doubt {
 		out = append(out, cutDoubt(r.Name, p.Recruiters[h].Availability, o)...)
 	}
 
-	for c, cand := range p.Candidates {
+	for c := range p.Candidates {
+		cand := &p.Candidates[c]
 		out = append(out, cutDoubt(cand.Name, cand.Availability, o)...)
 		out = append(out, p.roomDoubt(c, o)...)
 	}
@@ -1503,8 +1505,8 @@ func (p *Problem) peopleDoubts() []Doubt {
 		names = append(names, r.Name)
 	}
 
-	for _, c := range p.Candidates {
-		names = append(names, c.Name)
+	for c := range p.Candidates {
+		names = append(names, p.Candidates[c].Name)
 	}
 
 	out = append(out, nearNames("person", names)...)

@@ -206,6 +206,10 @@ type Recruiter struct {
 	// alternative for the schedule to choose is a Choice of the candidate
 	// (Request.Choice).
 	StandIns []int
+	// Prefers lists the hours the recruiter would rather hold interviews at,
+	// within Availability, as it is written: a wish, for MinUnpreferredHours
+	// to grant. Nil: no preference.
+	Prefers []Interval
 }
 
 // Candidate is a person who must meet some recruiters (see Request).
@@ -214,6 +218,9 @@ type Candidate struct {
 	// Availability lists when the candidate can be interviewed, as for a
 	// Recruiter.
 	Availability []Interval
+	// Prefers lists the hours the candidate would rather be interviewed at,
+	// as for a Recruiter.
+	Prefers []Interval
 	// Priority ranks the candidates for the MaxPriorities objective: one
 	// candidate is preferred to any number of candidates of lower priority.
 	// The higher, the more important; zero means 1.
@@ -692,10 +699,19 @@ func (o Options) everyDay(times []Interval) []Interval {
 
 // withDefaults returns the options with the defaults applied for the
 // problem: those of Options.withDefaults, with MaxTeamMembers after the
-// default objectives when some candidates meet a team.
+// default objectives when some candidates meet a team, and then
+// MinUnpreferredHours when somebody prefers some hours.
 func (p *Problem) withDefaults(opts Options) (Options, error) {
-	if opts.Objectives == nil && slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Team > 0 }) {
-		opts.Objectives = append(DefaultObjectives(), MaxTeamMembers)
+	if opts.Objectives == nil {
+		opts.Objectives = DefaultObjectives()
+
+		if slices.ContainsFunc(p.Requests, func(r Request) bool { return r.Team > 0 }) {
+			opts.Objectives = append(opts.Objectives, MaxTeamMembers)
+		}
+
+		if p.prefers() {
+			opts.Objectives = append(opts.Objectives, MinUnpreferredHours)
+		}
 	}
 
 	o, err := opts.withDefaults()
@@ -841,7 +857,7 @@ func (p *Problem) checkRecruiters(o Options) error {
 				r.Name, r.MinMeetings, r.MaxMeetings)
 		}
 
-		if _, err := normalize(r.Availability, o.days()); err != nil {
+		if err := checkHours(r.Availability, r.Prefers, o); err != nil {
 			return fmt.Errorf("planning: recruiter %s: %w", r.Name, err)
 		}
 	}
@@ -989,8 +1005,9 @@ func (p *Problem) check(o Options) error {
 			"[%s, %s, 2h], or a journey to a place between them, or a travel.default", a, b, a, b)
 	}
 
-	for _, c := range p.Candidates {
-		if _, err := normalize(c.Availability, o.days()); err != nil {
+	for c := range p.Candidates {
+		c := &p.Candidates[c]
+		if err := checkHours(c.Availability, c.Prefers, o); err != nil {
 			return fmt.Errorf("planning: candidate %s: %w", c.Name, err)
 		}
 
@@ -1413,7 +1430,8 @@ func (p *Problem) checkRequired() error {
 		needs[r.Candidate] = needs[r.Candidate] || !spare[i]
 	}
 
-	for c, cand := range p.Candidates {
+	for c := range p.Candidates {
+		cand := &p.Candidates[c]
 		if cand.Required && asked[c] && !needs[c] {
 			return fmt.Errorf("planning: %s is required, and every one of their meetings is optional", cand.Name)
 		}

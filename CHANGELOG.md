@@ -7,6 +7,28 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.95.0] - 2027-01-02 "Garfield" 😼
+
+He hates Mondays, and mornings. Your recruiters may say so too: they are free
+all day, and would rather not before ten.
+
+### Added
+
+- **`prefers: 09:00-12:00`**, on a recruiter or a candidate, written as an
+  `availability`: when they would rather have their interviews. A wish, and not
+  a rule.
+- **The objective `preferred-hours`**: the fewest interviews at other hours than
+  those the people there prefer. It is added last when somebody prefers some
+  hours and no objective is given, and it is often proven that nothing better can
+  be done.
+- **The schedule names them**: who has which interview at hours they would
+  rather not.
+- `-check` tells of the hours preferred when they count for nothing: the
+  objective is not there, or they are never there then.
+
+For the library: `Recruiter.Prefers`, `Candidate.Prefers`, `MinUnpreferredHours`,
+`Problem.Unpreferred`.
+
 ## [0.94.0] - 2027-01-02 "Gregory House" 🩺
 
 Everybody lies, and "the day was full" is the first lie. Ask why somebody is

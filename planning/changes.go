@@ -8,6 +8,15 @@ import (
 	"time"
 )
 
+// changedSince is the value of MinChanges or of MinChangedAgendas.
+func changedSince(p *Problem, previous, s *Schedule, obj Objective) int {
+	if obj == MinChanges {
+		return changes(p, previous, s)
+	}
+
+	return changedAgendas(p, previous, s)
+}
+
 // changes counts the interviews of previous, of the candidates of p, that s
 // does not hold as they were (see MinChanges): the same candidate with the
 // same recruiters, from the same start to the same end. An interview of s

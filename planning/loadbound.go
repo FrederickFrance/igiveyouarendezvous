@@ -298,6 +298,16 @@ func (s *searcher) leastTimes(c int, most bool, people []int, groups [][]int, wh
 		}
 	}
 
+	return s.leastOf(c, most, weight, sets)
+}
+
+// leastOf returns, for each of sets of weights, the least a plan of candidate
+// c weighs (see leastTimes), weight[i*sets+j] being that of their option i in
+// set j.
+func (s *searcher) leastOf(c int, most bool, weight []int32, sets int) (least []int, ok bool) {
+	k := bits.OnesCount64(s.fullMask[c])
+	opts := s.optionsOf[c]
+
 	// count[m]: the most meetings of a plan holding exactly the parts of m,
 	// or none; spent[m*sets+j]: the least time such a plan takes of set j.
 	const none = -1

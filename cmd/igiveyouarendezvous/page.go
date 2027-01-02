@@ -158,9 +158,9 @@ func viewsOf(p *planning.Problem) []view {
 		views = append(views, v)
 	}
 
-	for c, cand := range p.Candidates {
+	for c := range p.Candidates {
 		if !slices.ContainsFunc(views, func(v view) bool { return v.candidate == c }) { // a recruiter too, and theirs already
-			views = append(views, view{cand.Name, -1, c})
+			views = append(views, view{p.Candidates[c].Name, -1, c})
 		}
 	}
 

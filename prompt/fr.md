@@ -51,6 +51,14 @@ a des valeurs par défaut) :
   les autres dates. Sans `availability` : les horaires de `day`. Quelqu'un
   d'absent quelques jours : liste par date tous ses jours de présence ; les
   seuls jours d'absence, avec `none`, le rendraient absent toute la période.
+- `prefers`, sur un recruteur ou un candidat et écrit de la même façon : quand
+  il *préfère* avoir ses entretiens, tout en étant libre à d'autres moments
+  (« je préfère venir le matin », « si possible pas avant dix heures »). Mets
+  alors `preferred-hours` dans `objectives`, après `meetings` : avant les
+  objectifs sur les journées des recruteurs si les souhaits comptent plus, après
+  s'ils comptent moins. « Je ne peux venir que le matin » est une `availability`.
+  Donné par date, aucune heure des autres dates n'est préférée : liste chaque jour
+  où la personne a une préférence.
 - **Une disponibilité est une contrainte, pas une décision.** Donne à une
   personne ou à un lieu ses horaires réels, et laisse la recherche choisir le
   jour et l'heure. Écrire une seule date et une fenêtre juste assez large pour

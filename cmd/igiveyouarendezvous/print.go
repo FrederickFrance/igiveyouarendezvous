@@ -198,6 +198,7 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 	_ = tw.Flush() // to the terminal: nothing sensible to do on failure
 
 	printShortcuts(w, p)
+	printWishes(w, p, s, pe)
 
 	printLeft(w, p, s)
 }
@@ -625,6 +626,8 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 		}
 
 		return fmt.Sprintf("%d/%d", sc.Value, asked)
+	case planning.MinUnpreferredHours: // of the wishes of those who have an interview
+		return fmt.Sprintf("%d/%d", sc.Value, wishesAsked(p, s))
 	case planning.MinRecruiters: // recruiters and days
 		return fmt.Sprintf("%d/%d", sc.Value, len(p.Recruiters)*max(1, pe.open))
 	case planning.MinRecruiterHalfDays:

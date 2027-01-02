@@ -228,6 +228,10 @@ func printAway(w io.Writer, p *planning.Problem, day *planning.Replaced, pe peri
 				text = p.Recruiters[sub.By].Name + " " + text
 			}
 
+			if _, those := p.Unpreferred(now(iv)); slices.Contains(those, sub.By) {
+				text += ", at hours they would rather not"
+			}
+
 			places = append(places, text)
 		}
 

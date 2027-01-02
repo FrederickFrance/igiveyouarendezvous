@@ -353,6 +353,7 @@
           "recruiter-idle-spread",
           "recruiter-idle-max",
           "recruiter-crumbs",
+          "preferred-hours",
           "recruiter-load",
           "panel-spread",
           "candidate-wait",
@@ -389,6 +390,10 @@
             "description": "Length of an interview with this recruiter; a joint interview lasts as long as its longest part."
           },
           "availability": {
+            "$ref": "#/$defs/availability"
+          },
+          "prefers": {
+            "description": "When the recruiter would rather hold interviews, written as an availability is, every day or by date: a wish and not a rule, for the objective preferred-hours.",
             "$ref": "#/$defs/availability"
           },
           "min-gap": {
@@ -655,6 +660,10 @@
             "description": "A constraint and no longer an objective: the program refuses to return a schedule without this candidate, and names them instead (false by default). For what the day is built around and carries no interest of its own: the train that was booked, the keys handed back at the hotel. A priority ranks what one would rather have; this says there is nothing to rank."
           },
           "availability": {
+            "$ref": "#/$defs/availability"
+          },
+          "prefers": {
+            "description": "When the candidate would rather come, written as an availability is, every day or by date: a wish and not a rule, for the objective preferred-hours.",
             "$ref": "#/$defs/availability"
           }
         }

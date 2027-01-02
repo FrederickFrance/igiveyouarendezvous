@@ -192,11 +192,12 @@ func (p *Problem) StandIn(iv Interview, away, by int) (*Problem, error) {
 }
 
 // gatherAsOne makes one meeting of the people of interview iv when it is the
-// joint groups, a panel or a team that gather them: a stand-in is of none. It
-// An interview with a stand-in who is in a panel (panel) is one too: the
-// candidate may meet that panel besides. It tells whether it could: a team that receives several candidates at once only
-// does as a team, a meeting is not of a candidate and of their organisation at
-// once, nor two of it, and nobody is twice among its alternatives.
+// joint groups, a panel or a team that gather them: a stand-in is of none. An
+// interview with a stand-in who is in a panel (panel) is made one too, as the
+// candidate may meet that panel besides. It tells whether it could: a team that
+// receives several candidates at once only does as a team, a meeting is not of a
+// candidate and of their organisation at once, nor two of it, and nobody is
+// twice among its alternatives.
 func (p *Problem) gatherAsOne(iv Interview, panel bool) bool {
 	c, first := iv.Candidate, p.Requests[iv.Requests[0]]
 

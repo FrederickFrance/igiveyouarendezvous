@@ -828,6 +828,11 @@ type searcher struct {
 	crumbs      []int
 	working     bitset
 	usefulSlots int
+	// wishAt is the index of MinUnpreferredHours in crit, or -1: wishR[h][t]
+	// and wishC[c][t] are how many slots from t on are all in the hours
+	// recruiter h or candidate c prefers, and nil for no preference.
+	wishAt       int
+	wishR, wishC [][]int32
 	// idleAt and idleSpreadAt are the indexes of MinRecruiterIdle and of
 	// MinRecruiterIdleSpread in crit, or -1. Both are counted by score from
 	// idle, the free slots inside each recruiter's day, and the spread
@@ -1291,6 +1296,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		spanAt:        indexOf(in.crit, MinRecruiterSpan),
 		gapAt:         indexOf(in.crit, MinRecruiterBreaks),
 		crumbsAt:      indexOf(in.crit, MinRecruiterCrumbs),
+		wishAt:        indexOf(in.crit, MinUnpreferredHours),
 		idleAt:        indexOf(in.crit, MinRecruiterIdle),
 		idleSpreadAt:  indexOf(in.crit, MinRecruiterIdleSpread),
 		idleMaxAt:     indexOf(in.crit, MinRecruiterIdleMax),
@@ -1347,6 +1353,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 
 	s.indexIdle(nU)
 	s.indexCrumbs(nU)
+	s.indexPreferred()
 
 	s.indexPrecedences()
 
@@ -4446,6 +4453,7 @@ type node struct {
 	wait       int // slots between the interviews of a same day
 	breaks     int // runs of free time between them, each counting one
 	endSum     int // sum of the end times, in minutes
+	wishes     int // people who prefer other hours than those of their interview
 	spanDelta  int // increase of the recruiters' presence
 	gapDelta   int // increase of the runs of free time in their days
 	crumbDelta int // increase of the free time too short to be of use
@@ -4608,6 +4616,9 @@ func (s *searcher) follow(n *node, o, t int) {
 		n.guestTime += opt.guests * opt.length * s.in.stepMinutes
 	}
 	n.endSum += s.endMinutes(t, opt.length)
+	if s.wishAt >= 0 {
+		n.wishes += s.against(opt, t)
+	}
 }
 
 // bestPlacement returns the best way to insert candidate c, who has no
@@ -5223,6 +5234,8 @@ func (s *searcher) vectorOf(dst []int, c int, n *node, from, to int) {
 			dst[i] = n.topDelta
 		case MinEndTimes:
 			dst[i] = n.endSum
+		case MinUnpreferredHours:
+			dst[i] = n.wishes
 		case MinRecruiters:
 			dst[i] = n.usedDelta
 		case MinRecruiterHalfDays:
@@ -5955,7 +5968,8 @@ func (s *searcher) seatRecruiters() {
 	numbers := map[string]int32{}
 	s.track = make([]int32, len(p.Candidates))
 
-	for c, cand := range p.Candidates {
+	for c := range p.Candidates {
+		cand := &p.Candidates[c]
 		if _, ok := numbers[cand.Track]; !ok {
 			numbers[cand.Track] = int32(len(numbers)) //nolint:gosec // as many tracks as candidates at most
 		}
