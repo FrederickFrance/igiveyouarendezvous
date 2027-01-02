@@ -567,7 +567,7 @@ func emptiesSchedules(obj Objective) bool {
 // none.
 func fillsGaps(obj Objective) bool {
 	switch obj {
-	case MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterBreaks, MinPanelSpread:
+	case MinRecruiterIdle, MinRecruiterIdleSpread, MinRecruiterIdleMax, MinRecruiterCrumbs, MinRecruiterBreaks, MinPanelSpread:
 		return true
 	default:
 		return false

@@ -46,6 +46,7 @@ const objectives = [
   { name: "recruiter-idle", en: "Least free time in recruiters' days", fr: "Le moins de temps libre dans les journées des recruteurs" },
   { name: "recruiter-idle-spread", en: "Recruiters' free time as even as possible", fr: "Temps libre des recruteurs le plus égal possible" },
   { name: "recruiter-idle-max", en: "Least waiting, in a day, of the recruiter who waits most", fr: "Le moins d'attente possible, sur une journée, pour le recruteur qui attend le plus" },
+  { name: "recruiter-crumbs", en: "No crumbs: the least free time in waits too short to be of use", fr: "Pas de miettes : le moins de temps libre perdu en attentes trop courtes pour servir" },
   { name: "recruiter-load", en: "Work shared out between the recruiters, the most loaded first", fr: "Travail réparti entre les recruteurs, le plus chargé d'abord" },
   { name: "panel-spread", en: "Juries of the same length", fr: "Des jurys de même longueur" },
   { name: "candidate-wait", en: "Least waiting for candidates", fr: "Le moins d'attente pour les candidats" },

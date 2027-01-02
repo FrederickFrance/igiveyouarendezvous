@@ -146,7 +146,10 @@ a des valeurs par défaut) :
   attentes du jour ensemble, pas la plus longue), avec `recruiter-idle` après
   lui aussi : `[meetings, recruiter-idle-max, recruiter-idle]`. Sauf si les
   attentes doivent être égales, préfère-le à l'écart, qui fait attendre
-  plus ceux qui attendent peu. « Les candidats arrivent tous à l'ouverture
+  plus ceux qui attendent peu. « Une longue pause plutôt que plusieurs
+  petites, ils ont autre chose à faire » est `recruiter-crumbs`, le temps
+  perdu en attentes plus courtes que `useful-break` (`1h` par défaut), avec
+  `recruiter-idle` après lui. « Les candidats arrivent tous à l'ouverture
   et doivent repartir dès que possible » est `candidate-stay`, le temps
   passé depuis l'ouverture de leur demi-journée (ou depuis qu'ils sont
   libres, si c'est plus tard) jusqu'à la fin de leur dernier entretien,

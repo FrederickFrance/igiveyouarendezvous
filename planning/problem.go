@@ -597,6 +597,9 @@ type Options struct {
 	// candidates sit in it (see Recruiter.Capacity). Rooms with a name, a
 	// size or hours of their own go in Problem.Rooms instead.
 	Rooms int
+	// UsefulBreak is the shortest wait a recruiter can use for something
+	// else, for MinRecruiterCrumbs. Zero means DefaultUsefulBreak, an hour.
+	UsefulBreak time.Duration
 	// Objectives are optimised in this order (lexicographically); nil means
 	// DefaultObjectives.
 	Objectives []Objective
@@ -781,6 +784,8 @@ func (o Options) checkPeriod() error {
 	case o.MinGap.Days > o.MaxGap.Days && o.MaxGap.Days > 0,
 		o.MaxGap.Days == 0 && o.MaxGap.Duration != NoLimit && o.MinGap.Duration > o.MaxGap.Duration:
 		return fmt.Errorf("planning: the minimum gap, %s, is more than the maximum gap, %s", o.MinGap, o.MaxGap)
+	case o.UsefulBreak < 0:
+		return errors.New("planning: negative useful break")
 	case o.Rooms < 0:
 		return errors.New("planning: negative number of rooms")
 	case o.BreakSpread != nil && *o.BreakSpread < 0:

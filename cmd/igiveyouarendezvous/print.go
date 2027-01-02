@@ -614,7 +614,7 @@ func scoreText(p *planning.Problem, s *planning.Schedule, pe period, sc planning
 	case planning.MinRecruiterHalfDays:
 		return fmt.Sprintf("%d/%d", sc.Value, 2*len(p.Recruiters)*max(1, pe.open))
 	case planning.MinRecruiterSpan, planning.MinCandidateWait, planning.MinSpan, planning.MaxGuestTime,
-		planning.MinRecruiterIdle, planning.MinRecruiterIdleSpread, planning.MinRecruiterIdleMax:
+		planning.MinRecruiterIdle, planning.MinRecruiterIdleSpread, planning.MinRecruiterIdleMax, planning.MinRecruiterCrumbs:
 		return hours(sc.Value)
 	case planning.MinEndTimes:
 		if len(s.Interviews) == 0 || len(pe.dates) > 1 { // the times of several days do not average

@@ -316,7 +316,7 @@ func (s *searcher) seatsOf() *gathering {
 
 	g.placeAt, g.dayAt = 1, -1
 
-	for _, at := range []int{s.visitsAt, s.gapAt, s.idleAt, s.spanAt} {
+	for _, at := range []int{s.visitsAt, s.gapAt, s.idleAt, s.crumbsAt, s.spanAt} {
 		switch {
 		case at < 0:
 		case at < s.placesAt:
