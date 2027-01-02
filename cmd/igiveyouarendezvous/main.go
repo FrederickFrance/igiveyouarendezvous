@@ -514,6 +514,8 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 
 	printSchedule(stdout, p, s, pe, o.scoresShown)
 
+	printUncovered(stdout, p, opts, s, pe)
+
 	if o.callBack.given {
 		back := p.Called(plan.Written.Schedule, s)
 		fmt.Fprintf(stdout, "\n%s called back\n", count(len(back), "candidate"))

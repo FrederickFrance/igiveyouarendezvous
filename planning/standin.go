@@ -244,8 +244,9 @@ func (p *Problem) gatherAsOne(iv Interview, panel bool) bool {
 	return true
 }
 
-// checkStandIns verifies who stands in for whom.
-func (p *Problem) checkStandIns() error {
+// checkStandIns verifies who stands in for whom, and that MinUncovered can tell
+// who is free.
+func (p *Problem) checkStandIns(o Options) error {
 	for h := range p.Recruiters {
 		r := &p.Recruiters[h]
 		for i, by := range r.StandIns {
@@ -258,6 +259,10 @@ func (p *Problem) checkStandIns() error {
 				return fmt.Errorf("planning: recruiter %s: stand-in %s is given twice", r.Name, p.Recruiters[by].Name)
 			}
 		}
+	}
+
+	if slices.Contains(o.Objectives, MinUncovered) {
+		return p.checkCovers()
 	}
 
 	return nil

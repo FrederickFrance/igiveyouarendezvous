@@ -427,6 +427,10 @@ func (s *searcher) windowOn(buf []window, last placed, day int) (window, bool) {
 func (s *searcher) hold(_ int, pl placed, busy bool) {
 	opt := &s.in.options[pl.option]
 
+	if s.cover != nil {
+		s.noteCovers(pl.option, pl.start, busy)
+	}
+
 	// The meetings of a recruiter too: a retiming that let go of an
 	// interview while it still counted it found its recruiter at their most
 	// and put it nowhere.

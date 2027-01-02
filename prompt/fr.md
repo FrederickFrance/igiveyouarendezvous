@@ -120,7 +120,9 @@ a des valeurs par défaut) :
   un jour où il ne vient pas (`stand-ins: [Bob, Cid]`), les premiers d'abord.
   Cela ne change rien au planning : mettez-le quand je dis qui peut remplacer
   qui en cas d'absence, et `choose` quand le planning lui-même peut prendre
-  l'un ou l'autre.
+  l'un ou l'autre. « Il faut toujours quelqu'un de libre pour prendre le relais »
+  est l'objectif `uncovered` en plus, après `meetings` ; ni avec `travel`, ni avec
+  `desks`.
 - `rooms` : le nombre maximal d'entretiens en même temps, quels qu'en soient
   les participants : les salles, les tables ou les stands dont on dispose.
   Rien d'autre ne le borne, donc donne-le pour un hall ou un salon

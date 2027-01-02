@@ -202,8 +202,8 @@ type Recruiter struct {
 	Desks int
 	// StandIns are the recruiters (indexes in Problem.Recruiters) who may
 	// hold the interviews of this one on a day they do not come, the first
-	// ones first (see Replace). The search makes nothing of them: an
-	// alternative for the schedule to choose is a Choice of the candidate
+	// ones first (see Replace). The search makes nothing of them, but
+	// for MinUncovered: an alternative for the schedule to choose is a Choice of the candidate
 	// (Request.Choice).
 	StandIns []int
 	// Prefers lists the hours the recruiter would rather hold interviews at,
@@ -862,7 +862,7 @@ func (p *Problem) checkRecruiters(o Options) error {
 		}
 	}
 
-	if err := p.checkStandIns(); err != nil {
+	if err := p.checkStandIns(o); err != nil {
 		return err
 	}
 

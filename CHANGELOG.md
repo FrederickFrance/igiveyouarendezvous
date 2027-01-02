@@ -7,6 +7,22 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.96.0] - 2027-01-02 "Kevin McCallister" 🏠
+
+His family left without him. Your candidates will not be left alone: somebody
+stays free to receive them, should their recruiter not come.
+
+### Added
+
+- **The objective `uncovered`**: the fewest interviews that depend on one person.
+  An interview is covered when one of the recruiter's `stand-ins` is there and has
+  no interview then, to take it over on the day (`-away`).
+- **The schedule names the others**: the interviews where nobody could stand in,
+  and the recruiters who have no `stand-ins`.
+- `-check` says so when the objective is there and nobody has `stand-ins`.
+
+For the library: `MinUncovered`, `Problem.Uncovered`, `Problem.ToCover`, `Uncovered`.
+
 ## [0.95.0] - 2027-01-02 "Garfield" 😼
 
 He hates Mondays, and mornings. Your recruiters may say so too: they are free

@@ -210,7 +210,9 @@ heure.
 (`Ada: {stand-ins: [Bob, Cid]}`), puis ouvrez **Quelqu'un ne vient pas**, donnez
 le nom et **Trouver des remplaçants**. Les candidats gardent leurs heures ; la
 sortie texte dit qui les reçoit, et qui personne ne peut recevoir. **Et si… ?**
-dit la même chose de chaque recruteur avant que cela n'arrive.
+dit la même chose de chaque recruteur avant que cela n'arrive. Et l'objectif
+`uncovered` fait un planning où quelqu'un est libre pour remplacer, partout où
+c'est possible.
 
 **Quelqu'un n'est pas reçu ?** Ouvrez **Pourquoi n'est-il pas reçu ?** et donnez
 le nom. La sortie texte dit ce qui suffirait : quelqu'un à rappeler, un

@@ -111,7 +111,9 @@ has defaults):
 - `recruiters.<name>.stand-ins`: who may hold this recruiter's interviews on a
   day they do not come (`stand-ins: [Bob, Cid]`), the first ones first. It
   changes nothing in the schedule: give it when I say who can replace whom if
-  somebody is ill, and `choose` when the schedule itself may pick either.
+  somebody is ill, and `choose` when the schedule itself may pick either. "There
+  must always be somebody free to take over" is the objective `uncovered` with
+  it, after `meetings`; not with `travel` nor `desks`.
 - `rooms`: the most interviews at the same time, whoever attends them: the
   rooms, tables or booths there are. Nothing else bounds it, so give it for
   a hall or a fair ("four tables", `rooms: 4`) and leave it out when

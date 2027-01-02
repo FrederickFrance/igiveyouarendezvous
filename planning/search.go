@@ -833,6 +833,10 @@ type searcher struct {
 	// recruiter h or candidate c prefers, and nil for no preference.
 	wishAt       int
 	wishR, wishC [][]int32
+	// coverAt is the index of MinUncovered in crit, or -1, and cover what the
+	// search knows of the stand-ins then.
+	coverAt int
+	cover   *covering
 	// idleAt and idleSpreadAt are the indexes of MinRecruiterIdle and of
 	// MinRecruiterIdleSpread in crit, or -1. Both are counted by score from
 	// idle, the free slots inside each recruiter's day, and the spread
@@ -1297,6 +1301,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		gapAt:         indexOf(in.crit, MinRecruiterBreaks),
 		crumbsAt:      indexOf(in.crit, MinRecruiterCrumbs),
 		wishAt:        indexOf(in.crit, MinUnpreferredHours),
+		coverAt:       indexOf(in.crit, MinUncovered),
 		idleAt:        indexOf(in.crit, MinRecruiterIdle),
 		idleSpreadAt:  indexOf(in.crit, MinRecruiterIdleSpread),
 		idleMaxAt:     indexOf(in.crit, MinRecruiterIdleMax),
@@ -1354,6 +1359,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 	s.indexIdle(nU)
 	s.indexCrumbs(nU)
 	s.indexPreferred()
+	s.indexCovers()
 
 	s.indexPrecedences()
 
@@ -3261,6 +3267,10 @@ func (s *searcher) apply(pr *prepared) {
 			continue
 		}
 
+		if s.cover != nil {
+			s.keepCovers(iv, from, to)
+		}
+
 		if s.fixedBusy == nil {
 			s.fixedBusy = make([]bitset, len(s.busy))
 			for k := range s.fixedBusy {
@@ -4454,6 +4464,7 @@ type node struct {
 	breaks     int // runs of free time between them, each counting one
 	endSum     int // sum of the end times, in minutes
 	wishes     int // people who prefer other hours than those of their interview
+	bare       int // places that nobody could take, more than before (see uncoverIncrease)
 	spanDelta  int // increase of the recruiters' presence
 	gapDelta   int // increase of the runs of free time in their days
 	crumbDelta int // increase of the free time too short to be of use
@@ -4864,6 +4875,10 @@ func (s *searcher) add(n *node, o, t int) {
 		return
 	}
 
+	if s.coverAt >= 0 {
+		n.bare += s.uncoverIncrease(o, t)
+	}
+
 	n.rangeDelta += s.spreadIncrease(opt, t)
 	n.topDelta += s.idleMaxIncrease(opt, t)
 
@@ -5234,8 +5249,8 @@ func (s *searcher) vectorOf(dst []int, c int, n *node, from, to int) {
 			dst[i] = n.topDelta
 		case MinEndTimes:
 			dst[i] = n.endSum
-		case MinUnpreferredHours:
-			dst[i] = n.wishes
+		case MinUnpreferredHours, MinUncovered:
+			dst[i] = n.ungranted(cr.obj)
 		case MinRecruiters:
 			dst[i] = n.usedDelta
 		case MinRecruiterHalfDays:
@@ -5864,6 +5879,10 @@ func (s *searcher) mark(touched []int, _ int, plan []placed, busy bool) []int {
 			s.holdShared(pl.option, busy)
 		}
 
+		if s.cover != nil {
+			s.noteCovers(pl.option, pl.start, busy)
+		}
+
 		shared := false
 
 		for _, h := range opt.recruiters {
@@ -6169,7 +6188,7 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 		}
 	}
 
-	for _, i := range []int{s.spanAt, s.gapAt, s.crumbsAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.encountersAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
+	for _, i := range []int{s.spanAt, s.gapAt, s.crumbsAt, s.coverAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.encountersAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
 		if i >= 0 {
 			dst[i] = 0 // counted per recruiter or per day, by score
 		}
