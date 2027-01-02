@@ -1513,7 +1513,26 @@ average (morning 10:32, afternoon 15:32)`.
   Et il compte ensemble celles de tous les gens très demandés : un candidat
   qui a besoin d'Alice et de Bob prend du temps aux deux à la fois. Là où le
   compte l'atteint, la réponse est prouvée sans rien énumérer, et la
-  recherche passe aux objectifs qui suivent.
+  recherche passe aux objectifs qui suivent. `-check` le dit avant de
+  planifier quoi que ce soit, avec les noms de ceux qu'on demande plus qu'ils
+  ne peuvent :
+
+  ```text
+  There is not enough time for everybody. Whatever the schedule, at most:
+
+    meetings: 320 of 326
+
+  Asked for more time than they have:
+
+    R12: 9h asked, room for 8h
+    R01: 8h30 asked, room for 8h
+  ```
+
+  Au plus 320 rencontres sur 326 ; R12 est demandé neuf heures et peut en
+  donner huit. Une heure de plus de chacun des deux, ou quelques demandes de
+  moins, et tout le monde tient peut-être : peut-être, car l'ordre des
+  entretiens est laissé de côté là aussi. La place compte des entretiens
+  entiers : cinquante minutes en tiennent un d'une demi-heure.
 - **Suivre** : `-progress` affiche les objectifs à chaque amélioration, avec
   le temps écoulé, et à la fin ceux du planning rendu, quand ce n'est pas le
   dernier affiché. `-progress-json` affiche la même chose en un objet JSON

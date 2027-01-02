@@ -1433,7 +1433,23 @@ half-days, the output says when the candidates of each leave: `leave at
   And it counts those of all the busy people together: a candidate who needs
   both Alice and Bob takes from the two at once. Where the count reaches it,
   the answer is proven with nothing to enumerate, and the search turns to the
-  objectives that follow.
+  objectives that follow. `-check` tells it before anything is planned, with
+  who is asked for more time than they have:
+
+  ```text
+  There is not enough time for everybody. Whatever the schedule, at most:
+
+    meetings: 320 of 326
+
+  Asked for more time than they have:
+
+    R12: 9h asked, room for 8h
+    R01: 8h30 asked, room for 8h
+  ```
+
+  An hour more of each of the two, or a few requests less, and everybody may fit:
+  may, for the order of the interviews is left aside there too. The room is
+  what whole interviews fill: fifty minutes hold one of half an hour.
 - **Following**: `-progress` prints the objectives at every improvement, with
   the time elapsed, and at the end those of the schedule returned, when it
   is not the last one printed. `-progress-json` prints the same thing as one JSON object

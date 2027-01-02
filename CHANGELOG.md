@@ -7,6 +7,26 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.86.0] - 2027-01-02 "Velma Dinkley" 🔍
+
+`-check` tells, before anything is planned, when there is not enough time for
+everybody, and whose time it is.
+
+### Added
+
+- **What no schedule can do, before planning.** On a day too short, `-check`
+  prints the most candidates and meetings that the hours allow (`meetings:
+  320 of 326`), then the people asked for more time than they have, the most
+  short of it first: `R12: 9h asked, room for 8h`. That is what an organiser
+  can act on: an hour more of somebody, or a request less. The demo prints it
+  too, under "Check the file". It is no doubt about the file, and the exit
+  code stays that of the doubts.
+- **How the search will go about it**, when the shape of the problem changes
+  it: `-check` recognises the meetings of a business forum, whose times are
+  mostly exchanged since 0.83.0.
+
+For the library: `Problem.Outlook`.
+
 ## [0.85.0] - 2027-01-02 "Tetsuya Ishigami" 📐
 
 On a day too short for everybody, the search often knows when nobody else
