@@ -200,6 +200,12 @@ type Recruiter struct {
 	// (MaxRecruiterFairShare). MinChanges and MinChangedAgendas compare the
 	// recruiter, whatever the desk. Zero or one: one desk.
 	Desks int
+	// StandIns are the recruiters (indexes in Problem.Recruiters) who may
+	// hold the interviews of this one on a day they do not come, the first
+	// ones first (see Replace). The search makes nothing of them: an
+	// alternative for the schedule to choose is a Choice of the candidate
+	// (Request.Choice).
+	StandIns []int
 }
 
 // Candidate is a person who must meet some recruiters (see Request).
@@ -392,6 +398,14 @@ type Request struct {
 	// one choice: they are their part of it, needed by the organisation
 	// and not by the delegate, who is complete without them.
 	Shared int
+	// StandsFor says who of the people of this request hold the place of
+	// whom, after Problem.StandIn: the search makes nothing of it, and a plan
+	// tells it (see config.WritePlan), to be read back against the problem
+	// as it was.
+	StandsFor []Substitute
+	// gathered tells that Meeting is one that StandIn made, of an interview
+	// outside the meetings of the candidate.
+	gathered bool
 }
 
 // Problem is what has to be planned.
@@ -808,7 +822,8 @@ func (o Options) checkPeriod() error {
 // checkRecruiters verifies the durations, gaps and availabilities of the
 // recruiters.
 func (p *Problem) checkRecruiters(o Options) error {
-	for _, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		if r.Duration < 0 {
 			return fmt.Errorf("planning: recruiter %s: negative duration", r.Name)
 		}
@@ -829,6 +844,10 @@ func (p *Problem) checkRecruiters(o Options) error {
 		if _, err := normalize(r.Availability, o.days()); err != nil {
 			return fmt.Errorf("planning: recruiter %s: %w", r.Name, err)
 		}
+	}
+
+	if err := p.checkStandIns(); err != nil {
+		return err
 	}
 
 	if err := p.checkSittings(); err != nil {

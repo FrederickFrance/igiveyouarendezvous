@@ -967,7 +967,8 @@ func (p *Problem) outOfScaleDoubts() []Doubt {
 func (p *Problem) availabilityDoubts(o Options) []Doubt {
 	var out []Doubt
 
-	for h, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		out = append(out, cutDoubt(r.Name, p.Recruiters[h].Availability, o)...)
 	}
 
@@ -1477,6 +1478,13 @@ func (p *Problem) peopleDoubts() []Doubt {
 		}
 	}
 
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
+		for _, h := range r.StandIns {
+			met[h] = true // on a day, maybe
+		}
+	}
+
 	var out []Doubt
 
 	for h, seen := range met {
@@ -1490,7 +1498,8 @@ func (p *Problem) peopleDoubts() []Doubt {
 	}
 
 	names := make([]string, 0, len(p.Recruiters)+len(p.Candidates))
-	for _, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		names = append(names, r.Name)
 	}
 

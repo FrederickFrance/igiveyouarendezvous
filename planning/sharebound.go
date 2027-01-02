@@ -466,7 +466,8 @@ func (s *searcher) roomsServe() int {
 func (in *instance) mostSeats() int {
 	seats := 1
 
-	for _, r := range in.p.Recruiters {
+	for h := range in.p.Recruiters {
+		r := &in.p.Recruiters[h]
 		seats = max(seats, r.Capacity)
 	}
 

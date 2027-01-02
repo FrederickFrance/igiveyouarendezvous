@@ -431,6 +431,14 @@
             "description": "How many interviews the recruiter holds at once, each at a desk of its own, with a candidate of its own: a company with several representatives. Each desk has the recruiter's availability, gap and duration; a candidate meets the recruiter once, at one desk; min-meetings and max-meetings count all the desks. One by default.",
             "type": "integer",
             "minimum": 0
+          },
+          "stand-ins": {
+            "description": "The recruiters who may hold the interviews of this one on a day they do not come, the first ones first (see -away): at the same times, in the same rooms, so that no candidate is called. The schedule itself is made without them: an alternative for it to choose is a choice of the candidate (see choose).",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/name"
+            },
+            "uniqueItems": true
           }
         }
       }

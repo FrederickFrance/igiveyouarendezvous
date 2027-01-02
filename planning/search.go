@@ -5935,7 +5935,8 @@ type sitting struct {
 func (s *searcher) seatRecruiters() {
 	p := s.in.p
 
-	for h, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		if r.Capacity <= 1 {
 			continue
 		}

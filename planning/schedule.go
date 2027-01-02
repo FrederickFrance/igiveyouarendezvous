@@ -315,7 +315,8 @@ func checkRules(p *Problem, opts Options, s *Schedule) error {
 // Recruiter.Continuous), once away from a visit they are invited to, stays
 // away for the rest of the day.
 func checkContinuous(p *Problem, s *Schedule) error {
-	for g, r := range p.Recruiters {
+	for g := range p.Recruiters {
+		r := &p.Recruiters[g]
 		if !r.Continuous {
 			continue
 		}
@@ -726,7 +727,8 @@ func checkOverlaps(p *Problem, s *Schedule) error {
 func checkSittings(p *Problem, s *Schedule) error {
 	j := p.journeys()
 
-	for h, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		if !p.sits(h) {
 			continue
 		}
@@ -810,7 +812,8 @@ func checkRecruiterGaps(p *Problem, s *Schedule) error {
 		place     int
 	}
 
-	for h, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		if r.MinGap <= 0 && !travel {
 			continue
 		}
@@ -837,7 +840,7 @@ func checkRecruiterGaps(p *Problem, s *Schedule) error {
 
 				journey := j.apart(a.place, b.place)
 				if gap := b.iv.Start - a.iv.End; gap < r.MinGap+journey {
-					return gapError(r, gap, a.iv, b.iv, j.places, a.place, b.place, journey)
+					return gapError(*r, gap, a.iv, b.iv, j.places, a.place, b.place, journey)
 				}
 			}
 		}

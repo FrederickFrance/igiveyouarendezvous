@@ -152,7 +152,8 @@ func viewOf(p *planning.Problem, name string) (view, error) {
 func viewsOf(p *planning.Problem) []view {
 	views := make([]view, 0, len(p.Recruiters)+len(p.Candidates))
 
-	for _, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		v, _ := viewOf(p, r.Name) // of the problem: found
 		views = append(views, v)
 	}

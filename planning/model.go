@@ -446,7 +446,8 @@ func (in *instance) arrival(c, t int) int {
 func (p *Problem) shifts(o Options) []gridValue {
 	var values []gridValue
 
-	for _, r := range p.Recruiters { // a gap shifts the next interview by as much
+	for h := range p.Recruiters { // a gap shifts the next interview by as much
+		r := &p.Recruiters[h]
 		if r.MinGap > 0 {
 			values = append(values, gridValue{r.MinGap, "the gap of " + r.Name})
 		}

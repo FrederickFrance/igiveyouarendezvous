@@ -80,7 +80,8 @@ func (p *Problem) checkDesks(o Options) error {
 		return fmt.Errorf("planning: recruiter %s holds interviews at several desks: %s", p.Recruiters[h].Name, what)
 	}
 
-	for h, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		if r.Desks > 1 && r.Capacity > 1 {
 			return refuse(h, "they cannot receive several candidates in one sitting too")
 		}
@@ -150,11 +151,12 @@ func (p *Problem) withDesks() (*Problem, *desks) {
 		d.desk = append(d.desk, 1)
 	}
 
-	for h, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		first[h] = len(q.Recruiters)
 
 		for k := 2; k <= r.Desks; k++ {
-			clone := r
+			clone := *r
 			clone.MinMeetings, clone.MaxMeetings = 0, 0 // the first desk counts the meetings of all
 			q.Recruiters = append(q.Recruiters, clone)
 			q.lead = append(q.lead, h)

@@ -172,7 +172,10 @@
 // worth, a schedule for each number of them (CallBacks), is the recovery of
 // timetables by Lindahl et al. (2019); and a day that runs late, set again
 // in the same order (Postpone), is the right-shift rescheduling of workshops
-// (Vieira et al., 2003). Several schedules to choose from, as good and really
+// (Vieira et al., 2003). Giving the interviews of a recruiter who does not come
+// to others, at the times told (Replace), is the rerostering of nurses when one
+// is absent (Moz & Pato, 2003), held to one day and to the people who may stand
+// in. Several schedules to choose from, as good and really
 // different (Differents), are the modelling to generate alternatives of Brill
 // et al. (1982). The scores the candidates
 // give the recruiters they choose among, and the regret, are those of the
@@ -275,6 +278,9 @@
 //   - Megiddo, N. (1974). Optimal flows in networks with multiple sources and
 //     sinks. Mathematical Programming, 7, 97–107.
 //     https://doi.org/10.1007/BF01585506
+//   - Moz, M., & Pato, M. V. (2003). An integer multicommodity flow model applied
+//     to the rerostering of nurse schedules. Annals of Operations Research,
+//     119(1), 285–301. https://doi.org/10.1023/A:1022907212477
 //   - Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation
 //     problem in course timetabling. In E. K. Burke & M. A. Trick
 //     (Eds.), Practice and theory of automated timetabling V (Lecture

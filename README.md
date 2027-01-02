@@ -250,6 +250,9 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-late 20m` | with `-start`, on the day itself: everything runs late; the rest of the day waits as little as it can, and the program tells the new times (see [below](#following-stopping-and-resuming)) |
 | `-late-for "Ada"` | with `-late`: the one who is late, a recruiter or a candidate (default: everybody) |
 | `-now 10:20` | with `-late`: the time it is, `10:20` or `"2026-11-03 10:20"` (default: the clock of the computer) |
+| `-away "Ada"` | with `-start`: Ada does not come; those who may stand in for her (`stand-ins`) hold her appointments at the times told (see [below](#following-stopping-and-resuming)). Once for each who is away |
+| `-away-on 2026-11-03` | with `-away`: when they are away, a day or `"2026-11-03 10:20-18:00"` (default: the whole period) |
+| `-if-away` | with `-start`: for each recruiter, how many of their appointments would be held all the same if they did not come, and by whom |
 | `-fix-all` | with `-start`: every candidate of the file is fixed |
 | `-timeout 1m` | maximum computing time |
 | `-patience 30s` | stop after this long without improvement (`0`: until the timeout) |
@@ -384,6 +387,7 @@ candidates:
 | `recruiters.<name>.max-meetings` | none | the most meetings held with them over the period, one per candidate who asks for them, not counting those where a panel brings them along: the interviews a company wants at a job fair |
 | `recruiters.<name>.min-meetings` | none | the fewest meetings held with them that `recruiter-shortfall` asks for, counted the same way |
 | `recruiters.<name>.desks` | `1` | how many interviews they hold at once, each at a desk of its own with a candidate of its own: a company with several representatives (see [Recruiting](#recruiting)) |
+| `recruiters.<name>.stand-ins` | none | who may hold their appointments on a day they do not come, the first ones first: `[Bob, Cid]` (see `-away`). The schedule is made without them: for an alternative it may choose, see `choose` |
 | `recruiter-min-gap` | `0` | the `min-gap` of every recruiter without one of their own, such as `10m` of break for everybody |
 | `candidates.<name>.meet` | mandatory without `meetings` | the recruiters to meet, one interview each, in any order, or with their ranks, the lengths of the meetings and the times they may be held (see below) |
 | `candidates.<name>.choose` | none | interviews to choose among recruiters, whichever suit the schedule, with the scores the candidate gives them: `{count: 3, among: {Acme: 1, Bolt: 3, Coil: 2}}` (see [Recruiting](#recruiting)) |
@@ -1975,6 +1979,60 @@ written: as long as the interview under way is within its time, give the whole
 of its delay; past it, what is added to the time told to the next one. `-csv`,
 `-page` and `-ics` write the new day.
 
+**Somebody does not come.** Ada is ill this morning. Who can receive her
+candidates, at the times they were told? Write who may stand in for her once
+and for all, in the problem file, the first ones first:
+
+```yaml
+recruiters:
+  Ada: {stand-ins: [Bob, Cid]}
+```
+
+```sh
+igiveyouarendezvous -start plan.yaml -away Ada -out plan.yaml problem.yaml
+```
+
+```
+Away: Ada
+
+At the times told, with a stand-in:
+  09:00-09:30 Emma with Bob, in place of Ada
+  09:30-10:00 Farid with Cid, in place of Ada
+
+Nobody can hold, to call:
+  11:00-11:30 Hugo with Ada: Bob is with Ines 11:00-11:30; Cid is not available 11:00-11:30
+```
+
+Each appointment keeps its time, its room and its length, and the stand-ins
+keep their own appointments: no candidate is called, but those nobody can hold.
+Of all the ways to share them out, it takes the one that holds the most, those
+of the highest `priority` first (and says so if there are too many to try). A stand-in must be available, with their gap
+and their journeys, and not meet the candidate already. Somebody whom the
+candidate could have met instead, in a `choose` or a team, comes before the
+stand-ins; and where Ada was a guest, the others go on without her. What is
+left tells why, and the exit code is 2.
+
+`-away-on 2026-11-03`, or `-away-on "2026-11-03 10:20-18:00"`, when it is not
+for the whole period; `-away Ada -away Dan` when they are two. The plan written
+is one to go on from, with `-late`, another `-away` or a new search: it tells
+who is in whose place (`in-place-of: {Bob: Ada}`), and the candidates keep
+their stand-ins. If Bob falls ill in his turn, those who may stand in for Ada
+may take it from him, and never Ada herself that day. Name all those who are
+away each time (`-away Bob -away Cid`): the plan remembers Ada, not everybody
+who held her place since. For those nobody can
+hold, write in the problem file when Ada is there, then `-start plan.yaml
+-fix-all -objectives meetings,changes` finds them another time, and moves as
+little as it can of what else they were told.
+
+And before anybody is ill, `-if-away` tells what each absence would do:
+
+```
+If one of them did not come, appointments held all the same, at the times told:
+  Dan  0 of 4  (nobody stands in for them)
+  Bob  0 of 2  (nobody stands in for them)
+  Ada  2 of 3  (Bob 1, Cid 1)
+```
+
 **Moving as little as possible.** A candidate who is not fixed may move: on
 an unchanged problem the search does no worse, given more than a handful of
 moves, but once anything has
@@ -2296,7 +2354,9 @@ the candidates (`fair-share`, `recruiter-fair-share`, `recruiter-load` and
 (`changes`; Müller et al., 2005); what each call back is worth, a schedule
 for each number of them, is the recovery of timetables by Lindahl et al.
 (2019); a day that runs late, set again in the same order, is the right-shift
-rescheduling of workshops (`-late`; Vieira et al., 2003); several schedules as
+rescheduling of workshops (`-late`; Vieira et al., 2003); giving the
+appointments of somebody absent to others, at the times told, is the
+rerostering of nurses (`-away`; Moz & Pato, 2003); several schedules as
 good and really different are the modelling to generate alternatives of Brill
 et al. (1982). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
@@ -2394,6 +2454,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Megiddo, N. (1974). Optimal flows in networks with multiple sources and
   sinks. *Mathematical Programming, 7*, 97–107.
   https://doi.org/10.1007/BF01585506
+- Moz, M., & Pato, M. V. (2003). An integer multicommodity flow model applied
+  to the rerostering of nurse schedules. *Annals of Operations Research,
+  119*(1), 285–301. https://doi.org/10.1023/A:1022907212477
 - Müller, T., Rudová, H., & Barták, R. (2005). Minimal perturbation problem
   in course timetabling. In E. K. Burke & M. A. Trick (Eds.), *Practice and
   theory of automated timetabling V* (Lecture Notes in Computer Science,

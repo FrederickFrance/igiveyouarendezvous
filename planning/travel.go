@@ -138,7 +138,8 @@ func (p *Problem) journeys() journeys {
 
 	// The places the recruiters start and end their days at are places to
 	// link like those of the candidates: there is a journey to make.
-	for _, r := range p.Recruiters {
+	for h := range p.Recruiters {
+		r := &p.Recruiters[h]
 		for _, name := range slices.Concat(r.Bases.starts(), r.Bases.ends()) {
 			if name != "" {
 				add(name)

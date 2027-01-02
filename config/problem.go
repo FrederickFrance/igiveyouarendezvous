@@ -175,6 +175,9 @@ type Recruiter struct {
 	// Desks is how many interviews they hold at once, each at a desk of
 	// its own (see planning.Recruiter.Desks); nought or one, one at a time.
 	Desks int `yaml:"desks"`
+	// StandIns are the recruiters who may hold their interviews on a day
+	// they do not come, the first ones first (see planning.Recruiter.StandIns).
+	StandIns []string `yaml:"stand-ins"`
 }
 
 // Candidate is a candidate of the problem file.
@@ -342,7 +345,7 @@ var problemKeys = shape{
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
 	"rooms":         {"*": {"seats": nil, "availability": nil}}, "break-spread": nil, "useful-break": nil, "precedences": nil, "apart": nil,
-	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil}},
+	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil, "stand-ins": nil}},
 	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "seats": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
 }
@@ -684,6 +687,10 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 		recruiters[e.Name] = h
 		p.Recruiters = append(p.Recruiters, r)
+	}
+
+	if err := f.standIns(p, recruiters); err != nil {
+		return nil, o, err
 	}
 
 	juries, err := f.Panels.juries(recruiters, dates)
