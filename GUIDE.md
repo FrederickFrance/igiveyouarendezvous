@@ -191,6 +191,11 @@ moving everything:
 
 ![Start from a plan in the demo](docs/guide/plan-en.png)
 
+**On the day itself, everything runs late?** Open **On the day: we are late**,
+give the delay and, if one person alone is late, their name, then **Set the
+day again**. The text output says who is to be told a new time, and who no
+longer fits in the day. Everybody else keeps their time.
+
 ## 6. Common traps
 
 - **The default hours** are only `08:00-12:00`: always write `day`, such as

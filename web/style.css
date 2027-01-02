@@ -209,6 +209,9 @@ h3 {
 button,
 select,
 input[type="date"],
+input[type="datetime-local"],
+input[type="number"],
+input[type="text"]:not(.case-link),
 .file-button {
   font: inherit;
   color: var(--ink);

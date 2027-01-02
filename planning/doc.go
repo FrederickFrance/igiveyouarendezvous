@@ -170,7 +170,9 @@
 // MinRegret; Luss, 1999), and the minimal perturbation problem of
 // timetabling (MinChanges; Müller et al., 2005). What each change more is
 // worth, a schedule for each number of them (CallBacks), is the recovery of
-// timetables by Lindahl et al. (2019). The scores the candidates
+// timetables by Lindahl et al. (2019); and a day that runs late, set again
+// in the same order (Postpone), is the right-shift rescheduling of workshops
+// (Vieira et al., 2003). The scores the candidates
 // give the recruiters they choose among, and the regret, are those of the
 // interview assignment problem of CSPLib (MinPreferences and MinRegret;
 // Simonis, n.d.), the least regret of each found by the Hungarian method
@@ -293,6 +295,10 @@
 //     problem. In C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P.
 //     Gent (Eds.), CSPLib: A problem library for constraints.
 //     http://www.csplib.org/Problems/prob062
+//   - Vieira, G. E., Herrmann, J. W., & Lin, E. (2003). Rescheduling
+//     manufacturing systems: A framework of strategies, policies, and methods.
+//     Journal of Scheduling, 6(1), 39–62.
+//     https://doi.org/10.1023/A:1022235519958
 //   - Winker, P., & Fang, K.-T. (1997). Application of
 //     threshold-accepting to the evaluation of the discrepancy of a set
 //     of points. SIAM Journal on Numerical Analysis, 34(5), 2028–2042.

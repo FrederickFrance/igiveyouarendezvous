@@ -37,6 +37,11 @@
 //
 //	igiveyouarendezvous -start plan.yaml -not-before 2026-11-04 -out plan.yaml week1.yaml
 //
+// On the day itself, -late sets the day of the plan again after a delay, in
+// the same order, and tells who has a new time:
+//
+//	igiveyouarendezvous -start plan.yaml -late 20m -out plan.yaml week1.yaml
+//
 // With -import, nothing is planned: the people of a table, from a
 // spreadsheet, a form or a poll of dates, are put in the problem file.
 //
@@ -127,7 +132,8 @@ type options struct {
 	page                         pageOptions // the page of the schedule (see -page)
 	callBack                     callBack    // how many may be called back (see -call-back)
 	imported                     importOptions
-	ics                          icsOptions // the calendars of the schedule (see -ics)
+	late                         lateOptions // the delay of the day (see -late)
+	ics                          icsOptions  // the calendars of the schedule (see -ics)
 	timeout, patience            time.Duration
 	seed                         uint64
 	retime                       float64
@@ -182,6 +188,9 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.StringVar(&o.outPath, "out", "", "write the schedule to this plan file (.yaml or .json), to resume from with -start")
 	fs.StringVar(&o.startPath, "start", "", "resume from the schedule of this plan file (written by -out)")
 	back := fs.String("call-back", "", "with -start: how many candidates may be called back, their appointments changed, at most (2), or what each call brings, from nobody (0-3; with -out plan.yaml, a plan for each: plan-0.yaml, plan-1.yaml…)")
+	fs.StringVar(&o.late.text, "late", "", "with -start, on the day itself: the interviews under way end this much late (20m), or the next ones start late; the rest of the day waits as little as it can, in the same order, and the new times are told; nothing else is planned")
+	fs.StringVar(&o.late.who, "late-for", "", "with -late: the one who is late, a recruiter or a candidate (default: everybody)")
+	fs.StringVar(&o.late.now, "now", "", `with -late: the time it is, "10:20" or "2026-11-03 10:20" (default: the clock of the computer)`)
 	fs.StringVar(&o.csvPath, "csv", "", "write the schedule as a table to this file, one row per interview, for a spreadsheet")
 
 	fs.StringVar(&o.page.path, "page", "", "write the schedule day by day to this file, a page to read on a phone, print or save as a PDF (.html)")
@@ -212,6 +221,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	o.set = map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { o.set[f.Name] = true })
 	o.page.alone = o.set["page-for"]
+	o.late.given, o.late.named = o.set["late"], o.set["late-for"]
 
 	if o.workers < 1 {
 		return nil, errors.New("-workers must be at least 1")
@@ -230,6 +240,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	}
 
 	if err := o.checkCallBack(); err != nil {
+		return nil, err
+	}
+
+	if err := o.checkLate(); err != nil {
 		return nil, err
 	}
 
@@ -402,6 +416,10 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 
 	if o.check {
 		return checkProblem(stdout, f, p, opts, pe)
+	}
+
+	if o.late.given {
+		return o.runLate(stdout, stderr, p, opts, pe)
 	}
 
 	start, plan, rejected, err := loadStart(o, p, opts, pe, stderr)
@@ -670,6 +688,25 @@ func replanningNotes(w io.Writer, objectives []planning.Objective, withStart boo
 	}
 }
 
+// readPlan reads the plan file of -start, which is of the period planned.
+func (o *options) readPlan(p *planning.Problem) (*config.Plan, error) {
+	data, err := o.files.read(o.startPath)
+	if err != nil {
+		return nil, err
+	}
+
+	plan, err := config.ReadPlan(data, p, o.fixAll)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", o.startPath, err)
+	}
+
+	if plan.From != o.from || plan.To != o.to {
+		return nil, fmt.Errorf("%s is the schedule of %s, not of %s", o.startPath, periodName(plan.From, plan.To), periodName(o.from, o.to))
+	}
+
+	return plan, nil
+}
+
 // loadStart reads the plan file of -start and cleans it against the problem;
 // it returns it cleaned, as it was read, and the fixed plans that no longer
 // hold.
@@ -682,18 +719,9 @@ func loadStart(o *options, p *planning.Problem, opts planning.Options, pe period
 		return nil, nil, nil, nil
 	}
 
-	data, err := o.files.read(o.startPath)
+	plan, err := o.readPlan(p)
 	if err != nil {
 		return nil, nil, nil, err
-	}
-
-	plan, err := config.ReadPlan(data, p, o.fixAll)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("%s: %w", o.startPath, err)
-	}
-
-	if plan.From != o.from || plan.To != o.to {
-		return nil, nil, nil, fmt.Errorf("%s is the schedule of %s, not of %s", o.startPath, periodName(plan.From, plan.To), periodName(o.from, o.to))
 	}
 
 	cleaned, err := planning.Clean(p, opts, plan.Schedule)

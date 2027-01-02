@@ -200,6 +200,12 @@ arrivent… sans tout déplacer :
 
 ![Partir d'un plan dans la démo](docs/guide/plan-fr.png)
 
+**Le jour même, on est en retard ?** Ouvrez **Le jour même : on est en
+retard**, donnez le retard et, si une seule personne est en retard, son nom,
+puis **Recaler la journée**. La sortie texte dit qui prévenir d'une nouvelle
+heure, et qui ne tient plus dans la journée. Tous les autres gardent leur
+heure.
+
 ## 6. Les pièges courants
 
 - **Les horaires par défaut** ne sont que `08:00-12:00` : écrivez toujours

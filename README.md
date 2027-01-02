@@ -246,6 +246,9 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-show-scores screen` | show the scores the candidates give what they get (`choose`): `screen`, `csv` (a column of the table of `-csv`) or `both`; none by default, they are the candidates' own |
 | `-start plan.yaml` | start from this schedule instead of from scratch (see below) |
 | `-call-back 0-3` | with `-start`: what calling candidates back is worth, from nobody to three; `-call-back 2`: a schedule with two at most (see [below](#following-stopping-and-resuming)) |
+| `-late 20m` | with `-start`, on the day itself: everything runs late; the rest of the day waits as little as it can, and the program tells the new times (see [below](#following-stopping-and-resuming)) |
+| `-late-for "Ada"` | with `-late`: the one who is late, a recruiter or a candidate (default: everybody) |
+| `-now 10:20` | with `-late`: the time it is, `10:20` or `"2026-11-03 10:20"` (default: the clock of the computer) |
 | `-fix-all` | with `-start`: every candidate of the file is fixed |
 | `-timeout 1m` | maximum computing time |
 | `-patience 30s` | stop after this long without improvement (`0`: until the timeout) |
@@ -1908,6 +1911,41 @@ schedule, with that many calls at most. A fixed candidate is never called:
 write `fixed: false` for those you accept to call. The time is shared between
 the schedules of the list.
 
+**On the day, everything runs late.** It is ten past nine, and the interview
+under way will end twenty minutes late. Who is to be told, and what?
+
+```sh
+igiveyouarendezvous -start plan.yaml -late 20m -now "2026-11-02 09:10" -out plan.yaml problem.yaml
+```
+
+```
+Everybody: 20m late at Mon 2026-11-02 09:10
+
+To tell:
+  Emma with Ada: 09:50-10:20, instead of 09:30-10:00
+
+The appointments told after 09:30 stay as they are.
+```
+
+Nothing is planned again: everybody keeps the people they were to meet, their
+room and their turn, and starts at the time they were told or, when they
+cannot, as soon as those before them are over. No other way of keeping the
+order lets anybody start earlier. The free times, the breaks and the ends of
+the days take the delay in, and an appointment that no longer fits is listed,
+with who is gone by then; the exit code is 2. A candidate may then wait between
+two interviews longer than `max-gap`: nobody is moved to spare it. With a
+number of rooms and no names (`rooms: 3`), each takes the first one free.
+
+`-late-for "Bob"`: Bob alone is late, and those who wait for him. When it is a
+candidate, the others go before them if that leaves fewer appointments out, or
+fewer people to tell; and a sitting begins without those who come late on the
+same grounds, unless too few would be left (`min-capacity`). Without `-now`, it is
+the time of the computer. When nobody is in an interview, by the plan, it is
+the next one that starts late. The delay grows? Run it again on the plan just
+written: as long as the interview under way is within its time, give the whole
+of its delay; past it, what is added to the time told to the next one. `-csv`,
+`-page` and `-ics` write the new day.
+
 **Moving as little as possible.** A candidate who is not fixed may move: on
 an unchanged problem the search does no worse, given more than a handful of
 moves, but once anything has
@@ -2228,7 +2266,8 @@ the candidates (`fair-share`, `recruiter-fair-share`, `recruiter-load` and
 `regret`; Luss, 1999), and the minimal perturbation problem of timetabling
 (`changes`; Müller et al., 2005); what each call back is worth, a schedule
 for each number of them, is the recovery of timetables by Lindahl et al.
-(2019). The scores the candidates give the
+(2019); a day that runs late, set again in the same order, is the right-shift
+rescheduling of workshops (`-late`; Vieira et al., 2003). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
 assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
@@ -2344,6 +2383,10 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Simonis, H. (n.d.). CSPLib problem 062: Interview assignment problem. In
   C. Jefferson, I. Miguel, B. Hnich, T. Walsh, & I. P. Gent (Eds.), *CSPLib:
   A problem library for constraints*. http://www.csplib.org/Problems/prob062
+- Vieira, G. E., Herrmann, J. W., & Lin, E. (2003). Rescheduling
+  manufacturing systems: A framework of strategies, policies, and methods.
+  *Journal of Scheduling, 6*(1), 39–62.
+  https://doi.org/10.1023/A:1022235519958
 - Winker, P., & Fang, K.-T. (1997). Application of threshold-accepting to
   the evaluation of the discrepancy of a set of points. *SIAM Journal on
   Numerical Analysis, 34*(5), 2028–2042.
