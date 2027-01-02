@@ -48,6 +48,13 @@ func checkProblem(w io.Writer, f *config.File, p *planning.Problem, o planning.O
 
 	printChains(w, p.Chains())
 
+	outlook, err := p.Outlook(o)
+	if err != nil {
+		return err
+	}
+
+	printOutlook(w, p, outlook)
+
 	// The general check first, then what only the file still knows: the
 	// dates, the days of the week and the keys that closed them.
 	doubts := append(p.Doubts(o), f.Doubts(pe.dates)...)
@@ -99,6 +106,43 @@ func printChains(w io.Writer, chains []planning.Chain) {
 
 	if rest := len(chains) - maxChains; rest > 0 {
 		fmt.Fprintf(w, "\n  and %s worked out the same way.\n", count(rest, "other"))
+	}
+}
+
+// maxShort is how many recruiters short of time -check prints before saying
+// how many are left.
+const maxShort = 10
+
+// printOutlook tells what no schedule can do, the hours being what they
+// are, and who is short of them: what an organiser can act on before
+// planning anything, by an hour more of somebody or a request less. And it
+// tells when the search has a way of its own for the shape of the problem.
+func printOutlook(w io.Writer, p *planning.Problem, look planning.Outlook) {
+	if len(look.Limits) > 0 {
+		fmt.Fprint(w, "\nThere is not enough time for everybody. Whatever the schedule, at most:\n\n")
+
+		for _, l := range look.Limits {
+			sc := planning.Score{Objective: l.Objective, Priority: l.Priority, DaysLeft: l.DaysLeft}
+			fmt.Fprintf(w, "  %s: %d of %d\n", label(sc), l.Most, l.All)
+		}
+	}
+
+	if len(look.Short) > 0 {
+		fmt.Fprint(w, "\nAsked for more time than they have:\n\n")
+
+		for _, s := range look.Short[:min(len(look.Short), maxShort)] {
+			fmt.Fprintf(w, "  %s: %s asked, room for %s\n",
+				p.Recruiters[s.Recruiter].Name, planning.Length(s.Asked), planning.Length(s.Free))
+		}
+
+		if rest := len(look.Short) - maxShort; rest > 0 {
+			fmt.Fprintf(w, "\n  and %s.\n", count(rest, "other"))
+		}
+	}
+
+	if look.Pairs {
+		fmt.Fprintln(w, "\nEvery meeting is of two recruiters, all of one length and on one day, as at a business forum:")
+		fmt.Fprintln(w, "once as many as can be are held, the search mostly exchanges their times, to close the breaks.")
 	}
 }
 
