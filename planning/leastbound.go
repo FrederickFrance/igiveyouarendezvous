@@ -385,7 +385,9 @@ func (s *searcher) workOutUse(most bool, sure []bool) leastUse {
 	use := leastUse{slots: make([]int, len(s.busy)), own: make([]int, len(s.needMask))}
 	seated := make([]int, len(s.busy)) // [recruiter]: the slots of the candidates they receive several at once
 
-	if s.fixedBusy != nil {
+	// What the interviews kept take, but off the grid: half an hour there
+	// takes two slots of an hour, which are no least (see lost).
+	if s.fixedBusy != nil && !s.offGrid {
 		for h := range use.slots {
 			use.slots[h] = s.fixedBusy[h].count()
 		}

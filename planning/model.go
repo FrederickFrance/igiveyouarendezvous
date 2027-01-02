@@ -108,6 +108,7 @@ type instance struct {
 	compCap     []int            // [composition]: how many candidates it seats at once; 0 for none, outside the teams
 	fairKept    fairCache        // the same with the interviews kept as they are
 	uses        useCache         // what the criteria take at least of everybody (see leastUse)
+	hours       hoursCache       // what the hours of the recruiters let be held at most (see hoursBound)
 	pairs       sync.Once        // guards mostPairs
 	mostPairs   int              // the most pairs who meet, for MaxEncounters (see mostEncounters)
 	fair        fairCache        // the evenest sharings of the networks of the shares (see fairShares)

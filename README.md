@@ -203,7 +203,8 @@ come from: [References](#references). The command runs one search per core.
 
 It stops after `-timeout`, after `-patience` without improvement, or as soon
 as every objective is proven the best there can be: each reaches a bound that
-no schedule passes. These are everybody served, the shares and the loads,
+no schedule passes. These are everybody served, or as many as the hours of
+the recruiters allow, the shares and the loads,
 and, those meetings being held, what they take at least: the number of
 interviews, the time the recruiters are there, the lunch break included when
 their interviews do not fit on one side of it, the days and the half-days
@@ -343,7 +344,7 @@ candidates:
 | `organisations.<name>.members` | mandatory | the delegates, among the candidates |
 | `organisations.<name>.meet` | mandatory | the meetings of the organisation, written as a candidate's `meet` |
 | `organisations.<name>.priority` | 1 | the priority of the organisation as a whole |
-| `max-joint-size` | `0` | most recruiters in a joint interview (`0`: no limit) |
+| `max-joint-size` | `0` | most meetings held together in a joint interview, that is most recruiters when each comes alone; a jury counts for one (`0`: no limit) |
 | `rooms` | `0` | most interviews at the same time, whoever attends them: the rooms, tables or booths there are (`0`: no limit) |
 | `break-spread` | none | how far the recruiters' numbers of breaks may differ, among those with at least two interviews (`2`: nobody waits more than two times more often than anybody else); none: no limit |
 | `precedences` | none | candidates to hold in order: pairs of names, `[[a, b], [a, c]]` asking for `a` to be over before `b` and before `c` begin (see below) |
@@ -1420,17 +1421,19 @@ half-days, the output says when the candidates of each leave: `leave at
 
 ## Following, stopping and resuming
 
-- **How many candidates the hours allow.** Every interview takes a
-  recruiter's time, so no schedule serves more candidates than the shortest
-  of them fit into the hours available. The program works that out and
-  prints it next to the count: `147/200, at most 154`. It ignores the order
-  of the interviews, which is what makes it a bound and not a schedule, and
-  it is the only thing that says whether an answer is good on a day where
+- **How many candidates, or meetings, the hours allow.** Every interview
+  takes a recruiter's time, so no schedule serves more candidates than the
+  shortest of them fit into the hours available. The program works that out
+  and prints it next to the count: `147/200, at most 154`. It ignores the
+  order of the interviews, which is what makes it a bound and not a schedule,
+  and it is the only thing that says whether an answer is good on a day where
   the demand is higher than the hours. It counts each recruiter's hours too:
   when everybody must see Alice, who is there two hours, four half-hour
   interviews with her is all the day can hold, however free the others are.
-  Where the count reaches it, the answer is proven with nothing to
-  enumerate.
+  And it counts those of all the busy people together: a candidate who needs
+  both Alice and Bob takes from the two at once. Where the count reaches it,
+  the answer is proven with nothing to enumerate, and the search turns to the
+  objectives that follow.
 - **Following**: `-progress` prints the objectives at every improvement, with
   the time elapsed, and at the end those of the schedule returned, when it
   is not the last one printed. `-progress-json` prints the same thing as one JSON object
@@ -2066,7 +2069,9 @@ subsets of its interviews (Held & Karp, 1962); two times exchanged along a
 chain of interviews (`-kempe`), an alternating path of an edge colouring
 (Gabow & Kariv, 1982), as at a job fair (Bartholdi & McCroan, 1990); to know
 when no schedule can serve more candidates, a knapsack of each recruiter's
-hours (Kellerer et al., 2004); and, to know when none shares the work out
+hours (Kellerer et al., 2004), and a price put on the hours of all those who
+are asked for more than they have (a Lagrangian relaxation: Held & Karp,
+1970; Fisher, 1981); and, to know when none shares the work out
 better, an optimal semi-matching of the work that several recruiters can do
 (Harvey et al., 2006). Five objectives come from it too: the lexicographic
 minimax of equitable allocation, on the meetings of the candidates and of
@@ -2120,6 +2125,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Fujishige, S. (1980). Lexicographically optimal base of a polymatroid with
   respect to a weight vector. *Mathematics of Operations Research, 5*(2),
   186–196. https://doi.org/10.1287/moor.5.2.186
+- Fisher, M. L. (1981). The Lagrangian relaxation method for solving integer
+  programming problems. *Management Science, 27*(1), 1–18.
+  https://doi.org/10.1287/mnsc.27.1.1
 - Gabow, H. N., & Kariv, O. (1982). Algorithms for edge coloring bipartite
   graphs and multigraphs. *SIAM Journal on Computing, 11*(1), 117–129.
   https://doi.org/10.1137/0211009
@@ -2141,6 +2149,9 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Held, M., & Karp, R. M. (1962). A dynamic programming approach to sequencing
   problems. *Journal of the Society for Industrial and Applied Mathematics,
   10*(1), 196–210. https://doi.org/10.1137/0110015
+- Held, M., & Karp, R. M. (1970). The traveling-salesman problem and minimum
+  spanning trees. *Operations Research, 18*(6), 1138–1162.
+  https://doi.org/10.1287/opre.18.6.1138
 - Kellerer, H., Pferschy, U., & Pisinger, D. (2004). *Knapsack problems*.
   Springer. https://doi.org/10.1007/978-3-540-24777-7
 - Kuhn, H. W. (1955). The Hungarian method for the assignment problem.

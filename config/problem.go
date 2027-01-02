@@ -26,7 +26,7 @@
 //	                          #   jury 1: {members: [recruiter 4, recruiter 5], availability: 14:00-17:00, place: room A}
 //	teams:                    # recruiters met as one, by name in meet, with whoever can come (see Team)
 //	  team 1: {members: [recruiter 1, recruiter 2, recruiter 3], required: [recruiter 1]}
-//	max-joint-size: 0         # maximum recruiters in a joint interview (0: no limit)
+//	max-joint-size: 0         # most meetings in a joint interview, a jury counting for one (0: no limit)
 //	rooms: 0                  # interviews that can be held at once (0: no limit)
 //	break-spread:             # how far the recruiters' break counts may differ (none: no limit)
 //	objectives: [priorities, meetings, recruiters, recruiter-half-days, interviews, recruiter-span]
