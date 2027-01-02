@@ -280,7 +280,7 @@ func checkRules(p *Problem, opts Options, s *Schedule) error {
 		}
 	}
 
-	if err := checkOverlaps(p, s); err != nil {
+	if err := cmp.Or(checkOverlaps(p, s), checkPerDay(p, s)); err != nil {
 		return err
 	}
 
@@ -1736,7 +1736,7 @@ func evaluate(p *Problem, o Options, s *Schedule, cr criterion, held []bool) int
 		return candidateDayEndMinutes(s)
 	case MinCandidateStays:
 		return candidateStayMinutes(p, o, s)
-	case MinUnpreferredHours, MinUncovered:
+	case MinUnpreferredHours, MinUncovered, MinBusiestDays:
 		return ungranted(p, o, s, obj)
 	case MinChanges, MinChangedAgendas:
 		return changedSince(p, o.Previous, s, obj)

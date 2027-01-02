@@ -113,7 +113,8 @@ func (p *Problem) uncovered(o Options, s *Schedule) []Uncovered {
 		r := &p.Recruiters[k]
 
 		return inside(hours[k], iv.Start, iv.End) && (r.MaxMeetings == 0 || d.met[k]+led <= r.MaxMeetings) &&
-			!overlaps(with[k], iv.Start-r.MinGap, iv.End+r.MinGap) && !d.isGone(k, Interval{iv.Start, iv.End})
+			!overlaps(with[k], iv.Start-r.MinGap, iv.End+r.MinGap) && !d.isGone(k, Interval{iv.Start, iv.End}) &&
+			(r.MaxPerDay == 0 || daysHeld(s, k)[dayOf(iv.Start)] < r.MaxPerDay)
 	}
 
 	for i, iv := range s.Interviews {
@@ -202,23 +203,30 @@ func (p *Problem) coverDoubts(o Options) []Doubt {
 	}}
 }
 
-// ungranted is the value of MinUnpreferredHours or of MinUncovered.
+// ungranted is the value of MinUnpreferredHours, of MinUncovered or of
+// MinBusiestDays.
 func ungranted(p *Problem, o Options, s *Schedule, obj Objective) int {
-	if obj == MinUncovered {
+	switch obj {
+	case MinUncovered:
 		return len(p.uncovered(o, s))
+	case MinBusiestDays:
+		return busiestDays(p, s)
+	default:
+		return unpreferred(p, s)
 	}
-
-	return unpreferred(p, s)
 }
 
-// ungranted is what a placement counts on MinUnpreferredHours or on
-// MinUncovered.
+// ungranted is what a placement counts on MinUnpreferredHours, MinUncovered or
+// MinBusiestDays.
 func (n *node) ungranted(obj Objective) int {
-	if obj == MinUncovered {
+	switch obj {
+	case MinUncovered:
 		return n.bare
+	case MinBusiestDays:
+		return n.busier
+	default:
+		return n.wishes
 	}
-
-	return n.wishes
 }
 
 // covering is what the search knows of the stand-ins, for MinUncovered. Who is
@@ -464,6 +472,10 @@ func (s *searcher) standsFree(k, led, t, length int) bool {
 		if !v.gone[k].free(day, day+s.perDay) && (s.dayMeets[s.unit(k, t)] == 0 || !v.gone[k].free(t, t+length)) {
 			return false
 		}
+	}
+
+	if len(s.dayMostR) > 0 && s.dayMostR[k] > 0 && s.dayMeets[s.unit(k, t)] >= s.dayMostR[k] {
+		return false
 	}
 
 	most := s.in.p.Recruiters[k].MaxMeetings

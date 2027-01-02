@@ -86,6 +86,7 @@ func (p *Problem) Doubts(opts Options) []Doubt {
 	out = append(out, p.gridDoubts(o)...)
 	out = append(out, p.wishDoubts(o)...)
 	out = append(out, p.coverDoubts(o)...)
+	out = append(out, p.perDayDoubts(o)...)
 	out = append(out, p.linkDoubts()...)
 
 	return out
@@ -554,7 +555,7 @@ func (p *Problem) recruiterFairShareDoubts(o Options) []Doubt {
 func emptiesSchedules(obj Objective) bool {
 	switch obj {
 	case MinInterviews, MinRecruiters, MinRecruiterHalfDays, MinRecruiterPlaces, MinRecruiterVisits,
-		MinRecruiterSpan, MinRecruiterLoad, MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan:
+		MinRecruiterSpan, MinRecruiterLoad, MinCandidateDayEnds, MinCandidateStays, MinEndTimes, MinDayEnds, MinSpan, MinBusiestDays:
 		return true
 	default:
 		return false

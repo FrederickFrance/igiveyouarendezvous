@@ -837,6 +837,11 @@ type searcher struct {
 	// search knows of the stand-ins then.
 	coverAt int
 	cover   *covering
+	// busiestAt is the index of MinBusiestDays in crit, or -1; dayMostR and
+	// dayMostC are Recruiter.MaxPerDay and Candidate.MaxPerDay, nil when
+	// nobody has one.
+	busiestAt          int
+	dayMostR, dayMostC []int
 	// idleAt and idleSpreadAt are the indexes of MinRecruiterIdle and of
 	// MinRecruiterIdleSpread in crit, or -1. Both are counted by score from
 	// idle, the free slots inside each recruiter's day, and the spread
@@ -1302,6 +1307,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 		crumbsAt:      indexOf(in.crit, MinRecruiterCrumbs),
 		wishAt:        indexOf(in.crit, MinUnpreferredHours),
 		coverAt:       indexOf(in.crit, MinUncovered),
+		busiestAt:     indexOf(in.crit, MinBusiestDays),
 		idleAt:        indexOf(in.crit, MinRecruiterIdle),
 		idleSpreadAt:  indexOf(in.crit, MinRecruiterIdleSpread),
 		idleMaxAt:     indexOf(in.crit, MinRecruiterIdleMax),
@@ -1360,6 +1366,7 @@ func newSearcher(in *instance, seed uint64) *searcher {
 	s.indexCrumbs(nU)
 	s.indexPreferred()
 	s.indexCovers()
+	s.indexPerDay()
 
 	s.indexPrecedences()
 
@@ -3517,6 +3524,8 @@ func (s *searcher) fitting1(c int, plan []placed, explain bool) string {
 			return why(func() string { return "more meetings with " + s.names(opt.recruiters) + " than they hold" })
 		case !s.free(pl.option, pl.start):
 			return why(func() string { return s.takenBy(pl) })
+		case (s.dayMostC != nil || s.dayMostR != nil) && !s.dayLeft(opt, pl.start, plan[:i]):
+			return why(func() string { return s.dayFull(opt, pl.start, plan[:i]) })
 		case !s.clearOfChain(pl.option, pl.start, plan[:i]):
 			return why(func() string {
 				return "too close to another interview of " + s.names(opt.recruiters) + " with " + s.in.p.Candidates[c].Name + ", for their gap"
@@ -3571,6 +3580,10 @@ func (s *searcher) takenBy(pl placed) string {
 					Interval{s.in.g.time(other.start), s.in.g.end(other.start, o.length)})
 			}
 		}
+	}
+
+	if s.dayMostR != nil && !s.dayLeft(opt, pl.start, nil) {
+		return s.dayFull(opt, pl.start, nil)
 	}
 
 	return "too close to another interview of " + s.names(opt.recruiters) + ", for their gap or a journey"
@@ -4207,8 +4220,16 @@ func (s *searcher) eject(served []int) []int {
 		return nil
 	}
 
+	victims = s.makeDayRoom(plan, served, victims)
+
 	for _, c := range victims {
 		s.set(c, nil)
+	}
+
+	if s.dayMostR != nil && !s.fit(x, plan) { // no room that day after all
+		s.undo()
+
+		return nil
 	}
 
 	s.set(x, plan)
@@ -4365,6 +4386,10 @@ func (s *searcher) breakSymmetries() {
 // busy only holds those of the other candidates.
 func (s *searcher) clearOfChain(o, t int, plan []placed) bool {
 	opt := &s.in.options[o]
+	if (s.dayMostC != nil || s.dayMostR != nil) && !s.dayLeft(opt, t, plan) {
+		return false
+	}
+
 	if !s.repeats[opt.candidate] {
 		return true
 	}
@@ -4464,6 +4489,7 @@ type node struct {
 	breaks     int // runs of free time between them, each counting one
 	endSum     int // sum of the end times, in minutes
 	wishes     int // people who prefer other hours than those of their interview
+	busier     int // interviews more on the busiest days of the recruiters (see MinBusiestDays)
 	bare       int // places that nobody could take, more than before (see uncoverIncrease)
 	spanDelta  int // increase of the recruiters' presence
 	gapDelta   int // increase of the runs of free time in their days
@@ -4512,6 +4538,10 @@ func (s *searcher) recruiterDeltas(n *node, opt *option, h, t, offset int) {
 	n.gapDelta += s.gapIncrease(h, u, t, t+opt.length)
 	n.crumbDelta += s.crumbIncrease(h, u, t, t+opt.length)
 	n.heldDelta += opt.length
+
+	if s.busiestAt >= 0 && s.dayMeets[u] == s.busiest(h) {
+		n.busier++
+	}
 
 	if s.loadFrom < s.loadTo {
 		n.loadTop = max(n.loadTop, s.loadAfter(h, opt.length))
@@ -5249,7 +5279,7 @@ func (s *searcher) vectorOf(dst []int, c int, n *node, from, to int) {
 			dst[i] = n.topDelta
 		case MinEndTimes:
 			dst[i] = n.endSum
-		case MinUnpreferredHours, MinUncovered:
+		case MinUnpreferredHours, MinUncovered, MinBusiestDays:
 			dst[i] = n.ungranted(cr.obj)
 		case MinRecruiters:
 			dst[i] = n.usedDelta
@@ -5589,6 +5619,10 @@ func (s *searcher) free(o, t int) bool {
 	// A sitting to join is there already, gaps and journeys included.
 	if joined, _ := s.seatAt(opt, t); joined {
 		return true
+	}
+
+	if s.dayMostR != nil && !s.ignoreBusy && !s.dayLeft(opt, t, nil) {
+		return false
 	}
 
 	busy := s.busy
@@ -6188,7 +6222,7 @@ func (s *searcher) contribution(dst []int, c int, plan []placed) {
 		}
 	}
 
-	for _, i := range []int{s.spanAt, s.gapAt, s.crumbsAt, s.coverAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.encountersAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
+	for _, i := range []int{s.spanAt, s.gapAt, s.crumbsAt, s.coverAt, s.busiestAt, s.idleAt, s.idleSpreadAt, s.idleMaxAt, s.usedAt, s.halfAt, s.placesAt, s.panelSpreadAt, s.encountersAt, s.visitsAt, s.endAt, s.wholeAt, s.shortAt} {
 		if i >= 0 {
 			dst[i] = 0 // counted per recruiter or per day, by score
 		}

@@ -42,6 +42,8 @@ func (s *searcher) useBounds(b []int) {
 			b[i] = s.wishBound(most, sure)
 		case MinUncovered:
 			b[i] = s.coverBound(most, sure)
+		case MinBusiestDays:
+			b[i] = s.busiestBound(s.leastUse(most, sure))
 		default:
 			b[i] = s.useValue(cr.obj, s.leastUse(most, sure))
 		}
@@ -52,7 +54,7 @@ func (s *searcher) useBounds(b []int) {
 func countsUse(obj Objective) bool {
 	switch obj {
 	case MinInterviews, MinRecruiterSpan, MinRecruiters, MinRecruiterHalfDays, MinRecruiterPlaces,
-		MinRecruiterVisits, MinRecruiterBreaks, MinDayEnds, MinSpan, MinUnpreferredHours, MinUncovered:
+		MinRecruiterVisits, MinRecruiterBreaks, MinDayEnds, MinSpan, MinUnpreferredHours, MinUncovered, MinBusiestDays:
 		return true
 	default:
 		return false

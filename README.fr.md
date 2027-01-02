@@ -406,6 +406,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `recruiters.<nom>.capacity` | `1` | combien de candidats il reçoit à la fois, en une même séance, comme un exercice collectif (voir [Recrutement](#recrutement)) |
 | `recruiters.<nom>.min-capacity` | `1` | avec une `capacity` : le plus petit nombre de places prises pour qu'une séance ait lieu ; avec moins, elle n'a pas lieu |
 | `recruiters.<nom>.max-meetings` | aucune | le plus de rencontres tenues avec lui sur la période, une par candidat qui le demande, sans compter celles où un jury l'amène : les entretiens qu'une entreprise veut tenir à un forum |
+| `recruiters.<nom>.max-per-day` | aucune | le plus d'entretiens qu'il tient dans une journée, une séance comptant pour un ; entre les jours, l'objectif `busiest-day` les équilibre |
 | `recruiters.<nom>.min-meetings` | aucune | le moins de rencontres tenues avec lui que demande `recruiter-shortfall`, comptées de la même façon |
 | `recruiters.<nom>.desks` | `1` | combien d'entretiens il tient à la fois, chacun à un bureau, avec un candidat à lui : une entreprise venue à plusieurs représentants (voir [Recrutement](#recrutement)) |
 | `recruiters.<nom>.prefers` | aucune | quand il préfère recevoir, écrit comme une `availability` : un souhait et non une règle, pour l'objectif `preferred-hours` |
@@ -416,6 +417,7 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `candidates.<nom>.meetings` | aucune | des rencontres avec plusieurs recruteurs à la fois, chacune telle quelle ; un recruteur peut revenir dans plusieurs (voir plus bas) |
 | `candidates.<nom>.availability` | `day` | plages du candidat, chaque jour ou par date |
 | `candidates.<nom>.prefers` | aucune | quand il préfère venir, écrit comme une `availability` : un souhait et non une règle, pour l'objectif `preferred-hours` |
+| `candidates.<nom>.max-per-day` | aucune | le plus d'entretiens qu'il a dans une journée : `1` pour un jour chacun, avec un `max-gap` qui laisse passer les jours (`unlimited`) |
 | `candidates.<nom>.priority` | `1` | plus c'est haut, plus c'est important (objectif `priorities`) |
 | `candidates.<nom>.required` | `false` | `true` : une contrainte et non plus un objectif — un planning sans ce candidat est refusé et il est nommé (voir plus bas) |
 | `candidates.<nom>.duration` | celle des recruteurs | durée des entretiens de ce candidat, à la place de celles des recruteurs (la durée d'une rencontre dans `meet` l'emporte) |
@@ -994,7 +996,7 @@ bureau ; `desk: 1` est le seul bureau d'un recruteur qui n'en a qu'un.
 `changes` et `changed-agendas` comparent les recruteurs, pas leurs bureaux :
 un entretien passé à un autre bureau du même recruteur, à la même heure,
 n'est pas un changement. Pour les objectifs sur les journées des
-recruteurs, comme `recruiter-idle`, chaque bureau a sa journée. Un tel
+recruteurs, comme `recruiter-idle` ou `busiest-day`, chaque bureau a sa journée. Un tel
 recruteur reçoit seul : pas d'entretien commun, de jury ni d'équipe, pas de
 séance (`capacity`), pas d'invité, pas d'accompagnant, pas dans une
 rencontre à plusieurs (`meetings`), pas demandé par un candidat qui voit
@@ -1334,6 +1336,7 @@ choix d'un candidat ont des lieux.
 | `recruiter-crumbs` | minimise le temps libre des recruteurs perdu en attentes trop courtes pour servir, plus courtes que `useful-break` (une heure par défaut) ; une attente plus longue ne coûte rien, et le déjeuner en coupe une en deux (`breaks` ; un trou laissé dans `day`, non) |
 | `preferred-hours` | minimise les entretiens à d'autres heures que celles que préfèrent ceux qui y sont (`prefers`), un pour chacun d'eux ; en dernier par défaut quand quelqu'un préfère des heures (voir plus bas) |
 | `uncovered` | minimise les entretiens où personne ne pourrait remplacer le recruteur : aucun de ses `stand-ins` n'est là et libre à ce moment (voir `-away`) |
+| `busiest-day` | sur plusieurs jours : répartir les entretiens de chaque recruteur entre eux, en minimisant ceux du jour où il en a le plus, additionnés sur les recruteurs (voir plus bas) |
 | `recruiter-load` | répartit le travail entre les recruteurs : minimise le temps que le recruteur le plus chargé passe en entretien, puis celui du suivant, et ainsi de suite (voir plus bas) |
 | `regret` | répartit équitablement les préférences : abaisse le regret du candidat le moins bien servi, ce qu'il obtient au-dessus du mieux qu'il pouvait avoir, puis celui du suivant, et ainsi de suite (voir [Recrutement](#recrutement)) |
 | `preferences` | minimise les notes que les candidats donnent à ce qu'ils obtiennent (`choose`), additionnées : 1 est la meilleure, et un choix non tenu compte sa plus mauvaise note |
@@ -1551,6 +1554,30 @@ pèsent plus que les journées des recruteurs. Dans un fichier qui a ses
 Quand on ne peut pas faire mieux, c'est souvent prouvé : si Ada préfère le matin et
 Zoe l'après-midi, l'un des deux souhaits n'est pas exaucé, et douze entretiens ne
 tiennent pas dans une matinée.
+
+`busiest-day` est pour une période de plusieurs jours : dix entretiens sur une
+semaine, c'est deux par jour plutôt que huit le lundi. Il compte les entretiens
+que chaque recruteur tient le jour où il en a le plus. Et `max-per-day`, sur un
+recruteur ou un candidat, est la règle : jamais plus, quoi qu'il en coûte. Par
+défaut, les entretiens d'un candidat se suivent : pour qu'ils soient sur plusieurs
+jours, laissez passer du temps entre eux (`max-gap`).
+
+```yaml
+from: 2026-11-02
+to: 2026-11-06
+max-gap: unlimited
+objectives: [meetings, busiest-day, recruiter-span]
+recruiters:
+  Ada: {max-per-day: 4}
+  Bob:
+  Cid:
+candidates:
+  Zoe: {meet: [Ada, Bob, Cid], max-per-day: 1}
+```
+
+Il va à l'encontre de `recruiters` et de `recruiter-half-days`, qui rassemblent les
+entretiens sur peu de jours : le premier de la liste l'emporte. Pour éloigner les
+jours d'un candidat, donnez un `min-gap` en jours (`2d`).
 
 `recruiter-idle` lui-même est `recruiter-span` moins les entretiens, qui
 sont les mêmes où qu'on les place : les deux classent les plannings pareil
@@ -2202,7 +2229,7 @@ Il compte les entretiens où personne ne le pourrait, et la sortie les nomme :
 ces rendez-vous dépendent d'une seule personne. Tous ceux d'un recruteur sans
 `stand-ins` aussi : ils ne sont pas comptés, et la sortie nomme ces recruteurs.
 Chaque entretien compte à part, comme s'il était le seul à reprendre, avec le
-`min-gap` et le `max-meetings` des remplaçants. Pour quelqu'un d'absent toute la
+`min-gap`, le `max-meetings` et le `max-per-day` des remplaçants. Pour quelqu'un d'absent toute la
 journée, ou pour deux à la fois, voyez `-if-away` et `-away` : un même remplaçant
 peut être demandé deux fois. Seuls les `stand-ins` comptent ici, pas les autres
 personnes d'un `choose` ou d'une équipe, que `-away` demande en premier ; ni
@@ -2237,7 +2264,7 @@ candidats à rappeler, le moins trouvé ; quelqu'un présent plus longtemps, une
 demi-heure d'abord, ou plusieurs quand un seul ne suffit pas ; une journée plus
 longue, pour ceux qui n'ont pas donné d'heures, ou pour les autres aussi quand
 personne ne suffit en restant plus longtemps dans la journée ; un recruteur au-delà de ses
-`max-meetings` ; une salle de plus ; une attente plus longue que
+`max-meetings`, ou quelqu'un au-delà de son `max-per-day` ; une salle de plus ; une attente plus longue que
 `max-gap` ; et qui devrait laisser sa place. Les rendez-vous `fixed` ne bougent
 jamais. Avec `-out`, le planning qui la reçoit sans laisser personne est écrit, quand
 il y en a un.
@@ -2600,7 +2627,10 @@ variantes de Brill et al. (1982). Les heures que les gens préfèrent
 2001) et les fenêtres que demandent des patients (Vieira et al., 2020). Garder quelqu'un de
 libre pour remplacer chaque recruteur (`uncovered`) donne une super-solution de la
 programmation par contraintes (Hebrard et al., 2004), et c'est la
-substituabilité des tableaux de service (Ingels et Maenhout, 2017). Les notes que les candidats donnent aux recruteurs
+substituabilité des tableaux de service (Ingels et Maenhout, 2017). Étaler les
+entretiens sur les jours (`max-per-day`, `busiest-day`) est ce que les emplois du
+temps demandent pour les cours (Bonutti et al., 2012) et pour les examens d'un
+étudiant (Carter et al., 1996). Les notes que les candidats donnent aux recruteurs
 parmi lesquels ils choisissent, et le regret, sont ceux du problème
 d'affectation d'entretiens de CSPLib (`preferences` et `regret` ; Simonis,
 s.d.), le moindre regret de chacun étant trouvé par la méthode hongroise
@@ -2626,6 +2656,10 @@ des salons professionnels (Ernst et al., 2008).
 - Bent, R., & Van Hentenryck, P. (2004). A two-stage hybrid local search for
   the vehicle routing problem with time windows. *Transportation Science,
   38*(4), 515–530. https://doi.org/10.1287/trsc.1030.0049
+- Bonutti, A., De Cesco, F., Di Gaspero, L., & Schaerf, A. (2012). Benchmarking
+  curriculum-based course timetabling: Formulations, data formats, instances,
+  validation, visualization, and results. *Annals of Operations Research,
+  194*(1), 59–70. https://doi.org/10.1007/s10479-010-0707-0
 - Brill, E. D., Jr., Chang, S.-Y., & Hopkins, L. D. (1982). Modeling to
   generate alternatives: The HSJ approach and an illustration using a problem
   in land use planning. *Management Science, 28*(3), 221–235.
@@ -2633,6 +2667,9 @@ des salons professionnels (Ernst et al., 2008).
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012
+- Carter, M. W., Laporte, G., & Lee, S. Y. (1996). Examination timetabling:
+  Algorithmic strategies and applications. *Journal of the Operational Research
+  Society, 47*(3), 373–383. https://doi.org/10.2307/3010580
 - Christiaens, J., & Vanden Berghe, G. (2020). Slack induction by string
   removals for vehicle routing problems. *Transportation Science, 54*(2),
   417–433. https://doi.org/10.1287/trsc.2019.0914

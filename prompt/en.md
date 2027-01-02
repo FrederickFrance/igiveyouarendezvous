@@ -58,6 +58,11 @@ has defaults):
   they matter less. "I can only come in the morning" is an `availability`. Given
   by date, no hour of the other dates is preferred: list every day somebody
   prefers hours of.
+- `max-per-day`, on a recruiter or a candidate: the most interviews in a day ("no
+  more than four a day", `max-per-day: 4`; "one a day", `1`, with `max-gap: unlimited`: otherwise a candidate's interviews
+  follow each other). "Spread them over the
+  week" is the objective `busiest-day`, after `meetings` and before or without
+  `recruiters` and `recruiter-half-days`, which gather them.
 - **An availability is a constraint, not a decision.** Give a person or a
   place the hours they are really open, and let the search choose the day and
   the time. Writing one date and a window just wide enough for the length

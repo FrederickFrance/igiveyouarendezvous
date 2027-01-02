@@ -512,7 +512,7 @@ func deskObjectives() []planning.Objective {
 		case planning.MinRecruiterSpan, planning.MinRecruiterBreaks, planning.MinRecruiterIdle, planning.MinRecruiterIdleSpread,
 			planning.MinRecruiterIdleMax, planning.MinRecruiters, planning.MinRecruiterHalfDays, planning.MinRecruiterPlaces,
 			planning.MinRecruiterVisits, planning.MinRecruiterLoad, planning.MinPanelSpread, planning.MaxRecruiterFairShare,
-			planning.MinChanges, planning.MinChangedAgendas, planning.MaxCompleteCandidates, planning.MinUncovered: // the last one is refused
+			planning.MinChanges, planning.MinChangedAgendas, planning.MaxCompleteCandidates, planning.MinUncovered, planning.MinBusiestDays: // MinUncovered is refused
 			return true
 		default:
 			return false

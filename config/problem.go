@@ -167,6 +167,9 @@ type Recruiter struct {
 	// and no limit.
 	MinMeetings int `yaml:"min-meetings"`
 	MaxMeetings int `yaml:"max-meetings"`
+	// MaxPerDay is the most interviews they hold in a day (see
+	// planning.Recruiter.MaxPerDay); nought, no limit.
+	MaxPerDay int `yaml:"max-per-day"`
 	// StartsAt and EndsAt are where they are at the start and at the end
 	// of their days: a place for every day, or a place by date (see
 	// planning.Bases).
@@ -198,6 +201,9 @@ type Candidate struct {
 	// outranks any number of candidates of lower priority. 1 by default.
 	Priority     int
 	Availability Availability
+	// MaxPerDay is the most interviews they have in a day (see
+	// planning.Candidate.MaxPerDay); nought, no limit.
+	MaxPerDay int
 	// Prefers is when they would rather come, written as an availability is:
 	// a wish (objective preferred-hours).
 	Prefers Availability
@@ -239,6 +245,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 		Priority     *int         `yaml:"priority"`
 		Availability Availability `yaml:"availability"`
 		Prefers      Availability `yaml:"prefers"`
+		MaxPerDay    int          `yaml:"max-per-day"`
 		Duration     Length       `yaml:"duration"`
 		Together     bool         `yaml:"together"`
 		Place        string       `yaml:"place"`
@@ -277,7 +284,7 @@ func (c *Candidate) unmarshal(n *yaml.Node) error {
 	}
 
 	*c = Candidate{
-		Meet: *raw.Meet, Meetings: raw.Meetings, Choose: raw.Choose, Availability: raw.Availability, Prefers: raw.Prefers, Duration: Duration(raw.Duration),
+		Meet: *raw.Meet, Meetings: raw.Meetings, Choose: raw.Choose, Availability: raw.Availability, Prefers: raw.Prefers, MaxPerDay: raw.MaxPerDay, Duration: Duration(raw.Duration),
 		Together: raw.Together, Place: NormalizeName(raw.Place), Track: NormalizeName(raw.Track), Required: raw.Required,
 		missing: missing,
 	}
@@ -352,8 +359,8 @@ var problemKeys = shape{
 	"teams":         {"*": {"members": nil, "required": nil}},
 	"organisations": {"*": {"members": nil, "meet": nil, "priority": nil}},
 	"rooms":         {"*": {"seats": nil, "availability": nil}}, "break-spread": nil, "useful-break": nil, "precedences": nil, "apart": nil,
-	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil, "stand-ins": nil, "prefers": nil}},
-	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "prefers": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "seats": nil, "required": nil}},
+	"recruiters": {"*": {"duration": nil, "availability": nil, "min-gap": nil, "starts-at": nil, "ends-at": nil, "continuous": nil, "capacity": nil, "min-capacity": nil, "min-meetings": nil, "max-meetings": nil, "desks": nil, "stand-ins": nil, "prefers": nil, "max-per-day": nil}},
+	"candidates": {"*": {"meet": nil, "meetings": nil, "choose": nil, "priority": nil, "availability": nil, "prefers": nil, "max-per-day": nil, "duration": nil, "together": nil, "place": nil, "track": nil, "seats": nil, "required": nil}},
 	"travel":     {"default": nil, "journeys": nil},
 }
 
@@ -689,7 +696,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 		r := planning.Recruiter{
 			Name: e.Name, Duration: time.Duration(e.Value.Duration), MinGap: time.Duration(f.RecruiterMinGap),
 			Continuous: e.Value.Continuous, Capacity: e.Value.Capacity, MinCapacity: e.Value.MinCapacity,
-			MinMeetings: e.Value.MinMeetings, MaxMeetings: e.Value.MaxMeetings, Desks: e.Value.Desks,
+			MinMeetings: e.Value.MinMeetings, MaxMeetings: e.Value.MaxMeetings, Desks: e.Value.Desks, MaxPerDay: e.Value.MaxPerDay,
 		}
 		if e.Value.MinGap != nil {
 			r.MinGap = time.Duration(*e.Value.MinGap)
@@ -731,7 +738,7 @@ func (f *File) Problem(from, to string) (*planning.Problem, planning.Options, er
 
 		cand := planning.Candidate{
 			Name: e.Name, Priority: e.Value.Priority, Duration: time.Duration(e.Value.Duration),
-			Together: e.Value.Together, Place: e.Value.Place, Track: e.Value.Track, Seats: e.Value.Seats, Required: e.Value.Required,
+			Together: e.Value.Together, Place: e.Value.Place, Track: e.Value.Track, Seats: e.Value.Seats, Required: e.Value.Required, MaxPerDay: e.Value.MaxPerDay,
 		}
 		if first != "" {
 			cand.DaysLeft = f.daysLeft(e.Value, first)

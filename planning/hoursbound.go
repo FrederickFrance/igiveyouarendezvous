@@ -451,6 +451,12 @@ func (s *searcher) mostHours(set []int) (int, bool) {
 	lead := p.company(set[0])
 	most := p.Recruiters[lead].MaxMeetings
 
+	if day := p.Recruiters[lead].MaxPerDay; day > 0 {
+		if all := day * max(1, s.days); most == 0 || all < most {
+			most = all
+		}
+	}
+
 	if most == 0 {
 		return 0, false
 	}
