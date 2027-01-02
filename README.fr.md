@@ -259,6 +259,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-import-dates dmy` | avec `-import` : comment se lisent les dates du tableau, `dmy` (02/11 est en novembre) ou `mdy` (en février), quand il ne le dit pas |
 | `-csv-separator ";"` | le séparateur du tableau : `,` (par défaut), `;` (ce qu'attend Excel en français) ou `tab` |
 | `-show-scores screen` | montre les notes que les candidats donnent à ce qu'ils obtiennent (`choose`) : `screen` (à l'écran), `csv` (une colonne du tableau de `-csv`) ou `both` (les deux) ; aucune par défaut, elles appartiennent aux candidats |
+| `-different 3` | trois plannings au choix, de 2 à 6 : autant de monde servi dans chacun, à d'autres heures (voir [plus bas](#suivre-arrêter-et-reprendre)) |
 | `-start plan.yaml` | part de ce planning au lieu de partir de zéro (voir plus bas) |
 | `-call-back 0-3` | avec `-start` : ce que vaut le rappel de candidats, de personne à trois ; `-call-back 2` : un planning avec deux au plus (voir [plus bas](#suivre-arrêter-et-reprendre)) |
 | `-late 20m` | avec `-start`, le jour même : on est en retard ; la suite de la journée attend le moins possible, et le programme dit les nouvelles heures (voir [plus bas](#suivre-arrêter-et-reprendre)) |
@@ -1990,6 +1991,34 @@ de nouveau n'est placé avant mercredi, donc C, dont l'entretien tombait
 lundi, et N sont planifiés à partir de mercredi. X apparaît en alerte (code
 de sortie 2) : un rappel pour annuler ses rendez-vous restants.
 
+**Plusieurs plannings au choix.** Le meilleur planning est le meilleur sur ce
+qui est écrit ; celui qui décide en sait plus. `-different 3` en donne trois,
+côte à côte, avant que personne ne soit prévenu :
+
+```
+Candidate   Schedule 1    Schedule 2    Schedule 3
+Alix        09:45-11:15   10:30-12:00   09:00-11:15
+Basile      14:15-15:45   09:00-10:30   10:30-12:00
+
+Objective        Schedule 1   Schedule 2   Schedule 3
+meetings         20/20        20/20        20/20
+recruiter-span   23h15        23h15        25h30
+
+Schedule 2 receives 4 candidates of 6 at none of the times of schedule 1.
+Schedule 3 receives 3 candidates of 6 at none of the times of those before.
+```
+
+Le premier est le meilleur trouvé. Chacun des autres sert aussi bien, sur les
+objectifs qui comptent qui est servi (`priorities`, `meetings`…), et reçoit
+environ la moitié des candidats, souvent plus, à aucune des heures qu'ils
+avaient avant : voilà un choix, là où le deuxième meilleur planning ne fait
+qu'échanger deux personnes. Ce qu'il coûte sur les autres objectifs se lit dans
+le tableau. Quand aucune autre façon de servir aussi bien n'est trouvée dans le
+temps donné, le programme le dit et en donne moins. Avec `-out planning.yaml`, il écrit
+`planning-1.yaml`, `planning-2.yaml`… : partez de celui que vous avez choisi
+pour faire son tableau, sa page ou ses agendas (`-start planning-2.yaml
+-fix-all -page planning.html`). Le temps est partagé entre eux.
+
 **Ce que vaut un rappel.** Quelqu'un se désiste d'un planning déjà annoncé.
 Laissé tel quel, il a un trou ; refait, il serait peut-être meilleur, mais il
 faudrait rappeler la moitié des candidats. Retirez cette personne du
@@ -2402,7 +2431,9 @@ problème de la perturbation minimale des emplois du temps (`changes` ;
 Müller et al., 2005) ; ce que vaut chaque rappel, un planning par nombre de
 rappels, est la remise en état des emplois du temps de Lindahl et al.
 (2019) ; recaler dans le même ordre une journée en retard est le décalage à
-droite des ateliers (`-late` ; Vieira et al., 2003). Les notes que les candidats donnent aux recruteurs
+droite des ateliers (`-late` ; Vieira et al., 2003) ; plusieurs plannings
+aussi bons et vraiment différents sont la modélisation pour engendrer des
+variantes de Brill et al. (1982). Les notes que les candidats donnent aux recruteurs
 parmi lesquels ils choisissent, et le regret, sont ceux du problème
 d'affectation d'entretiens de CSPLib (`preferences` et `regret` ; Simonis,
 s.d.), le moindre regret de chacun étant trouvé par la méthode hongroise
@@ -2428,6 +2459,10 @@ des salons professionnels (Ernst et al., 2008).
 - Bent, R., & Van Hentenryck, P. (2004). A two-stage hybrid local search for
   the vehicle routing problem with time windows. *Transportation Science,
   38*(4), 515–530. https://doi.org/10.1287/trsc.1030.0049
+- Brill, E. D., Jr., Chang, S.-Y., & Hopkins, L. D. (1982). Modeling to
+  generate alternatives: The HSJ approach and an illustration using a problem
+  in land use planning. *Management Science, 28*(3), 221–235.
+  https://doi.org/10.1287/mnsc.28.3.221
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012

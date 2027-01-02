@@ -244,6 +244,7 @@ igiveyouarendezvous -date 2026-11-23 week3.yaml               # one day
 | `-import-dates dmy` | with `-import`: how the dates of the table read, `dmy` (02/11 is in November) or `mdy` (in February), when it does not tell |
 | `-csv-separator ";"` | the separator of the table: `,` (default), `;` (what Excel expects in French) or `tab` |
 | `-show-scores screen` | show the scores the candidates give what they get (`choose`): `screen`, `csv` (a column of the table of `-csv`) or `both`; none by default, they are the candidates' own |
+| `-different 3` | three schedules to choose from, 2 to 6: as many people served in each, at other times (see [below](#following-stopping-and-resuming)) |
 | `-start plan.yaml` | start from this schedule instead of from scratch (see below) |
 | `-call-back 0-3` | with `-start`: what calling candidates back is worth, from nobody to three; `-call-back 2`: a schedule with two at most (see [below](#following-stopping-and-resuming)) |
 | `-late 20m` | with `-start`, on the day itself: everything runs late; the rest of the day waits as little as it can, and the program tells the new times (see [below](#following-stopping-and-resuming)) |
@@ -1876,6 +1877,34 @@ nothing new is planned before Wednesday, so C, whose interview fell on
 Monday, and N are planned from Wednesday on. X comes as an alert (exit code
 2): a reminder to cancel their appointments left.
 
+**Several schedules to choose from.** The best schedule is the best on what
+was written; whoever decides knows more. `-different 3` gives three, side by
+side, before anybody is told:
+
+```
+Candidate   Schedule 1    Schedule 2    Schedule 3
+Alix        09:45-11:15   10:30-12:00   09:00-11:15
+Basile      14:15-15:45   09:00-10:30   10:30-12:00
+
+Objective        Schedule 1   Schedule 2   Schedule 3
+meetings         20/20        20/20        20/20
+recruiter-span   23h15        23h15        25h30
+
+Schedule 2 receives 4 candidates of 6 at none of the times of schedule 1.
+Schedule 3 receives 3 candidates of 6 at none of the times of those before.
+```
+
+The first is the best one found. Each of the others serves as well, on the
+objectives that count who is served (`priorities`, `meetings`…), and receives
+about half of the candidates, often more, at none of the times they had
+before: that is a choice, where the next best schedule only swaps two people.
+What it costs on the other objectives is there to read. When no other way to
+serve as well is found in the time given, the program says so and gives fewer.
+With
+`-out plan.yaml`, it writes `plan-1.yaml`, `plan-2.yaml`…: start from the one
+chosen to make its table, its page or its calendars (`-start plan-2.yaml
+-fix-all -page schedule.html`). The time is shared between them.
+
 **What a call back is worth.** Somebody withdraws from a schedule already
 announced. Left as it is, it has a hole; planned again, it may be better, at
 the price of calling back half of the candidates. Take them out of the
@@ -2267,7 +2296,9 @@ the candidates (`fair-share`, `recruiter-fair-share`, `recruiter-load` and
 (`changes`; Müller et al., 2005); what each call back is worth, a schedule
 for each number of them, is the recovery of timetables by Lindahl et al.
 (2019); a day that runs late, set again in the same order, is the right-shift
-rescheduling of workshops (`-late`; Vieira et al., 2003). The scores the candidates give the
+rescheduling of workshops (`-late`; Vieira et al., 2003); several schedules as
+good and really different are the modelling to generate alternatives of Brill
+et al. (1982). The scores the candidates give the
 recruiters they choose among, and the regret, are those of the interview
 assignment problem of CSPLib (`preferences` and `regret`; Simonis, n.d.),
 the least regret of each found by the Hungarian method (Kuhn, 1955), which
@@ -2292,6 +2323,10 @@ are the complex preferences of trade events (Ernst et al., 2008).
 - Bent, R., & Van Hentenryck, P. (2004). A two-stage hybrid local search for
   the vehicle routing problem with time windows. *Transportation Science,
   38*(4), 515–530. https://doi.org/10.1287/trsc.1030.0049
+- Brill, E. D., Jr., Chang, S.-Y., & Hopkins, L. D. (1982). Modeling to
+  generate alternatives: The HSJ approach and an illustration using a problem
+  in land use planning. *Management Science, 28*(3), 221–235.
+  https://doi.org/10.1287/mnsc.28.3.221
 - Burke, E. K., & Bykov, Y. (2017). The late acceptance hill-climbing
   heuristic. *European Journal of Operational Research, 258*(1), 70–78.
   https://doi.org/10.1016/j.ejor.2016.07.012

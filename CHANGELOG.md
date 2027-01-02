@@ -7,6 +7,23 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.92.0] - 2027-01-02 "Stephen Vincent Strange" 🌀
+
+He looked at every future before he chose one. Three will do: as many people
+served in each, and really different.
+
+### Added
+
+- **`-different 3`** gives several schedules to choose from, side by side:
+  when each candidate is received, and what each schedule reaches on the
+  objectives. They all serve as many people as the best one, and each
+  receives about half of the candidates, often more, at none of the times
+  they had in those before. With `-out`, a plan is written for each: start from the one
+  chosen. When no other
+  way to serve as well is found in the time given, the program says so.
+
+For the library: `Differents`, `Different`.
+
 ## [0.91.0] - 2027-01-02 "Kermit the Frog" 🐸
 
 The show goes on: it is ten past nine, everything runs twenty minutes late.

@@ -133,6 +133,7 @@ type options struct {
 	callBack                     callBack    // how many may be called back (see -call-back)
 	imported                     importOptions
 	late                         lateOptions // the delay of the day (see -late)
+	different                    int         // how many schedules to choose from (see -different)
 	ics                          icsOptions  // the calendars of the schedule (see -ics)
 	timeout, patience            time.Duration
 	seed                         uint64
@@ -188,6 +189,7 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.StringVar(&o.outPath, "out", "", "write the schedule to this plan file (.yaml or .json), to resume from with -start")
 	fs.StringVar(&o.startPath, "start", "", "resume from the schedule of this plan file (written by -out)")
 	back := fs.String("call-back", "", "with -start: how many candidates may be called back, their appointments changed, at most (2), or what each call brings, from nobody (0-3; with -out plan.yaml, a plan for each: plan-0.yaml, plan-1.yaml…)")
+	fs.IntVar(&o.different, "different", 0, "how many schedules to choose from, 2 to 6: each serves as well as the best, and receives about half of the candidates at other times than those before (with -out plan.yaml, a plan for each: plan-1.yaml, plan-2.yaml…)")
 	fs.StringVar(&o.late.text, "late", "", "with -start, on the day itself: the interviews under way end this much late (20m), or the next ones start late; the rest of the day waits as little as it can, in the same order, and the new times are told; nothing else is planned")
 	fs.StringVar(&o.late.who, "late-for", "", "with -late: the one who is late, a recruiter or a candidate (default: everybody)")
 	fs.StringVar(&o.late.now, "now", "", `with -late: the time it is, "10:20" or "2026-11-03 10:20" (default: the clock of the computer)`)
@@ -244,6 +246,10 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	}
 
 	if err := o.checkLate(); err != nil {
+		return nil, err
+	}
+
+	if err := o.checkDifferent(); err != nil {
 		return nil, err
 	}
 
@@ -387,16 +393,8 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 
 	defer func() { err = withProfiles(err, stop(), stderr) }()
 
-	if o.version {
-		fmt.Fprintln(stdout, release())
-
-		return nil
-	}
-
-	if o.list {
-		for _, obj := range planning.AllObjectives() {
-			fmt.Fprintf(stdout, "%-20s %s\n", obj, obj.Description())
-		}
+	if o.version || o.list {
+		o.printAbout(stdout)
 
 		return nil
 	}
@@ -444,8 +442,8 @@ func runOn(ctx context.Context, fsys files, args []string, stdin io.Reader, stdo
 		so.Progress = bestReporter(o, p, pe, so.Progress)
 	}
 
-	if o.callBack.list {
-		if err := o.runCallBacks(limited, stdout, p, opts, so, pe, plan.Written); err != nil {
+	if o.callBack.list || o.different > 0 {
+		if err := o.runList(limited, stdout, p, opts, so, pe, plan); err != nil {
 			return err
 		}
 
@@ -525,6 +523,30 @@ func (o *options) checkFor(p *planning.Problem, pe period) error {
 	}
 
 	return o.page.known(p)
+}
+
+// printAbout prints what the command says of itself: its version, or the
+// list of the objectives.
+func (o *options) printAbout(w io.Writer) {
+	if o.version {
+		fmt.Fprintln(w, release())
+
+		return
+	}
+
+	for _, obj := range planning.AllObjectives() {
+		fmt.Fprintf(w, "%-20s %s\n", obj, obj.Description())
+	}
+}
+
+// runList prints several schedules to choose from: what each call back
+// brings, or different ones.
+func (o *options) runList(ctx context.Context, w io.Writer, p *planning.Problem, opts planning.Options, so planning.SearchOptions, pe period, start *config.Plan) error {
+	if o.different > 0 {
+		return o.runDifferent(ctx, w, p, opts, so, pe)
+	}
+
+	return o.runCallBacks(ctx, w, p, opts, so, pe, start.Written)
 }
 
 // plan searches for the schedule, within the calls of -call-back when it is

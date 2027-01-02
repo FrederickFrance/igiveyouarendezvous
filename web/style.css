@@ -742,3 +742,7 @@ button.primary.is-stop {
   font-size: 0.9rem;
   color: var(--muted);
 }
+
+.views[hidden] {
+  display: none;
+}

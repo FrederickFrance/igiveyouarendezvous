@@ -94,7 +94,7 @@ func TestTheBoxOfTheDemoAsksForTheScores(t *testing.T) {
 
 	app, err := os.ReadFile(filepath.Join("..", "..", "web", "app.js"))
 	require.NoError(t, err)
-	require.Contains(t, string(app), `if ($("show-scores").checked) {`)
+	require.Contains(t, string(app), `if ($("show-scores").checked && several === 1) {`)
 	require.Contains(t, string(app), `args.push("-show-scores", "both");`)
 
 	page, err := os.ReadFile(filepath.Join("..", "..", "web", "index.html"))

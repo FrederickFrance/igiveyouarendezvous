@@ -185,32 +185,13 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 
 	tw = tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
 
-	n := 0 // the lines, the shares of a share objective making one, and the loads of the recruiters
-
-	for i := 0; i < len(s.Scores); i++ {
-		sc := s.Scores[i]
-		n++
-
-		text, proven := scoreText(p, s, pe, sc), sc.Proven
-
-		switch j := fairRun(s.Scores, i); {
-		case isShare(sc.Objective):
-			text, proven = fairText(p, s.Scores[i:j]), fairProven(s.Scores[i:j])
-			i = j - 1
-		case isLoad(sc.Objective):
-			text, proven = loadText(s.Scores[i:j]), fairProven(s.Scores[i:j])
-			i = j - 1
-		case isRegret(sc.Objective):
-			text, proven = regretText(s.Scores[i:j]), fairProven(s.Scores[i:j])
-			i = j - 1
-		}
-
+	for i, line := range scoreLines(p, s, pe) {
 		status := "proven optimal"
-		if !proven {
+		if !line.proven {
 			status = "not proven"
 		}
 
-		fmt.Fprintf(tw, "  %d. %s\t%s\t%s\n", n, label(sc), text, status)
+		fmt.Fprintf(tw, "  %d. %s\t%s\t%s\n", i+1, line.label, line.text, status)
 	}
 
 	_ = tw.Flush() // to the terminal: nothing sensible to do on failure
@@ -218,6 +199,40 @@ func printSchedule(w io.Writer, p *planning.Problem, s *planning.Schedule, pe pe
 	printShortcuts(w, p)
 
 	printLeft(w, p, s)
+}
+
+// scoreLine is what a schedule reaches on an objective.
+type scoreLine struct {
+	label, text string
+	proven      bool
+}
+
+// scoreLines tells what schedule s reaches, one line for each objective: the
+// shares of a share objective make one, and so do the loads of the recruiters
+// and the regrets.
+func scoreLines(p *planning.Problem, s *planning.Schedule, pe period) []scoreLine {
+	var out []scoreLine
+
+	for i := 0; i < len(s.Scores); i++ {
+		sc := s.Scores[i]
+		line := scoreLine{label(sc), scoreText(p, s, pe, sc), sc.Proven}
+
+		switch j := fairRun(s.Scores, i); {
+		case isShare(sc.Objective):
+			line.text, line.proven = fairText(p, s.Scores[i:j]), fairProven(s.Scores[i:j])
+			i = j - 1
+		case isLoad(sc.Objective):
+			line.text, line.proven = loadText(s.Scores[i:j]), fairProven(s.Scores[i:j])
+			i = j - 1
+		case isRegret(sc.Objective):
+			line.text, line.proven = regretText(s.Scores[i:j]), fairProven(s.Scores[i:j])
+			i = j - 1
+		}
+
+		out = append(out, line)
+	}
+
+	return out
 }
 
 // printLeft says what the schedule leaves: the meetings still to hold, for
