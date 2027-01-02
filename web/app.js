@@ -8,6 +8,7 @@ const examples = [
   { file: "problem.yaml", en: "A week of interviews", fr: "Une semaine d'entretiens" },
   { file: "simple.yaml", en: "A day of interviews", fr: "Une journée d'entretiens" },
   { file: "panel.yaml", en: "A selection panel", fr: "Une commission de recrutement" },
+  { file: "rooms.yaml", en: "A day of interviews in three rooms", fr: "Une journée d'entretiens dans trois salles" },
   { file: "assessors.yaml", en: "One assessor among three", fr: "Un évaluateur parmi trois" },
   { file: "jobfair.yaml", en: "A job fair: three companies of six, by preference", fr: "Un forum des métiers : trois entreprises sur six, par préférence" },
   { file: "sitting.yaml", en: "A group exercise, then interviews", fr: "Un exercice collectif, puis des entretiens" },
@@ -127,6 +128,7 @@ const texts = {
     absent: "Impossible, available at no time of the period:",
     impossible: "Impossible, never free together long enough:",
     far: "Impossible, never free together long enough once the journey from where the day starts, or to where it ends, is counted (starts-at, ends-at):",
+    noRoom: "Impossible, no room holds everybody and is free when they are:",
     empty: "No interview could be planned.",
     textSummary: "Text output of the program",
     downloadsLabel: "Download:",
@@ -222,6 +224,7 @@ const texts = {
     absent: "Impossible, disponible à aucun moment de la période :",
     impossible: "Impossible, jamais libres ensemble assez longtemps :",
     far: "Impossible, jamais libres ensemble assez longtemps une fois compté le trajet depuis le lieu où la journée commence, ou vers celui où elle finit (starts-at, ends-at) :",
+    noRoom: "Impossible, aucune salle ne contient tout le monde en étant libre en même temps :",
     empty: "Aucun entretien n'a pu être planifié.",
     textSummary: "Sortie texte du programme",
     downloadsLabel: "Télécharger :",
@@ -965,6 +968,7 @@ function showSchedule(result) {
         ["absent", "Impossible, available at no time of the period:"],
         ["impossible", "Impossible, never free together long enough:"],
         ["far", "Impossible, never free together long enough once the journey from where the day starts, or to where it ends, is counted (starts-at, ends-at):"],
+        ["noRoom", "Impossible, no room holds everybody and is free when they are:"],
       ]) {
         if (line.startsWith(prefix)) {
           return `${t(key)}${oneOf(line.slice(prefix.length))}`;

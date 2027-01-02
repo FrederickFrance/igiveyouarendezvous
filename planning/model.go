@@ -70,6 +70,16 @@ func (g grid) mask(intervals []Interval) []bool {
 	return m
 }
 
+// masks returns the mask of each of the lists of intervals.
+func (g grid) masks(lists [][]Interval) [][]bool {
+	out := make([][]bool, len(lists))
+	for i := range lists {
+		out[i] = g.mask(lists[i])
+	}
+
+	return out
+}
+
 // timesOfDay returns the times of day of an interval, from the midnight of
 // its day.
 func timesOfDay(iv Interval) (time.Duration, time.Duration) {
@@ -87,6 +97,8 @@ type instance struct {
 	availC   [][]bool // [candidate][slot]
 	freeRuns [][]run  // [candidate]: the runs of free slots, one session each, for MinCandidateStays
 	availR   [][]bool // [recruiter][slot]
+	// availRoom is when each room may be used (see Problem.Rooms).
+	availRoom [][]bool // [room][slot]
 	// bases[h][d] is where recruiter h starts and ends day d, and when
 	// their day starts and ends (see Recruiter.Bases); nil for a
 	// recruiter without any.
@@ -95,6 +107,7 @@ type instance struct {
 	// when everybody is free, which the journey from where a day starts,
 	// or to where it ends, forbids (see based): nil without such a place.
 	unreached   []bool
+	unhoused    []bool   // [request]: the same, for want of a room (see Schedule.NoRoom)
 	availQ      [][]bool // [request][slot], nil when the request has no availability of its own
 	day         []int    // [slot]: its day
 	minute      []int    // [slot]: its start, in minutes from the midnight of the first day
@@ -251,6 +264,9 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 		}
 	}
 
+	roomAvail, roomValues := p.roomTimes(o)
+	values = append(values, roomValues...)
+
 	candAvail := make([][]Interval, len(p.Candidates))
 	for c := range p.Candidates {
 		candAvail[c] = availability(p.Candidates[c].Availability, o)
@@ -336,6 +352,8 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 		removeBreaks(in.availR[h], pause)
 	}
 
+	in.availRoom = in.g.masks(roomAvail)
+
 	in.bases = in.basesOf(recAvail)
 	in.availQ = in.requestMasks(reqAvail)
 
@@ -349,6 +367,8 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 	if indexOf(in.crit, MinCandidateStays) >= 0 {
 		in.freeRuns = in.runs()
 	}
+
+	in.unhoused = make([]bool, len(p.Requests))
 
 	in.requestsOf = make([][]int, len(p.Candidates))
 	for r := range p.Requests {
@@ -853,11 +873,19 @@ func (in *instance) addOption(c int, requests []int) {
 		opt.comp = in.compOf(in.p.Requests[requests[0]].Team, opt.recruiters)
 	}
 
-	far := false // some time is lost to the journey from a base alone
+	people := in.p.peopleIn(c, opt.recruiters) // who its room holds
+	cramped := false                           // some time is lost for want of a room alone
+	far := false                               // some time is lost to the journey from a base alone
 
 	for t := 0; t+opt.length <= in.g.slots; t++ {
 		if t%in.g.perDay+opt.length > in.g.perDay || !in.free(c, opt.recruiters, t, opt.length) ||
 			!in.within(requests, t, opt.length) {
+			continue
+		}
+
+		if !in.roomy(people, t, opt.length) {
+			cramped = true
+
 			continue
 		}
 
@@ -877,6 +905,12 @@ func (in *instance) addOption(c int, requests []int) {
 		in.options = append(in.options, opt)
 
 		return
+	}
+
+	if cramped && !far {
+		for _, r := range requests {
+			in.unhoused[r] = true
+		}
 	}
 
 	if far {

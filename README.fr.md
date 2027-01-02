@@ -364,7 +364,9 @@ Les clés sont en anglais, comme le reste du programme. `recruiters` et
 | `organisations.<nom>.meet` | obligatoire | les rencontres de l'organisation, écrites comme le `meet` d'un candidat |
 | `organisations.<nom>.priority` | 1 | la priorité de l'organisation dans son ensemble |
 | `max-joint-size` | `0` | nombre maximal de rencontres tenues ensemble dans un entretien commun, c'est-à-dire de recruteurs quand chacun vient seul ; un jury compte pour une (`0` : sans limite) |
-| `rooms` | `0` | nombre maximal d'entretiens en même temps, quels qu'en soient les participants : les salles, les tables ou les stands dont on dispose (`0` : sans limite) |
+| `rooms` | `0` | nombre maximal d'entretiens en même temps, quels qu'en soient les participants : les salles, les tables ou les stands dont on dispose (`0` : sans limite) ; ou les salles par leur nom, avec le nombre de personnes qu'elles tiennent et leurs horaires (voir plus bas) |
+| `rooms.<nom>.seats` | sans limite | le nombre de personnes que tient la salle, recruteurs compris ; `Monet: 3` abrège `Monet: {seats: 3}` |
+| `rooms.<nom>.availability` | chaque jour, toute la journée | quand la salle peut servir, chaque jour ou par date |
 | `break-spread` | aucun | écart maximal entre les nombres de pauses des recruteurs, parmi ceux qui ont au moins deux entretiens (`2` : personne n'attend plus de deux fois plus souvent qu'un autre) ; aucun : sans limite |
 | `precedences` | aucune | candidats à tenir dans l'ordre : des paires de noms, `[[a, b], [a, c]]` demandant que `a` soit fini avant que `b` et `c` commencent (voir plus bas) |
 | `apart` | aucun | candidats qui ne sont jamais à la même séance chez un recruteur qui a une `capacity` : des groupes de noms, `[[a, b], [c, d, e]]` |
@@ -475,6 +477,32 @@ dont on dispose. Rien d'autre ne le borne, et vingt recruteurs libres à dix
 heures sont tous rencontrés à dix heures si le fichier ne dit pas le
 contraire — ce qui est juste quand chacun reçoit dans son bureau, et faux
 dans un hall qui a quatre tables. `0`, la valeur par défaut, ne limite rien.
+
+Des salles qui ne se valent pas ont un nom, et un nombre de personnes,
+**recruteurs compris** : un candidat devant deux personnes a besoin de trois
+places. Une salle peut avoir ses propres horaires, chaque jour ou par date,
+écrits comme partout ailleurs. Le programme dit alors la salle de chaque
+entretien : à l'écran, sur la page à imprimer, dans le tableau (colonne
+`room`) et dans le planning (`room: Hopper`).
+
+```yaml
+rooms:
+  Hopper: {seats: 5, availability: 09:00-12:00}   # prise par d'autres l'après-midi
+  Monet: 3                                        # trois personnes, toute la journée
+  Cour:                                           # tout le monde, toute la journée
+```
+
+Aucun entretien n'est tenu sans une salle où tout le monde tient, jusqu'à la
+fin. Les salles sont données en dernier, de façon que les recruteurs en
+changent le moins possible, autant que le programme le trouve ; elles ne pèsent pas sur
+les objectifs. Une séance à plusieurs (voir `capacity`) prend une salle pour
+tous ceux qu'elle peut recevoir, même s'ils viennent moins nombreux. Un
+rendez-vous annoncé (`fixed: true`) garde la salle écrite dans le planning,
+et les autres gardent la leur quand c'est possible. Si cette salle n'est plus
+dans le fichier, le rendez-vous reste et une autre salle est donnée, ce qu'une
+note signale. Une salle n'a rien à voir
+avec `place`, qui sert aux trajets. Exemple complet : [une journée
+d'entretiens dans trois salles](example/fr/rooms.yaml).
 
 **La même attente pour tous.** `break-spread` borne l'écart entre le
 recruteur qui attend le plus souvent et celui qui attend le moins : avec

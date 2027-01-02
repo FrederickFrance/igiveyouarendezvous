@@ -82,6 +82,10 @@
                   "type": "integer",
                   "minimum": 0,
                   "description": "The desk of the interview, from 1, when its recruiter holds interviews at several desks (desks); absent or 0, the first desk free at that time."
+                },
+                "room": {
+                  "type": "string",
+                  "description": "The room of the interview, one of the rooms the problem file names (rooms); absent, one is found for it."
                 }
               }
             }

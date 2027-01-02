@@ -29,9 +29,29 @@ import (
 func TestTheCountersAgreeWithThePlans(t *testing.T) {
 	t.Parallel()
 
+	walkCounters(t, false)
+}
+
+// The same with rooms that have a name, a size and hours of their own, in
+// place of their number: with interviews of one slot, what the counts allow
+// is what Check does.
+func TestTheRoomsAgreeWithThePlans(t *testing.T) {
+	t.Parallel()
+
+	walkCounters(t, true)
+}
+
+// walkCounters is TestTheCountersAgreeWithThePlans, its rooms named or not.
+func walkCounters(t *testing.T, named bool) {
+	t.Helper()
+
 	for seed := range deepSeeds(t, 40) {
 		rnd := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
 		p, o := randomForum(rnd)
+
+		if named {
+			nameRooms(rnd, p, &o)
+		}
 
 		// The counters must hold whichever objectives read them.
 		if seed%2 == 0 {
@@ -110,6 +130,27 @@ func requireCounters(t *testing.T, s *searcher, seed uint64, move int) {
 
 	require.Equal(t, meets, s.meets, where("the interviews each recruiter sits in"))
 	require.Equal(t, dayMeets, s.dayMeets, where("the interviews each recruiter sits in, day by day"))
+
+	if rc := s.count; rc != nil && len(s.fixed) == 0 {
+		for k := range rc.need {
+			held := make([]int, s.in.g.slots)
+
+			for _, plan := range s.plans {
+				for _, pl := range plan {
+					if rc.kind[pl.option] < k {
+						continue
+					}
+
+					for u := pl.start; u < pl.start+s.in.options[pl.option].length; u++ {
+						held[u]++
+						require.LessOrEqual(t, held[u], rc.rooms[k][u], where("more interviews than rooms"))
+					}
+				}
+			}
+
+			require.Equal(t, held, rc.held[k], where("the interviews that need a room for that many"))
+		}
+	}
 
 	if s.atSlot != nil {
 		require.Equal(t, atSlot, s.atSlot, where("the interviews held at once"))
@@ -240,6 +281,34 @@ func randomForum(rnd *rand.Rand) (*Problem, Options) {
 	}
 
 	return p, o
+}
+
+// nameRooms gives p rooms by name in place of their number, and some of its
+// interviews somebody more, whom not every room holds.
+func nameRooms(rnd *rand.Rand, p *Problem, o *Options) {
+	o.Rooms = 0
+
+	for r := range 2 + rnd.IntN(3) {
+		room := Room{Name: "room " + itoa(uint64(r)), Seats: []int{0, 2, 2, 3}[rnd.IntN(4)]}
+
+		if rnd.IntN(3) == 0 {
+			from := time.Duration(9+rnd.IntN(3)) * time.Hour
+			room.Availability = []Interval{{Start: from, End: from + time.Duration(2+rnd.IntN(3))*time.Hour}}
+		}
+
+		p.Rooms = append(p.Rooms, room)
+	}
+
+	for i := range p.Requests {
+		c := p.Requests[i].Candidate
+		h := rnd.IntN(len(p.Recruiters))
+
+		if rnd.IntN(4) == 0 && !slices.ContainsFunc(p.Requests, func(r Request) bool {
+			return r.Candidate == c && (r.Recruiter == h || slices.Contains(r.With, h))
+		}) {
+			p.Requests[i].With = []int{h}
+		}
+	}
 }
 
 // requireValid asks Check what it thinks of the plans as they stand. The

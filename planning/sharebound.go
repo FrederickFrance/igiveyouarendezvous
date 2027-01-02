@@ -219,8 +219,8 @@ func (s *searcher) recruiterShareNet() *shareNet {
 		n.hold[h] += n.given[h]
 	}
 
-	if in.o.Rooms > 0 && len(in.availR) > 0 && short > 0 {
-		n.rooms = max(1, in.o.Rooms*(len(in.availR[0])/short)*most*in.mostSeats())
+	if rooms := in.roomsAtOnce(); rooms > 0 && len(in.availR) > 0 && short > 0 {
+		n.rooms = max(1, rooms*(len(in.availR[0])/short)*most*in.mostSeats())
 	}
 
 	return n
@@ -436,7 +436,7 @@ func (s *searcher) recruiterUnits(n *shareNet, possible []bool, kept map[rfUnit]
 // sitting however many candidates sit in it (see mark).
 func (s *searcher) roomsServe() int {
 	in := s.in
-	if in.o.Rooms <= 0 || len(in.options) == 0 {
+	if in.roomsAtOnce() <= 0 || len(in.options) == 0 {
 		return 0
 	}
 
@@ -456,7 +456,7 @@ func (s *searcher) roomsServe() int {
 		slots = len(in.availR[0])
 	}
 
-	return max(1, in.o.Rooms*(slots/short)*most*in.mostSeats())
+	return max(1, in.roomsAtOnce()*(slots/short)*most*in.mostSeats())
 }
 
 // mostSeats returns the most candidates one room receives at once: those of

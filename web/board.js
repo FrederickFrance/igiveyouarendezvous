@@ -36,7 +36,7 @@ function boardDays(plan, by) {
       }
       // A recruiter at several desks is a row per desk: "Acme (2)" (see planning.Interview.Desk).
       const recruiters = interview.desk ? interview.recruiters.map((r) => `${r} (${interview.desk})`) : interview.recruiters;
-      days.get(date).push({ candidate, start, end, recruiters, first: interview.recruiters[0], fixed: Boolean(entry.fixed) });
+      days.get(date).push({ candidate, start, end, recruiters, first: interview.recruiters[0], room: interview.room || "", fixed: Boolean(entry.fixed) });
     }
   }
 
@@ -66,7 +66,7 @@ function boardDays(plan, by) {
           label: by === "candidates" ? iv.recruiters.join(" + ") : iv.candidate,
           colour: (by === "candidates" ? recruiters.indexOf(iv.first) : candidates.indexOf(iv.candidate)) % 8,
           fixed: iv.fixed,
-          title: `${iv.candidate}, ${clockText(iv.start)}-${clockText(iv.end)}, ${iv.recruiters.join(" + ")}`,
+          title: `${iv.candidate}, ${clockText(iv.start)}-${clockText(iv.end)}, ${iv.recruiters.join(" + ")}${iv.room ? `, ${iv.room}` : ""}`,
         })),
     }));
 

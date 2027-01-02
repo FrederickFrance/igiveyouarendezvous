@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../schema/problem.schema.json
+#
+# Une journée d'entretiens dans trois salles de réunion. Chaque candidat
+# rencontre deux développeurs ensemble, puis le manager, seul ou avec la RH.
+# Les salles ne se valent pas : un candidat devant deux personnes a besoin
+# de trois places, Vermeer en a deux, et quelqu'un d'autre a pris Hopper
+# l'après-midi. Le programme dit la salle de chaque entretien, et fait
+# changer les recruteurs de salle le moins possible.
+
+from: 2027-02-02
+to: 2027-02-02
+day: 09:00-17:00
+breaks: 12:00-13:30
+duration: 45m
+max-gap: 1h
+
+rooms:                           # combien de personnes tient chacune, recruteurs compris
+  Hopper: {seats: 5, availability: 09:00-12:00}
+  Monet: 3
+  Vermeer: 2
+
+panels:                          # qui reçoivent toujours ensemble
+  - [Ida (dev), Jules (dev)]
+  - [Karim (dev), Lou (dev)]
+  - [Mona (manager), Nils (RH)]
+
+recruiters:
+  Ida (dev):
+  Jules (dev):
+  Karim (dev):
+  Lou (dev):
+  Mona (manager):
+  Nils (RH):
+    availability: 09:00-12:00
+  Oscar (manager):
+
+candidates:                      # 1 : d'abord, 2 : ensuite
+  Alix:
+    meet: {Ida (dev): 1, Jules (dev): 1, Mona (manager): 2, Nils (RH): 2}
+  Basile:
+    meet: {Ida (dev): 1, Jules (dev): 1, Oscar (manager): 2}
+  Cyrine:
+    meet: {Karim (dev): 1, Lou (dev): 1, Oscar (manager): 2}
+  Dorian:
+    meet: {Karim (dev): 1, Lou (dev): 1, Oscar (manager): 2}
+  Eva:
+    meet: {Ida (dev): 1, Jules (dev): 1, Oscar (manager): 2}
+  Félix:
+    meet: {Karim (dev): 1, Lou (dev): 1, Mona (manager): 2, Nils (RH): 2}
+    availability: 09:00-12:00

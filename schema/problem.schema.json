@@ -249,9 +249,52 @@
       "description": "Most meetings held together in a joint interview: most recruiters when each comes alone, a jury counting for one (0: no limit)."
     },
     "rooms": {
-      "type": "integer",
-      "minimum": 0,
-      "description": "Interviews that can be held at the same time, whoever attends them: the rooms, tables or booths there are. 0 means no limit."
+      "description": "The rooms, tables or booths there are: how many interviews can be held at the same time, whoever attends them (0 means no limit), or the rooms by name, one interview in each at a time.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "description": "The room: how many people it holds, the recruiters included, alone or with the hours when it may be used. Nothing means no limit, every day, all day.",
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "seats": {
+                    "description": "How many people the room holds, the recruiters included: 3 for a candidate before two recruiters. No limit when it is not given.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "availability": {
+                    "description": "When the room may be used, every day or by date; every day, all day, when it is not given.",
+                    "$ref": "#/$defs/availability"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
     },
     "break-spread": {
       "type": "integer",

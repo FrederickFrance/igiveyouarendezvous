@@ -444,6 +444,11 @@ type Problem struct {
 	// Precedences order candidates against each other, which Request.Rank
 	// cannot do: a rank orders the interviews of one candidate.
 	Precedences []Precedence
+	// Rooms are the rooms the interviews are held in, one each, by name: how
+	// many people each holds, and when it may be used. The schedule then
+	// tells the room of each interview (see Interview.Room). Nil leaves the
+	// rooms out, but for their number (see Options.Rooms).
+	Rooms []Room
 	// Apart lists candidates, by index, no two of whom ever sit together
 	// with a recruiter who receives several at once (see
 	// Recruiter.Capacity): two guests who no longer speak, the heads of two
@@ -589,7 +594,8 @@ type Options struct {
 	// is right when everybody meets in their own office and wrong in a hall
 	// — twenty recruiters free at ten o'clock cannot all be met at ten
 	// o'clock with four tables. A sitting takes one room however many
-	// candidates sit in it (see Recruiter.Capacity).
+	// candidates sit in it (see Recruiter.Capacity). Rooms with a name, a
+	// size or hours of their own go in Problem.Rooms instead.
 	Rooms int
 	// Objectives are optimised in this order (lexicographically); nil means
 	// DefaultObjectives.
@@ -922,6 +928,10 @@ func (p *Problem) check(o Options) error {
 	}
 
 	if err := p.checkLinksGiven(); err != nil {
+		return err
+	}
+
+	if err := p.checkRoomList(o); err != nil {
 		return err
 	}
 
