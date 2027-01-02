@@ -500,13 +500,21 @@ type criterion struct {
 	// insertions never make one, but this keeps every move that would
 	// (re-timing a day can reorder its visits) from being kept.
 	broken bool
+	// called marks the criterion the search puts before those of the
+	// objectives under Options.MostCalled: the candidates called back past
+	// the cap.
+	called bool
 }
 
 // searchCriteria returns the criteria the search compares schedules on:
 // those of the objectives, after one of its own when some candidates are
 // required (see criterion.required).
-func searchCriteria(p *Problem, objectives []Objective) []criterion {
-	crit := criteria(p, objectives)
+func searchCriteria(p *Problem, o Options) []criterion {
+	crit := criteria(p, o.Objectives)
+
+	if o.MostCalled != nil {
+		crit = slices.Insert(crit, 0, criterion{called: true})
+	}
 
 	if slices.ContainsFunc(p.Candidates, func(c Candidate) bool { return c.Required }) {
 		crit = slices.Insert(crit, 0, criterion{required: true})
@@ -573,6 +581,10 @@ func criteria(p *Problem, objectives []Objective) []criterion {
 
 	return out
 }
+
+// own tells whether the criterion is the search's own, which stands for no
+// objective.
+func (cr *criterion) own() bool { return cr.required || cr.returns || cr.broken || cr.called }
 
 // levels returns the values of level for the candidates who have requests
 // of their own, and of organisation for the organisations that have

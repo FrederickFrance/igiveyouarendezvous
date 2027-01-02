@@ -620,7 +620,7 @@ func searchDesks(ctx context.Context, p, q *Problem, d *desks, o Options, so Sea
 		return nil, err
 	}
 
-	so.Start = d.in(p, so.Start)
+	so.Start, o.Previous = d.in(p, so.Start), d.past(o.Previous)
 
 	if tell := so.Progress; tell != nil {
 		so.Progress = func(pr Progress) {
@@ -651,6 +651,8 @@ func evaluateWithDesks(p, q *Problem, d *desks, o Options, s *Schedule) ([]Score
 		return nil, err
 	}
 
+	o.Previous = d.past(o.Previous)
+
 	return Evaluate(q, o, d.in(p, s))
 }
 
@@ -660,6 +662,8 @@ func cleanWithDesks(p, q *Problem, d *desks, o Options, start *Schedule) (*Clean
 	if err := p.given(o); err != nil {
 		return nil, err
 	}
+
+	o.Previous = d.past(o.Previous)
 
 	c, err := Clean(q, o, d.in(p, start))
 	if err != nil {
@@ -683,4 +687,28 @@ func cleanWithDesks(p, q *Problem, d *desks, o Options, start *Schedule) (*Clean
 	}
 
 	return out, nil
+}
+
+// past returns schedule s, as given, with the recruiters who are not in the
+// problem numbered past the desks: they are nobody's second desk.
+func (d *desks) past(s *Schedule) *Schedule {
+	if s == nil {
+		return nil
+	}
+
+	o := *s
+	o.Interviews = slices.Clone(s.Interviews)
+
+	for i := range o.Interviews {
+		hs := slices.Clone(o.Interviews[i].Recruiters)
+		for j, h := range hs {
+			if h >= d.recruiters {
+				hs[j] = h + len(d.of) - d.recruiters
+			}
+		}
+
+		o.Interviews[i].Recruiters = hs
+	}
+
+	return &o
 }

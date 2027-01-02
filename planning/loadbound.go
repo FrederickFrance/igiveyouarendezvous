@@ -148,7 +148,7 @@ func (s *searcher) heldBefore(b []int, upto int) (most bool, sure []bool) {
 			for c := range sure {
 				sure[c] = sure[c] || s.needed[c] && able(c)
 			}
-		case cr.broken, cr.returns:
+		case cr.broken, cr.returns, cr.called:
 		case cr.obj == MaxMeetings:
 			// When the recruiters' hours cut the count short, some
 			// candidates go without: which ones is not known.

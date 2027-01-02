@@ -256,6 +256,7 @@ igiveyouarendezvous -date 2026-11-23 semaine3.yaml             # un seul jour
 | `-csv-separator ";"` | le séparateur du tableau : `,` (par défaut), `;` (ce qu'attend Excel en français) ou `tab` |
 | `-show-scores screen` | montre les notes que les candidats donnent à ce qu'ils obtiennent (`choose`) : `screen` (à l'écran), `csv` (une colonne du tableau de `-csv`) ou `both` (les deux) ; aucune par défaut, elles appartiennent aux candidats |
 | `-start plan.yaml` | part de ce planning au lieu de partir de zéro (voir plus bas) |
+| `-call-back 0-3` | avec `-start` : ce que vaut le rappel de candidats, de personne à trois ; `-call-back 2` : un planning avec deux au plus (voir [plus bas](#suivre-arrêter-et-reprendre)) |
 | `-fix-all` | avec `-start` : tous les candidats du fichier sont figés |
 | `-timeout 1m` | temps de calcul maximal |
 | `-patience 30s` | arrêt après ce temps sans amélioration (`0` : jusqu'au timeout) |
@@ -1909,6 +1910,41 @@ de nouveau n'est placé avant mercredi, donc C, dont l'entretien tombait
 lundi, et N sont planifiés à partir de mercredi. X apparaît en alerte (code
 de sortie 2) : un rappel pour annuler ses rendez-vous restants.
 
+**Ce que vaut un rappel.** Quelqu'un se désiste d'un planning déjà annoncé.
+Laissé tel quel, il a un trou ; refait, il serait peut-être meilleur, mais il
+faudrait rappeler la moitié des candidats. Retirez cette personne du
+fichier de problème, puis demandez ce qu'apporte chaque appel :
+
+```sh
+igiveyouarendezvous -start planning.yaml -call-back 0-3 -out nouveau.yaml probleme.yaml
+```
+
+Le programme donne le meilleur planning qu'il trouve sans rappeler personne,
+puis ceux qu'un appel, deux ou trois rendent meilleurs, avec les personnes à
+rappeler, leurs nouveaux rendez-vous et les anciens :
+
+```
+Nobody called back
+  meetings 41, recruiter-breaks 6
+  the plan: nouveau-0.yaml
+
+1 candidate called back
+  meetings 42, recruiter-breaks 5
+    Alix: 09:30-10:00 with Ada, instead of 09:00-09:30 with Ada
+    Dan, new: 09:00-09:30 with Ada
+    to tell too, their day changes: Ada
+  the plan: nouveau-1.yaml
+```
+
+Un appel qui n'apporte rien n'est pas proposé. Ceux dont les rendez-vous ne
+tiennent plus, parce qu'un recruteur est absent par exemple, sont rappelés de
+toute façon, et les appels que vous permettez viennent en plus. Les
+recruteurs à prévenir sont ceux dont la journée n'est plus celle annoncée, y
+compris celui qui perd un rendez-vous. Avec un nombre seul, `-call-back 1`, le
+programme donne un seul planning, avec autant d'appels au plus. Un candidat
+figé n'est jamais rappelé : écrivez `fixed: false` pour ceux que vous
+acceptez d'appeler. Le temps est partagé entre les plannings de la liste.
+
 **Bouger le moins possible.** Un candidat non fixé peut bouger : sur un
 problème inchangé, la recherche ne fait pas pire, passé une poignée de
 coups, mais dès que quelque
@@ -2245,7 +2281,9 @@ objectifs en viennent aussi : le minimax lexicographique de l'allocation
 des recruteurs en entretien et sur les regrets des candidats (`fair-share`,
 `recruiter-fair-share`, `recruiter-load` et `regret` ; Luss, 1999), et le
 problème de la perturbation minimale des emplois du temps (`changes` ;
-Müller et al., 2005). Les notes que les candidats donnent aux recruteurs
+Müller et al., 2005) ; ce que vaut chaque rappel, un planning par nombre de
+rappels, est la remise en état des emplois du temps de Lindahl et al.
+(2019). Les notes que les candidats donnent aux recruteurs
 parmi lesquels ils choisissent, et le regret, sont ceux du problème
 d'affectation d'entretiens de CSPLib (`preferences` et `regret` ; Simonis,
 s.d.), le moindre regret de chacun étant trouvé par la méthode hongroise
@@ -2329,6 +2367,9 @@ des salons professionnels (Ernst et al., 2008).
   and generalized ejection chains for the vehicle routing problem with time
   windows. *INFORMS Journal on Computing, 19*(3), 443–457.
   https://doi.org/10.1287/ijoc.1060.0186
+- Lindahl, M., Stidsen, T., & Sørensen, M. (2019). Quality recovering of
+  university timetables. *European Journal of Operational Research, 276*(2),
+  422–435. https://doi.org/10.1016/j.ejor.2019.01.026
 - Luss, H. (1999). On equitable resource allocation problems: A
   lexicographic minimax approach. *Operations Research, 47*(3), 361–378.
   https://doi.org/10.1287/opre.47.3.361

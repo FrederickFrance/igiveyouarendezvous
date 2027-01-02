@@ -311,6 +311,7 @@ func bestScheduleKeeping(
 		each       []int
 		bestSched  *planning.Schedule
 		interviews []planning.Interview
+		fewestOver = -1 // the fewest candidates called back past the cap so far
 	)
 
 	held := make([]bool, len(p.Requests))
@@ -365,6 +366,19 @@ func bestScheduleKeeping(
 				return
 			}
 
+			// The candidates called back past the cap come before every
+			// objective: only the schedules with the fewest are ranked.
+			over := pastTheCalls(p, o, s)
+
+			switch {
+			case fewestOver >= 0 && over > fewestOver:
+				return
+			case over < fewestOver:
+				best, each = nil, nil
+			}
+
+			fewestOver = over
+
 			scores, err := planning.Evaluate(p, o, s)
 			require.NoError(t, err)
 
@@ -413,6 +427,16 @@ func bestScheduleKeeping(
 	walk(0)
 
 	return optimum{values: best, each: each, sched: bestSched, problem: p, options: o}
+}
+
+// pastTheCalls returns how many candidates more than Options.MostCalled
+// schedule s calls back; 0 without a cap.
+func pastTheCalls(p *planning.Problem, o planning.Options, s *planning.Schedule) int {
+	if o.MostCalled == nil {
+		return 0
+	}
+
+	return max(0, len(p.Called(o.Previous, s))-*o.MostCalled)
 }
 
 // holdsAll tells whether schedule s holds every interview of kept: the same

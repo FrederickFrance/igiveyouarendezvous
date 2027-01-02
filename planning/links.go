@@ -225,10 +225,18 @@ func searchLinked(ctx context.Context, p *Problem, o Options, so SearchOptions) 
 		return cleaned.Schedule, true
 	}
 
+	better := func(a, b *Schedule) bool { // the cap on those called back comes before the objectives
+		if over := pastTheCap(p, o, a) - pastTheCap(p, o, b); over != 0 {
+			return over < 0
+		}
+
+		return compareScores(a.Scores, b.Scores) < 0
+	}
+
 	if tell != nil {
 		so.Progress = func(pr Progress) {
 			sched, ok := whole(pr.Schedule)
-			if !ok || told != nil && compareScores(sched.Scores, told.Scores) >= 0 {
+			if !ok || told != nil && !better(sched, told) {
 				return
 			}
 
@@ -302,7 +310,7 @@ func searchLinked(ctx context.Context, p *Problem, o Options, so SearchOptions) 
 			continue
 		}
 
-		if sched, ok := whole(s); ok && (best == nil || compareScores(sched.Scores, best.Scores) < 0) {
+		if sched, ok := whole(s); ok && (best == nil || better(sched, best)) {
 			best = sched
 		}
 	}

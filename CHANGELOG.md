@@ -7,6 +7,31 @@ it before pushing the tag. The format follows
 [semantic versioning](https://semver.org/) (before 1.0.0, a minor version
 may break the files).
 
+## [0.88.0] - 2027-01-02 "Lu-Tze" 🪷
+
+Somebody withdraws from a schedule already announced: what is each call back
+worth?
+
+### Added
+
+- **`-call-back 0-3`, with `-start`**: once a schedule is announced, changing
+  it means calling people back. The program tells the best schedule it finds
+  when nobody is, then what one call brings, two, three: what each reaches,
+  who is called, with their new and old appointments, who is new, and which
+  recruiters have another day. With `-out plan.yaml`, it writes a plan for
+  each (`plan-0.yaml`, `plan-1.yaml`…), and the choice is left to whoever
+  makes the calls. A call that brings nothing is not proposed.
+- **`-call-back 2`**: one schedule, with two candidates called back at most.
+  Those whose appointments no longer hold are called in any case, and the
+  number comes on top of them.
+
+A fixed candidate never moves, as before. The objective `changes` weighs the
+interviews that move against the rest; this caps the people to call.
+
+For the library: `Options.MostCalled`, `CallBacks`, `CallBackAtMost`,
+`Problem.Called`; and `Plan.Written` in the package `config`, the plan with
+the names that are gone.
+
 ## [0.87.0] - 2027-01-02 "Basil Fawlty" 🛎️
 
 The rooms have names, sizes and hours, and each interview is told its own.

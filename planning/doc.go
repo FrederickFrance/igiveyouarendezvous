@@ -168,7 +168,9 @@
 // recruiters, on the recruiters' time in interviews and on the regrets of
 // the candidates (MaxFairShare, MaxRecruiterFairShare, MinRecruiterLoad and
 // MinRegret; Luss, 1999), and the minimal perturbation problem of
-// timetabling (MinChanges; Müller et al., 2005). The scores the candidates
+// timetabling (MinChanges; Müller et al., 2005). What each change more is
+// worth, a schedule for each number of them (CallBacks), is the recovery of
+// timetables by Lindahl et al. (2019). The scores the candidates
 // give the recruiters they choose among, and the regret, are those of the
 // interview assignment problem of CSPLib (MinPreferences and MinRegret;
 // Simonis, n.d.), the least regret of each found by the Hungarian method
@@ -256,6 +258,9 @@
 //     and generalized ejection chains for the vehicle routing problem with
 //     time windows. INFORMS Journal on Computing, 19(3), 443–457.
 //     https://doi.org/10.1287/ijoc.1060.0186
+//   - Lindahl, M., Stidsen, T., & Sørensen, M. (2019). Quality recovering of
+//     university timetables. European Journal of Operational Research,
+//     276(2), 422–435. https://doi.org/10.1016/j.ejor.2019.01.026
 //   - Luss, H. (1999). On equitable resource allocation problems: A
 //     lexicographic minimax approach. Operations Research, 47(3),
 //     361–378. https://doi.org/10.1287/opre.47.3.361

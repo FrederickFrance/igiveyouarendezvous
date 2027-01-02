@@ -1040,7 +1040,7 @@ func (s *searcher) roomBefore(iv Interview) int {
 	room := 0
 
 	for _, old := range s.roomsBefore {
-		if old.Candidate != iv.Candidate || old.Room == 0 || !slices.Equal(old.Recruiters, iv.Recruiters) {
+		if old.Candidate != iv.Candidate || old.Room == 0 || old.Room > len(s.in.p.Rooms) || !slices.Equal(old.Recruiters, iv.Recruiters) {
 			continue
 		}
 

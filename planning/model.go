@@ -229,7 +229,7 @@ func newInstance(p *Problem, opts Options) (*instance, error) {
 		return nil, err
 	}
 
-	in := &instance{p: p, o: o, crit: searchCriteria(p, o.Objectives), trips: p.journeys()}
+	in := &instance{p: p, o: o, crit: searchCriteria(p, o), trips: p.journeys()}
 	in.travel = in.trips.needed()
 
 	// Everything the grid must represent exactly, as times of day. A step

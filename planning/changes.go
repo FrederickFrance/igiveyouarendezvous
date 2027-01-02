@@ -140,7 +140,7 @@ func (in *instance) previousOf() [][]Interview {
 // all those of its candidate without anything of its own.
 func (s *searcher) indexChanges() {
 	before := s.in.previousOf()
-	if s.changesAt < 0 && s.agendasAt < 0 || before == nil {
+	if s.changesAt < 0 && s.agendasAt < 0 && s.calledAt < 0 || before == nil {
 		return
 	}
 
@@ -187,6 +187,8 @@ func (s *searcher) indexChanges() {
 	if s.agendasAt >= 0 {
 		s.indexAgendas(before)
 	}
+
+	s.indexCalled(before)
 }
 
 // indexAgendas sets the tables of MinChangedAgendas from the interviews of
@@ -408,6 +410,7 @@ func (s *searcher) fixedAgendasOf(fixed []Interview) {
 // schedule.
 func (s *searcher) keepFixed(fixed []Interview) {
 	s.fixedAgendasOf(fixed)
+	s.callFixed(fixed)
 
 	if s.kept == nil || s.changesAt < 0 {
 		return
